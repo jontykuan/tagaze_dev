@@ -922,6 +922,40 @@ export class D1Store {
   // captainDominantBias 在建表時從所屬 Party 複製而來；為空時決勝端
   // 再讀 Party 欄位（見 src/server/do/voteHandler.ts）。
 
+  /**
+   * [STEP7 Cron] 列出到期且進行中的委託：status='in_progress'、未跑滿
+   * maxTicks、且上次 tick 距 now 已滿 15 分鐘（lastTickAt <= now-15min）。
+   * ISO 字串可直接以字典序比較。Cron 每 15 分鐘只查這份名單派 DO
+   * 推進，不做每間委託輪詢；每筆只推進一個 tick（不追趕漏掉的時間帶）。
+   * 冪等：推進後 lastTickAt 寫成 tick 當下時間，同一時間帶第二次觸發
+   * 再查即不到期；DO 端 cron-tick 另有重算防線（見 gameRoom.ts）。
+   */
+  public async listDueInProgressMissions(now: Date = new Date()): Promise<MissionSessionRow[]> {
+    const dueBefore = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
+    const res = await this.db
+      .prepare(
+        `SELECT * FROM "MissionSession" WHERE "status" = 'in_progress' AND "currentTick" < "maxTicks" AND "lastTickAt" <= ? ORDER BY "lastTickAt" ASC`
+      )
+      .bind(dueBefore)
+      .all<MissionSessionRowDb>();
+    return (res.results ?? []).map((row) => toMissionSessionRow(row));
+  }
+
+  /**
+   * [STEP7 Cron] 找某隊伍進行中的委託（出發冪等用）：同一隊伍同一時間
+   * 只有一筆 in_progress 委託；重複出發時回傳既有 missionId，不另建。
+   */
+  public async getActiveMissionSessionByPartyId(partyId: string): Promise<MissionSessionRow | undefined> {
+    const row = await this.db
+      .prepare(
+        `SELECT * FROM "MissionSession" WHERE "partyId" = ? AND "status" = 'in_progress' ORDER BY "createdAt" DESC LIMIT 1`
+      )
+      .bind(partyId)
+      .first<MissionSessionRowDb>();
+    if (!row) return undefined;
+    return toMissionSessionRow(row);
+  }
+
   public async createVotingEventRow(row: VotingEventRow): Promise<void> {
     await this.db
       .prepare(
@@ -1483,6 +1517,24 @@ interface MissionSessionRowDb {
   restUntil: string | null;
   createdAt: string;
   lastTickAt: string;
+}
+
+/** [STEP7] MissionSessionRowDb（SQLite 欄位含 null）轉 MissionSessionRow（應用層形狀）。 */
+function toMissionSessionRow(row: MissionSessionRowDb): MissionSessionRow {
+  return {
+    id: row.id,
+    partyId: row.partyId,
+    destination: row.destination,
+    currentTick: row.currentTick,
+    maxTicks: row.maxTicks,
+    status: row.status,
+    poolTokensJson: row.poolTokensJson,
+    logsJson: row.logsJson,
+    settlementMarkersJson: row.settlementMarkersJson ?? undefined,
+    restUntil: row.restUntil ?? undefined,
+    createdAt: row.createdAt,
+    lastTickAt: row.lastTickAt
+  };
 }
 
 /** VotingEvent 的 D1 列形狀（options 已序列化為 optionsJson JSON 文字）。 */

@@ -27,6 +27,13 @@ bindings = [
 tag = "v1"
 new_classes = ["GameRoom", "ChatHub"]
 
+# A 案第 7 步：Cron 驅動。免費方案每帳號 5 個 Cron 額度，本帳號只用
+# 這 1 個。排程對齊 wall clock :00/:15/:30/:45（一個時間帶 15 分鐘），
+# 每次觸發只有 10 ms CPU——scheduled handler 只做派發（查 D1、逐一叫
+# DO），tick 計算在 DO 內（每請求 30 秒 CPU）。
+[triggers]
+crons = ["0,15,30,45 * * * *"]
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"

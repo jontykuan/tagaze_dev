@@ -2,6 +2,7 @@
 import { D1Store, type MissionSessionRow } from '../db/d1Store';
 import type { MissionSession } from '../db/inMemoryDb';
 import { TickScheduler } from '../engine/tickScheduler';
+import { dispatchParty, newMissionId } from '../engine/missionDispatch';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import { processChatContent } from '../../domain/chat/chat';
@@ -24,6 +25,19 @@ import { jsonResponse, isWebSocketUpgrade, missionIdFromPath, eventIdFromPath } 
  * - GET /ws?missionId=<id>：委託房間 WebSocket（Hibernation API），
  *   支援 SUBSCRIBE_MISSION、RECONNECT_SESSION（快照＋ missed logs）、CHAT。
  * - POST /__internal/relay-chat：ChatHub 轉播全域聊天進房間。
+ * - POST /__internal/dispatch（第 7 步 Cron）：出發一支已 ready 隊伍
+ *   （再驗 isReady、冪等回傳既有 missionId），狀態寫 D1。
+ * - POST /__internal/cron-tick（第 7 步 Cron）：到期才推進一個 tick；
+ *   上次 tick 未滿 15 分鐘即跳過（DO 單執行緒內重算，同一時間帶
+ *   重複觸發不重複計 tick）。手動 tick 不走此防線（快轉用）。
+ *
+ * 投票事件（VotingEvent）沒有公開建立端點：tick 觸發事件時由 DO 內部
+ * 建立（見進度檔第 6 步協調員決定 1）。目前 tick 引擎不產生事件信號
+ * （advanceTickWithData 回傳無 incident 欄位；incidentEngine 未接進
+ * 伺服器 tick 路徑），故 Cron 推進現階段不會建立 VotingEvent；事件
+ * 觸發接線是獨立的 domain 決定，不在本步發明。
+ * 投票窗口若建立，一律為 15 分鐘＝一個時間帶（domain createVotingEvent
+ * 建表時 expiresAt 即 createdAt＋15 分鐘）。
  *
  * 量測點：tick 執行時間（performance.now）記在 DO storage（lastTickMs、
  * tickMetricsMs 近 20 筆）並以 [TICK_METRIC] 寫 log；第 7 步 Cron 驅動
@@ -78,6 +92,16 @@ export class GameRoom {
       return jsonResponse({ error: 'Mission session not found' }, 404);
     }
 
+    // [STEP7 Cron] 內部端點（不對外公開）：出發／到期推進。呼叫端為
+    // Worker 的 scheduled handler；missionId 由 Cron 指定（新建委託的
+    // DO 即為本物件），dispatch 不依賴 this.missionId 的既有狀態。
+    if (request.method === 'POST' && path === '/__internal/dispatch') {
+      return this.handleDispatch(request);
+    }
+    if (request.method === 'POST' && path === '/__internal/cron-tick') {
+      return this.handleCronTick(request);
+    }
+
     if (request.method === 'POST' && path.startsWith('/api/events/') && path.endsWith('/vote')) {
       const eventId = eventIdFromPath(path);
       if (!eventId) return jsonResponse({ error: 'Not Found' }, 404);
@@ -123,9 +147,106 @@ export class GameRoom {
     if (row.status !== 'in_progress') {
       return jsonResponse({ error: `Mission ${row.id} is not in progress (status: ${row.status})` }, 400);
     }
+    const { status, body } = await this.advanceOneTick(row);
+    return jsonResponse(body, status);
+  }
+
+  /**
+   * [STEP7 Cron] 出發一支已 ready 隊伍（Cron 派發用；本 DO 的 id 即
+   * Cron 指定的新 missionId）。出發前再驗一次：已有進行中委託時回傳
+   * 既有 missionId（冪等，不另建）；隊伍非 recruiting 或未 ready 時拒絕。
+   * 狀態全寫 D1，DO 本身不持有委託狀態。
+   */
+  private async handleDispatch(request: Request): Promise<Response> {
+    const store = new D1Store(this.env.DB);
+    const body = (await request.json().catch(() => null)) as { partyId?: string; missionId?: string } | null;
+    const partyId = body?.partyId;
+    if (!partyId) {
+      return jsonResponse({ error: 'partyId is required' }, 400);
+    }
+    const party = await store.getPartyById(partyId);
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404);
+    }
+    const existing = await store.getActiveMissionSessionByPartyId(party.id);
+    if (existing) {
+      return jsonResponse({ success: true, missionId: existing.id, alreadyDispatched: true });
+    }
+    if (party.status !== 'recruiting') {
+      return jsonResponse({ error: `Party is not recruiting (status: ${party.status})` }, 400);
+    }
+    // Cron 的名單是查詢當下的快照；出發前再驗一次 isReady（寫入端狀態
+    // 可能已變，例如分工改版使 ready 失效）。
+    const settings = await store.getPartySettings(party.id);
+    if (!settings.isReady) {
+      return jsonResponse({ error: 'Party is not ready', partyId: party.id }, 400);
+    }
+    const missionId = body?.missionId || newMissionId();
+    const { session } = await dispatchParty(store, party, missionId);
+    return jsonResponse({ success: true, missionId, session });
+  }
+
+  /**
+   * [STEP7 Cron] 到期推進一個 tick（Cron 派發用）。手動 tick 不走此處。
+   * 冪等防線（DO 單執行緒內重算，D1 為準）：
+   * - 非 in_progress／已跑滿 maxTicks：跳過（skipped，非錯誤）。
+   * - 上次 tick 距本時間帶（slotTime，Cron 的 scheduledTime）未滿
+   *   15 分鐘：跳過。lastTickAt 由 tick 寫成當下時間，故同一時間帶
+   *   第二次觸發（重複投遞／手動重放）必定命中此分支，不重複計 tick。
+   * 通過防線才執行 advanceOneTick；一個 tick 內的計算仍在 DO 內
+   * （30 秒 CPU），Cron 本身只做派發。
+   */
+  private async handleCronTick(request: Request): Promise<Response> {
+    const store = new D1Store(this.env.DB);
+    const body = (await request.json().catch(() => null)) as { slotTime?: string } | null;
+    const slotMs = body?.slotTime ? Date.parse(body.slotTime) : NaN;
+    const slotTime = Number.isFinite(slotMs) ? new Date(slotMs) : new Date();
+    const row = await store.getMissionSessionById(this.missionId);
+    if (!row) {
+      return jsonResponse({ error: 'Mission session not found' }, 404);
+    }
+    if (row.status !== 'in_progress') {
+      return jsonResponse({
+        success: false,
+        skipped: 'NOT_IN_PROGRESS',
+        missionId: row.id,
+        status: row.status,
+        currentTick: row.currentTick
+      });
+    }
+    if (row.currentTick >= row.maxTicks) {
+      return jsonResponse({
+        success: false,
+        skipped: 'AT_MAX_TICK',
+        missionId: row.id,
+        currentTick: row.currentTick,
+        maxTicks: row.maxTicks
+      });
+    }
+    const elapsedMs = slotTime.getTime() - new Date(row.lastTickAt).getTime();
+    if (elapsedMs < 15 * 60 * 1000) {
+      return jsonResponse({
+        success: false,
+        skipped: 'NOT_DUE',
+        missionId: row.id,
+        currentTick: row.currentTick,
+        lastTickAt: row.lastTickAt,
+        slotTime: slotTime.toISOString()
+      });
+    }
+    const { status, body: tickBody } = await this.advanceOneTick(row);
+    return jsonResponse(tickBody, status);
+  }
+
+  /**
+   * 一個 tick 的核心（手動 tick 與 Cron tick 共用）：讀 D1 狀態、執行
+   * tick、寫回 D1、廣播。呼叫端須先完成各自的狀態／到期檢查。
+   */
+  private async advanceOneTick(row: MissionSessionRow): Promise<{ status: number; body: unknown }> {
+    const store = new D1Store(this.env.DB);
     const party = await store.getPartyById(row.partyId);
     if (!party) {
-      return jsonResponse({ error: `Party ${row.partyId} not found` }, 500);
+      return { status: 500, body: { error: `Party ${row.partyId} not found` } };
     }
 
     const session: MissionSession = {
@@ -207,17 +328,20 @@ export class GameRoom {
     };
     this.broadcast(payload);
 
-    return jsonResponse({
-      success: true,
-      result: {
-        tick: result.tick,
-        completed: result.completed,
-        logs: result.logs,
-        settlementTokens: result.settlementTokens
-      },
-      counts: result.counts,
-      tickMs: Math.round(tickMs * 1000) / 1000
-    });
+    return {
+      status: 200,
+      body: {
+        success: true,
+        result: {
+          tick: result.tick,
+          completed: result.completed,
+          logs: result.logs,
+          settlementTokens: result.settlementTokens
+        },
+        counts: result.counts,
+        tickMs: Math.round(tickMs * 1000) / 1000
+      }
+    };
   }
 
   private async recordTickMetric(tick: number, tickMs: number): Promise<void> {

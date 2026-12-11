@@ -2,7 +2,7 @@
 import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from './domain/config/versionConfig';
 import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
 import { D1Store } from './server/db/d1Store';
-import type { MissionSessionRow, ChatMessageRecord, UserMailRow } from './server/db/d1Store';
+import type { ChatMessageRecord, UserMailRow } from './server/db/d1Store';
 import { computeFit, scopeFitSummary, computeApplicantFit, findCommissionForDestination } from './server/party/fit';
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply } from './server/db/fileDb';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from './server/utils/cryptoAuth';
@@ -27,6 +27,7 @@ import type { RateLimitTracker } from './domain/chat/chat';
 import { PhaseTokenPool } from './domain/pool/tokenPool';
 import type { PoolToken } from './domain/pool/types';
 import { createPartyHelper, applyToPartyHelper } from './server/routes/mission';
+import { dispatchParty, newMissionId } from './server/engine/missionDispatch';
 import type { Party, PartyRole } from './domain/mission/types';
 import { calculateFriendCapacity, canAddFriend } from './domain/social/friendCapacityEvaluator';
 import { removeFriend, acceptFriendInvite } from './domain/social/friendshipEngine';
@@ -43,7 +44,8 @@ export { ChatHub } from './server/do/chatHub';
 // Step 2 added Static Assets routing: /api/* and /mcp keep the JSON handlers
 // below (never SPA HTML); every other GET goes to the assets binding, with an
 // explicit index.html fallback. No D1 access, no secrets, no Durable Objects
-// (step 6), no Cron trigger (step 7). Routing is hand-written, zero dependencies.
+// (step 6). Step 7 added the scheduled handler (Cron every 15 min, dispatch
+// only — see runCronDispatch). Routing is hand-written, zero dependencies.
 //
 // Step 4 added auth + character routes (D1-backed, via D1Store):
 // POST /api/auth/login, /register, /select-character, /save-character,
@@ -325,8 +327,108 @@ export default {
     }
 
     return handleNotFound(request, url);
+  },
+
+  // [STEP7] Cron 驅動（見 wrangler.toml [triggers]，每 15 分鐘，對齊
+  // :00/:15/:30/:45）。只做派發，不做重活（免費方案 Cron 每次只有
+  // 10 ms CPU）：三次 D1 查詢（已 ready 隊伍／到期委託／作用中等待期），
+  // 再逐一叫 DO；tick 計算、投票、廣播全在 DO 內（每請求 30 秒 CPU）。
+  // 到期以 scheduledTime（本時間帶邊界）為準，不是 handler 執行當下。
+  async scheduled(event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
+    await runCronDispatch(env, event.cron, new Date(event.scheduledTime));
   }
 };
+
+// [STEP7] Cron 一次觸發做的三件事（查 D1、逐一叫 DO，絕不每隊輪詢）：
+// (a) 已 ready 隊伍自動出發（有幾隊派幾次 GameRoom dispatch）；
+// (b) 到期委託各推進一個 tick（GameRoom cron-tick，DO 內再驗到期）；
+// (c) 作用中等待期超時者惰性移出最後一人。單隊／單委託失敗不中斷
+// 其餘派發；結果以 [CRON] 單行 JSON 寫 log（Workers Logs 可查）。
+async function runCronDispatch(env: Env, cron: string, slotTime: Date): Promise<void> {
+  const store = new D1Store(env.DB);
+  const summary = {
+    cron,
+    slotTime: slotTime.toISOString(),
+    dispatched: [] as string[],
+    alreadyDispatched: [] as string[],
+    ticked: [] as Array<{ missionId: string; tick: number }>,
+    skipped: [] as Array<{ missionId: string; reason: string }>,
+    waitRemoved: [] as Array<{ partyId: string; removedCharacterId?: string }>,
+    errors: [] as string[]
+  };
+
+  const readyParties = await store.listReadyParties();
+  for (const party of readyParties) {
+    try {
+      const missionId = newMissionId();
+      const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(missionId));
+      const res = await stub.fetch(
+        new Request('http://internal/__internal/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ partyId: party.id, missionId })
+        })
+      );
+      const body = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        alreadyDispatched?: boolean;
+        missionId?: string;
+        error?: string;
+      } | null;
+      if (res.ok && body?.success) {
+        if (body.alreadyDispatched) summary.alreadyDispatched.push(body.missionId ?? party.id);
+        else summary.dispatched.push(body.missionId ?? missionId);
+      } else {
+        summary.errors.push(`dispatch party=${party.id}: ${res.status} ${body?.error ?? 'unknown'}`);
+      }
+    } catch (err) {
+      summary.errors.push(`dispatch party=${party.id}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  const dueMissions = await store.listDueInProgressMissions(slotTime);
+  for (const mission of dueMissions) {
+    try {
+      const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(mission.id));
+      const res = await stub.fetch(
+        new Request('http://internal/__internal/cron-tick', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slotTime: slotTime.toISOString() })
+        })
+      );
+      const body = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        skipped?: string;
+        result?: { tick?: number };
+        error?: string;
+      } | null;
+      if (res.ok && body?.success) {
+        summary.ticked.push({ missionId: mission.id, tick: body.result?.tick ?? -1 });
+      } else if (res.ok && body?.skipped) {
+        summary.skipped.push({ missionId: mission.id, reason: body.skipped });
+      } else {
+        summary.errors.push(`tick mission=${mission.id}: ${res.status} ${body?.error ?? 'unknown'}`);
+      }
+    } catch (err) {
+      summary.errors.push(`tick mission=${mission.id}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  const waitingParties = await store.listPartiesWithActiveWait();
+  for (const party of waitingParties) {
+    try {
+      const result = await store.checkLastMemberWaitTimeout(party.id, slotTime);
+      if (result.timedOut) {
+        summary.waitRemoved.push({ partyId: party.id, removedCharacterId: result.removedCharacterId });
+      }
+    } catch (err) {
+      summary.errors.push(`wait party=${party.id}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  console.log(`[CRON] ${JSON.stringify(summary)}`);
+}
 
 async function serveSpaAsset(env: Env, url: URL): Promise<Response> {
   const res = await env.ASSETS.fetch(url);
@@ -2360,76 +2462,11 @@ async function routeMission(
     if (party.status !== 'recruiting') {
       return jsonResponse({ error: `Party already started or disbanded (status: ${party.status})` }, 400, extraHeaders);
     }
-    party.status = 'in_mission';
-    await store.saveParty(party);
-    // [STEP5] 代幣池種子逐字對照 TickScheduler.createMissionSession；
-    // 不直接呼叫它（它讀寫全域 db.missions／db.parties，Worker 沒有）。
-    const pool = new PhaseTokenPool();
-    for (let i = 1; i <= 3; i++) {
-      pool.addToken({
-        id: `enemy_sandworm_${i}`,
-        category: 'entity',
-        subType: 'enemy_normal',
-        name: `普通沙蟲 #${i}`,
-        damage: 10,
-        hp: 20
-      } as unknown as PoolToken);
-    }
-    pool.addToken({
-      id: 'enemy_lizard_init_1',
-      category: 'entity',
-      subType: 'enemy_initiative',
-      name: '狂暴沙漠蜥蜴 (搶攻)',
-      damage: 15,
-      hp: 30
-    } as unknown as PoolToken);
-    for (let i = 1; i <= 2; i++) {
-      pool.addToken({
-        id: `env_heat_${i}`,
-        category: 'environment',
-        subType: 'env_negative',
-        name: `高溫熱浪 #${i}`,
-        intensity: 2
-      } as unknown as PoolToken);
-    }
-    pool.addToken({
-      id: 'env_whiteboard_1',
-      category: 'environment',
-      subType: 'whiteboard',
-      name: '未探索遺跡深處'
-    } as unknown as PoolToken);
-    const sessionId = `mission_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    const now = new Date().toISOString();
-    const sessionRow: MissionSessionRow = {
-      id: sessionId,
-      partyId: party.id,
-      destination: party.destination,
-      currentTick: 0,
-      maxTicks: 8,
-      status: 'in_progress',
-      poolTokensJson: JSON.stringify(pool.getAllTokens()),
-      logsJson: JSON.stringify([`[開始冒險] 隊伍出發前往「${party.destination}」，初始探索代幣池已生成。`]),
-      createdAt: now,
-      lastTickAt: now
-    };
-    await store.createMissionSession(sessionRow);
-    // [STEP5] Fastify 回傳的 session 含 PhaseTokenPool 實例（Map 序列化後
-    // 為空物件）；Worker 回傳同一欄位加 poolSnapshot（getCounts），資訊
-    // 較完整，其餘欄位形狀一致。
-    const session = {
-      id: sessionRow.id,
-      partyId: sessionRow.partyId,
-      destination: sessionRow.destination,
-      currentTick: 0,
-      maxTicks: 8,
-      status: 'in_progress',
-      pool: {},
-      logs: JSON.parse(sessionRow.logsJson) as string[],
-      createdAt: now,
-      lastTickAt: now,
-      poolSnapshot: pool.getCounts()
-    };
-    return jsonResponse({ success: true, missionId: sessionId, session }, 200, extraHeaders);
+    // [STEP7] 出發邏輯抽至 missionDispatch.dispatchParty（與 Cron 派發
+    // 共用同一份；回應形狀不變——session.pool 為空物件另附 poolSnapshot，
+    // 與 Fastify 的 PhaseTokenPool 實例序列化結果一致）。
+    const { missionId, session } = await dispatchParty(store, party);
+    return jsonResponse({ success: true, missionId, session }, 200, extraHeaders);
   }
 
   // GET /api/missions/:id - Query Mission Status

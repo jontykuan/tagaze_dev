@@ -827,4 +827,53 @@ describe('D1Store', () => {
     const ml00001 = (await store.getUserMails('char_g1')).find((m) => m.mailId === 'ML00001');
     expect(ml00001?.isClaimed).toBe(true);
   });
+
+  it('step7: listDueInProgressMissions 只列到期進行中委託；getActiveMissionSessionByPartyId 只找進行中者', async () => {
+    const now = new Date();
+    const iso = (d: Date) => d.toISOString();
+    const old = new Date(now.getTime() - 20 * 60 * 1000).toISOString();
+    const mkParty = (id: string) =>
+      ({
+        id,
+        leaderId: 'char_p1',
+        destination: '綠洲外圍',
+        status: 'recruiting',
+        rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 8, requiredRoles: { vanguard: 1, scout: 1 } },
+        members: [{ characterId: 'char_p1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: iso(now) }],
+        pendingApplicants: [],
+        createdAt: iso(now)
+      }) as never;
+    for (const id of ['party_step7_due', 'party_step7_fresh', 'party_step7_done', 'party_step7_full']) {
+      await store.createParty(mkParty(id));
+    }
+    const mkSession = (id: string, partyId: string, currentTick: number, status: string, lastTickAt: string) => ({
+      id,
+      partyId,
+      destination: '綠洲外圍',
+      currentTick,
+      maxTicks: 8,
+      status,
+      poolTokensJson: '[]',
+      logsJson: '[]',
+      createdAt: iso(now),
+      lastTickAt
+    });
+    // 到期（20 分鐘前）：只此一筆應被列出。
+    await store.createMissionSession(mkSession('mission_step7_due', 'party_step7_due', 2, 'in_progress', old));
+    // 未到期（剛 tick）：不列。
+    await store.createMissionSession(mkSession('mission_step7_fresh', 'party_step7_fresh', 1, 'in_progress', iso(now)));
+    // 已結算（即使 lastTickAt 舊）：不列。
+    await store.createMissionSession(mkSession('mission_step7_done', 'party_step7_done', 8, 'completed', old));
+    // 已跑滿（in_progress 但 currentTick == maxTicks）：不列。
+    await store.createMissionSession(mkSession('mission_step7_full', 'party_step7_full', 8, 'in_progress', old));
+    expect((await store.listDueInProgressMissions(now)).map((m) => m.id)).toEqual(['mission_step7_due']);
+    // 推進後 lastTickAt 更新為當下：同一時間帶再查即不到期（Cron 冪等第一層）。
+    const due = await store.getMissionSessionById('mission_step7_due');
+    await store.saveMissionSession({ ...(due as any), currentTick: 3, lastTickAt: iso(now) } as never);
+    expect(await store.listDueInProgressMissions(now)).toEqual([]);
+    // 進行中委託按隊伍查得到；已結算隊伍查不到；不存在的隊伍查不到。
+    expect((await store.getActiveMissionSessionByPartyId('party_step7_due'))?.id).toBe('mission_step7_due');
+    expect(await store.getActiveMissionSessionByPartyId('party_step7_done')).toBeUndefined();
+    expect(await store.getActiveMissionSessionByPartyId('party_nobody')).toBeUndefined();
+  });
 });
