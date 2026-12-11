@@ -26,6 +26,10 @@ model User {
   deviceUuid   String?         @unique
   email        String?         @unique
   clerkUserId  String?         @unique
+  // A 案第 4 步新增：第 3 步 schema 漏了密碼欄位，auth 路由無法只靠
+  // User 表登入。舊帳號全刪、不遷移（K 2026-12-11 定案），本欄只存
+  // 新註冊帳號的 scrypt 雜湊（cryptoAuth.hashPassword，第 9 步才換 WebCrypto）。
+  passwordHash String          @default("")
   createdAt    DateTime        @default(now())
   character    Character?
   loginLogs    LoginAuditLog[]
@@ -53,7 +57,11 @@ model PaymentLedger {
 
 model Character {
   id            String                 @id @default(uuid())
-  userId        String                 @unique
+  // A 案第 4 步：移除 @unique。第 3 步誤沿用 1 帳號 1 角色的舊設計，
+  // 但執行期允許每帳號最多 3 名角色（見 routes/character.ts 上限檢查），
+  // @unique 產生的 Character_userId_key 會讓第 2 名角色寫入失敗。
+  // 上限仍由應用層檢查；查詢用下方 @@index([userId])。
+  userId        String
   user          User                   @relation(fields: [userId], references: [id])
   playerName    String
   gender        String                 @default("neutral")
@@ -88,6 +96,25 @@ model Character {
   forumReplies  ForumReply[]
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
+
+  // A 案第 4 步新增：StoredCharacter（見 server/db/fileDb.ts）除上方
+  // 欄位外的全部內容，以 JSON 文字存此欄，沿用第 3 步 MissionSession
+  // poolTokensJson / logsJson 的做法。內容包括：name、flags、combatStats /
+  // derivedStats、skills（Record<string, number>）、skillThresholdMode /
+  // skillThresholds、formulaSlots、escrowSilver、inventory、equippedItems、
+  // learnedSkills、equippedSkills、currentRegion、currentTownId、
+  // currentStoryActId、currentStoryNodeIndex、completedActs（字串陣列）、
+  // title、hashId、bio、peakReputation、friends、mailbox 等。
+  // 選 JSON 欄位而不用 CharacterSkill / InventoryItem / GambitRule /
+  // CharacterActProgress 四張子表，理由：
+  // (1) D1 沒有互動式交易，角色存檔若拆多表寫入，中途失敗會留半成品，
+  //     單列 upsert 則是原子操作；
+  // (2) 讀取型態永遠是整名角色快照，從不按技能或道具單獨查詢；
+  // (3) 第 4 步任務明定巢狀欄位以 JSON 文字欄位序列化。
+  // 四張子表保留在 schema 內，供日後需要列級查詢時再啟用，不刪除。
+  extraJson     String                 @default("{}")
+
+  @@index([userId])
 }
 
 // ====================================================
