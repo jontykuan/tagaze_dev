@@ -861,8 +861,8 @@ export class D1Store {
   // pool 是 PhaseTokenPool 類別實例，進 D1 前序列化為 poolTokensJson
   //（getAllTokens() 全量清單；載入以 new PhaseTokenPool(tokens) 重建，
   // counts 由 getCounts() 重算——見 schema.prisma MissionSession 註解）。
-  // POST /api/missions/:id/tick 不在本步實作（advanceTick 讀全域 db 並
-  // 向 WS 房間廣播，是第 6 步 DO 的範圍；worker.ts 該端點回 501）。
+  // POST /api/missions/:id/tick 由第 6 步接至 GameRoom DO（advanceTick
+  // 讀 D1 狀態、執行 tick、寫回 D1、廣播）；本步只提供 store 層方法。
 
   public async createMissionSession(session: MissionSessionRow): Promise<void> {
     await this.db

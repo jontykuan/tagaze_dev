@@ -63,15 +63,14 @@ export { ChatHub } from './server/do/chatHub';
 // changed. Deviations from the Fastify originals are marked [STEP4] below.
 //
 // Step 5 added the remaining routes (same pattern; deviations marked
-// [STEP5]): agentAuth 1, gameData 20, forum 12, chat 2 (+ events/vote 501),
-// mission 6 (+ tick 501), social 10, telemetry 1, story/status 1.
+// [STEP5]): agentAuth 1, gameData 20, forum 12, chat 2, mission 6, social 10,
+// telemetry 1, story/status 1. Step 6 wired mission tick and incident
+// voting to the Durable Objects (GameRoom per mission, ChatHub global);
+// they no longer return 501.
 // Step 8 added /mcp (JSON-RPC 2.0, real operations via D1Store/DO;
 // see routeMcp). /ws is owned by step 6:
 // the fetch handler routes WebSocket upgrades to the Durable Objects
 // (GameRoom per mission, ChatHub global).
-// Endpoints that depend on live shared in-memory state (mission tick,
-// incident voting) return 501 with an explicit message instead of fake
-// success; the Durable Objects step owns them.
 //
 // Fidelity notes vs src/server/index.ts (Fastify):
 // - CORS headers are set on every response, including OPTIONS, 404s and assets.
@@ -2069,7 +2068,7 @@ async function routeChat(
 // --- mission: 7 endpoints (src/server/routes/mission.ts) ---
 //
 // 隊伍建立／列表／申請／審核、出發（建 MissionSession）與委託查詢走 D1
-//（Party／MissionSession 表，第 3 步）；tick 推進回 501（見下）。
+//（Party／MissionSession 表，第 3 步）；tick 推進走 GameRoom DO（第 6 步）。
 
 async function routeMission(
   request: Request,
