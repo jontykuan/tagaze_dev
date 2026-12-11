@@ -36,7 +36,9 @@ export function applyToPartyHelper(
   characterName: string,
   role: PartyRole,
   charLevel: number = 1,
-  password?: string
+  password?: string,
+  // [STEP6 設計決定 9] 審核制申請附的一句自我介紹；只存於待審核紀錄。
+  introduction?: string
 ): Party {
   if (party.status !== 'recruiting') {
     throw new Error(`Party is not open for recruitment (status: ${party.status})`);
@@ -77,7 +79,8 @@ export function applyToPartyHelper(
           name: characterName,
           role,
           level: charLevel,
-          appliedAt: new Date().toISOString()
+          appliedAt: new Date().toISOString(),
+          ...(introduction !== undefined ? { introduction } : {})
         }
       ]
     };

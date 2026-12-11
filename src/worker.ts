@@ -3,6 +3,7 @@ import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from '
 import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
 import { D1Store } from './server/db/d1Store';
 import type { MissionSessionRow, ChatMessageRecord, UserMailRow } from './server/db/d1Store';
+import { computeFit, scopeFitSummary, computeApplicantFit, findCommissionForDestination } from './server/party/fit';
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply } from './server/db/fileDb';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from './server/utils/cryptoAuth';
 import { issueSsoTicket, consumeSsoTicket } from './domain/auth/ssoTicketService';
@@ -33,6 +34,11 @@ import { serializeCharacterCard, freezeCombatSnapshot } from './domain/social/ch
 import { deliverMail } from './domain/social/mailboxEngine';
 import type { MailItem } from './domain/social/mailboxEngine';
 
+// [STEP6] Durable Objects（GameRoom 每委託一個、ChatHub 全域一個）。
+// DO 類別須由 main 模組匯出，wrangler 才能綁定。
+export { GameRoom } from './server/do/gameRoom';
+export { ChatHub } from './server/do/chatHub';
+
 // Step 1 scaffolding: only the three static endpoints (health / version / docs).
 // Step 2 added Static Assets routing: /api/* and /mcp keep the JSON handlers
 // below (never SPA HTML); every other GET goes to the assets binding, with an
@@ -52,7 +58,9 @@ import type { MailItem } from './domain/social/mailboxEngine';
 // Step 5 added the remaining routes (same pattern; deviations marked
 // [STEP5]): agentAuth 1, gameData 20, forum 12, chat 2 (+ events/vote 501),
 // mission 6 (+ tick 501), social 10, telemetry 1, story/status 1.
-// /mcp (step 8) and /ws (step 6) are intentionally untouched.
+// /mcp (step 8) is intentionally untouched. /ws is owned by step 6:
+// the fetch handler routes WebSocket upgrades to the Durable Objects
+// (GameRoom per mission, ChatHub global).
 // Endpoints that depend on live shared in-memory state (mission tick,
 // incident voting) return 501 with an explicit message instead of fake
 // success; the Durable Objects step owns them.
@@ -85,6 +93,9 @@ export interface Env {
   // process.env.VALID_AGENT_KEYS。Worker 沒有 NODE_ENV=test 的示範金鑰
   // 預設值；未設定時 agent-login 一律 401（見 routeAgentAuth）。
   VALID_AGENT_KEYS?: string;
+  // [STEP6] Durable Objects 綁定（見 wrangler.toml）。
+  GAME_ROOM: DurableObjectNamespace;
+  CHAT_HUB: DurableObjectNamespace;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -177,6 +188,38 @@ function handleNotFound(request: Request, url: URL): Response {
   return jsonResponse({ error: 'Not Found' }, 404);
 }
 
+// [STEP6] 把請求原樣轉給 Durable Object。101（WebSocket Upgrade）
+// 直接回傳，不可重包 Response（webSocket 會遺失）；其餘回應補上
+// Worker 的 extraHeaders（版本 soft notice）。
+async function forwardToDurableObject(
+  stub: DurableObjectStub,
+  request: Request,
+  extraHeaders: Record<string, string>
+): Promise<Response> {
+  const res = await stub.fetch(request);
+  if (res.status === 101) return res;
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(extraHeaders)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
+
+// [STEP6] 通知 ChatHub 把一則已寫入 D1 的聊天訊息廣播給全域連線
+// （再轉播進各委託房間）。best-effort：失敗不影響 POST 本身的回應。
+async function notifyChatHubBroadcast(env: Env, message: unknown): Promise<void> {
+  try {
+    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
+    await stub.fetch(
+      new Request('http://internal/__internal/relay-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message })
+      })
+    );
+  } catch {
+    // 廣播失敗不影響聊天寫入本身。
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -218,6 +261,22 @@ export default {
     if (request.method === 'GET' && path === '/api/docs') {
       const res = handleDocs();
       return applyExtraHeaders(res, extraHeaders);
+    }
+
+    // [STEP6] WebSocket：單一 /ws 端點，依 missionId 分流。
+    // ?missionId=<id> -> 該委託的 GameRoom；無參數 -> 全域 ChatHub。
+    // 非 Upgrade 請求回 400，不走 SPA fallback。
+    if (request.method === 'GET' && path === '/ws') {
+      if ((request.headers.get('Upgrade') ?? '').toLowerCase() !== 'websocket') {
+        return jsonResponse({ error: 'WEBSOCKET_UPGRADE_REQUIRED', message: '/ws 只接受 WebSocket Upgrade 請求。' }, 400, extraHeaders);
+      }
+      const missionId = url.searchParams.get('missionId');
+      if (missionId) {
+        const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(missionId));
+        return forwardToDurableObject(stub, request, extraHeaders);
+      }
+      const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
+      return forwardToDurableObject(stub, request, extraHeaders);
     }
 
     // Step 4: auth + character routes (D1-backed). A null return means
@@ -412,6 +471,47 @@ async function routeAuth(
     }
     const existing = await store.getCharacterById(character.id);
     if (existing) {
+      // [STEP6] 出戰鎖定（AGENTS.md Rule 2.6；K 2026-12-11 10:21）：
+      // 角色正在出委託時，只擋裝備／技能／屬性變更；其餘城鎮行動欄位
+      //（背包、銀幣、信箱、劇情進度、位置等）不受影響。故以差異比對
+      // 決定是否拒絕，而非整筆存檔一律擋下。
+      // [STEP6 設計決定 8] 已按準備完成的成員同樣鎖定（ready＝快照、
+      // 委託行動、隊伍分工已鎖定），錯誤碼改為 ACTION_LOCKED_PARTY_READY。
+      const active = await store.findActiveMissionForCharacter(character.id);
+      const readyParty = active ? undefined : await store.findReadyPartyForCharacter(character.id);
+      const lock = active
+        ? { error: 'ACTION_LOCKED_IN_MISSION', label: `正在出委託（${active.missionId}）`, id: active.missionId, idKey: 'missionId' as const }
+        : readyParty
+          ? { error: 'ACTION_LOCKED_PARTY_READY', label: `已按準備完成（隊伍 ${readyParty.partyId}），快照已鎖定`, id: readyParty.partyId, idKey: 'partyId' as const }
+          : undefined;
+      if (lock) {
+        const changed: string[] = [];
+        const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        if (!same(character.equippedItems, existing.equippedItems)) changed.push('equippedItems');
+        if (!same(character.equippedSkills, existing.equippedSkills)) changed.push('equippedSkills');
+        if (!same(character.skillThresholds, existing.skillThresholds)) changed.push('skillThresholds');
+        if (
+          !same(
+            (character as { formulaSlots?: unknown }).formulaSlots,
+            (existing as { formulaSlots?: unknown }).formulaSlots
+          )
+        ) {
+          changed.push('formulaSlots');
+        }
+        if (!same(character.attributes, existing.attributes)) changed.push('attributes');
+        if (changed.length > 0) {
+          return jsonResponse(
+            {
+              error: lock.error,
+              message: `角色${lock.label}，以下變更已鎖定：${changed.join('、')}。`,
+              lockedFields: changed,
+              [lock.idKey]: lock.id
+            },
+            403,
+            extraHeaders
+          );
+        }
+      }
       if (character.silver !== undefined && character.silver > (existing.silver || 0) + 1000) {
         character.silver = existing.silver; // Reject illegal currency inflation
       }
@@ -729,6 +829,33 @@ async function routeCharacter(
       const char = await store.getCharacterById(charId);
       if (!char) {
         return jsonResponse({ error: 'Character not found' }, 404, extraHeaders);
+      }
+      // [STEP6] 出戰鎖定：技能門檻是技能設定，出委託期間一律凍結
+      //（AGENTS.md Rule 2.6）。城鎮行動不受影響。
+      // [STEP6 設計決定 8] 已按準備完成的成員同樣鎖定（ready＝快照已鎖定）。
+      const active = await store.findActiveMissionForCharacter(charId);
+      if (active) {
+        return jsonResponse(
+          {
+            error: 'ACTION_LOCKED_IN_MISSION',
+            message: `角色正在出委託（${active.missionId}），技能設定已鎖定。`,
+            missionId: active.missionId
+          },
+          403,
+          extraHeaders
+        );
+      }
+      const readyParty = await store.findReadyPartyForCharacter(charId);
+      if (readyParty) {
+        return jsonResponse(
+          {
+            error: 'ACTION_LOCKED_PARTY_READY',
+            message: `角色已按準備完成（隊伍 ${readyParty.partyId}），快照已鎖定，技能設定不可改。`,
+            partyId: readyParty.partyId
+          },
+          403,
+          extraHeaders
+        );
       }
       const body = (await readJsonBody(request)) ?? {};
       const patch = body as {
@@ -1549,252 +1676,25 @@ async function routeForum(
   }
 
   // 6. POST /api/forum/posts/:postId/bid (Auction Escrow)
+  // [STEP6] 拍賣變動路由經過 ChatHub DO 當單一寫入者（DO 單執行緒序列化）。
+  // 執行邏輯在 src/server/auction/auctionOps.ts，與 Worker 共用同一份。
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'bid') {
-    const postId = decodeURIComponent(segments[3]);
-    const body = (await readJsonBody(request)) ?? {};
-    const { bidderId, bidderName, bidAmount } = body as { bidderId?: string; bidderName?: string; bidAmount?: number };
-    const post = await store.getPostById(postId);
-    if (!post || post.postType !== 'auction') {
-      return jsonResponse({ error: 'Bad Request', message: '非有效的拍賣標單。' }, 400, extraHeaders);
-    }
-    if (post.isLocked) {
-      return jsonResponse({ error: 'Bad Request', message: '此拍賣已結標或已鎖定。' }, 400, extraHeaders);
-    }
-    if (post.authorId === bidderId) {
-      return jsonResponse({ error: 'Bad Request', message: '賣家不能競標自己的物品。' }, 400, extraHeaders);
-    }
-    const currentBid = post.currentHighestBid || post.startingBid || 0;
-    if ((bidAmount ?? 0) <= currentBid) {
-      return jsonResponse({ error: 'Bad Request', message: `出價必須嚴格大於目前最高標價 (${currentBid} 銀幣)。` }, 400, extraHeaders);
-    }
-    const bidder = bidderId ? await store.getCharacterById(bidderId) : undefined;
-    if (!bidder) {
-      return jsonResponse({ error: 'Not Found', message: '競標角色不存在。' }, 404, extraHeaders);
-    }
-    const amount = bidAmount as number;
-    const currentSilver = bidder.silver || 0;
-    if (currentSilver < amount) {
-      return jsonResponse({ error: 'Insufficient Funds', message: `銀幣不足！身上僅有 ${currentSilver} 銀幣，無法出價 ${amount} 銀幣。` }, 400, extraHeaders);
-    }
-    if (post.highestBidderId) {
-      if (post.highestBidderId !== bidderId) {
-        const prevBidder = await store.getCharacterById(post.highestBidderId);
-        const refundAmount = post.currentHighestBid || 0;
-        if (prevBidder && refundAmount > 0) {
-          prevBidder.escrowSilver = Math.max(0, (prevBidder.escrowSilver || 0) - refundAmount);
-          await store.saveCharacter(prevBidder);
-          await store.sendMail({
-            id: `mail_refund_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            characterId: prevBidder.id,
-            title: '[拍賣所退款] 競標出價已退還',
-            content: `您在拍賣標單 [${post.auctionItemName || post.title}] 的出價已被更高標價超越。${refundAmount} 銀幣已隨信退還，請查收。`,
-            rewardSilver: refundAmount,
-            isRead: false,
-            isClaimed: false,
-            createdAt: new Date().toISOString()
-          });
-        }
-        bidder.silver = currentSilver - amount;
-        bidder.escrowSilver = (bidder.escrowSilver || 0) + amount;
-        await store.saveCharacter(bidder);
-      } else {
-        const prevBid = post.currentHighestBid || 0;
-        const additionalSilver = amount - prevBid;
-        if ((bidder.silver || 0) < additionalSilver) {
-          return jsonResponse({ error: 'Insufficient Funds', message: `銀幣不足！加標需追加 ${additionalSilver} 銀幣，身上僅有 ${bidder.silver || 0} 銀幣。` }, 400, extraHeaders);
-        }
-        bidder.silver = (bidder.silver || 0) - additionalSilver;
-        bidder.escrowSilver = (bidder.escrowSilver || 0) + additionalSilver;
-        await store.saveCharacter(bidder);
-      }
-    } else {
-      bidder.silver = currentSilver - amount;
-      bidder.escrowSilver = (bidder.escrowSilver || 0) + amount;
-      await store.saveCharacter(bidder);
-    }
-    post.currentHighestBid = amount;
-    post.highestBidderId = bidderId;
-    post.highestBidderName = bidderName;
-    const newReply: StoredReply = {
-      id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      postId,
-      authorId: bidderId as string,
-      authorName: bidderName as string,
-      content: `[競標出價] 出價 ${amount} 銀幣 (銀幣已託管鎖定)`,
-      bidAmount: amount,
-      escrowLocked: true,
-      createdAt: new Date().toISOString()
-    };
-    await store.addReply(newReply);
-    await store.savePost(post);
-    return jsonResponse(
-      { success: true, currentHighestBid: amount, highestBidderName: bidderName, reply: newReply },
-      200,
-      extraHeaders
-    );
+    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
+    return forwardToDurableObject(stub, request, extraHeaders);
   }
 
   // 7. POST /api/forum/posts/:postId/settle (Conclude Auction & Send In-Game Mail)
+  // [STEP6] 同 bid：經 ChatHub DO 單一寫入。
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'settle') {
-    const postId = decodeURIComponent(segments[3]);
-    const body = (await readJsonBody(request)) ?? {};
-    const sellerId = (body as { sellerId?: string }).sellerId;
-    const post = await store.getPostById(postId);
-    if (!post || post.postType !== 'auction') {
-      return jsonResponse({ error: 'Bad Request', message: '無效的拍賣標單。' }, 400, extraHeaders);
-    }
-    const authorChar = await store.getCharacterById(post.authorId);
-    const isNpcSeller = !authorChar || post.authorId === 'char_foca' || post.authorId.startsWith('NP');
-    const isSeller = post.authorId === sellerId;
-    const isWinner = Boolean(post.highestBidderId && post.highestBidderId === sellerId);
-    if (!isSeller && !(isNpcSeller && isWinner)) {
-      return jsonResponse({ error: 'Forbidden', message: '只有賣家本人或得標者(NPC拍賣)可以執行結標。' }, 403, extraHeaders);
-    }
-    if (post.isLocked) {
-      return jsonResponse({ error: 'Bad Request', message: '該拍賣已結標。' }, 400, extraHeaders);
-    }
-    if (!post.highestBidderId) {
-      post.isLocked = true;
-      await store.savePost(post);
-      return jsonResponse({ success: true, message: '[拍賣所] 標單過期，本件流標。' }, 200, extraHeaders);
-    }
-    const finalAmount = post.currentHighestBid || post.startingBid || 0;
-    const winnerId = post.highestBidderId;
-    const winnerName = post.highestBidderName || '得標玩家';
-    const seller = sellerId ? await store.getCharacterById(sellerId) : undefined;
-    if (seller) {
-      seller.silver = (seller.silver || 0) + finalAmount;
-      await store.saveCharacter(seller);
-    }
-    const winner = await store.getCharacterById(winnerId);
-    if (winner) {
-      winner.escrowSilver = Math.max(0, (winner.escrowSilver || 0) - finalAmount);
-      await store.saveCharacter(winner);
-    }
-    await store.sendMail({
-      id: `mail_auction_${Date.now()}`,
-      characterId: winnerId,
-      title: '[拍賣所] 拍賣得標憑證',
-      content: `恭喜您在拍賣所以 ${finalAmount} 銀幣贏得競標！${post.auctionItemName || post.title} 隨信寄達，請查收。`,
-      rewardSilver: 0,
-      rewardItemId: post.auctionItemId || 'WP01101',
-      rewardItemQty: 1,
-      isRead: false,
-      isClaimed: false,
-      createdAt: new Date().toISOString()
-    });
-    post.isLocked = true;
-    const settleReply: StoredReply = {
-      id: `rep_settle_${Date.now()}`,
-      postId,
-      authorId: 'system',
-      authorName: '[公會拍賣所]',
-      content: `[拍賣所] 本次競標由 [${winnerName}] 以 ${finalAmount} 銀幣得標！`,
-      escrowLocked: false,
-      createdAt: new Date().toISOString()
-    };
-    await store.addReply(settleReply);
-    await store.savePost(post);
-    return jsonResponse(
-      {
-        success: true,
-        winnerId,
-        winnerName,
-        finalAmount,
-        isNpcSeller,
-        message: isNpcSeller
-          ? `[拍賣所] 結標成功！恭喜以 ${finalAmount} 銀幣得標，物品已寄達您的信箱。`
-          : `結標成功！已將 ${finalAmount} 銀幣轉入賣家錢包，物品已寄達得標者信箱。`
-      },
-      200,
-      extraHeaders
-    );
+    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
+    return forwardToDurableObject(stub, request, extraHeaders);
   }
 
   // 7.5 POST /api/forum/posts/:postId/buyout (Instant Buyout)
+  // [STEP6] 同 bid：經 ChatHub DO 單一寫入。
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'buyout') {
-    const postId = decodeURIComponent(segments[3]);
-    const body = (await readJsonBody(request)) ?? {};
-    const buyerId = (body as { buyerId?: string }).buyerId;
-    const buyerName = (body as { buyerName?: string }).buyerName || '神秘買家';
-    const post = await store.getPostById(postId);
-    if (!post) {
-      return jsonResponse({ error: 'Not Found', message: '拍賣標單不存在。' }, 404, extraHeaders);
-    }
-    if (post.isLocked) {
-      return jsonResponse({ error: 'Bad Request', message: '該拍賣已結標或已直購。' }, 400, extraHeaders);
-    }
-    if (!post.buyoutPrice || post.buyoutPrice <= 0) {
-      return jsonResponse({ error: 'Bad Request', message: '此拍賣未設置一口價，請參與一般競標。' }, 400, extraHeaders);
-    }
-    const buyoutAmount = post.buyoutPrice;
-    const buyer = buyerId ? await store.getCharacterById(buyerId) : undefined;
-    if (!buyer || (buyer.silver || 0) < buyoutAmount) {
-      return jsonResponse({ error: 'Insufficient Funds', message: `銀幣不足以支付一口價 ${buyoutAmount} 銀幣。` }, 400, extraHeaders);
-    }
-    if (post.highestBidderId) {
-      const prevBidder = await store.getCharacterById(post.highestBidderId);
-      const refund = post.currentHighestBid || 0;
-      if (prevBidder && refund > 0) {
-        prevBidder.escrowSilver = Math.max(0, (prevBidder.escrowSilver || 0) - refund);
-        await store.saveCharacter(prevBidder);
-        await store.sendMail({
-          id: `mail_refund_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          characterId: prevBidder.id,
-          title: '[拍賣所退款] 拍賣已直購結標',
-          content: `拍賣標單 [${post.auctionItemName || post.title}] 已被買家一口價直購。您的出價 ${refund} 銀幣已隨信退還，請查收。`,
-          rewardSilver: refund,
-          isRead: false,
-          isClaimed: false,
-          createdAt: new Date().toISOString()
-        });
-      }
-    }
-    buyer.silver = (buyer.silver || 0) - buyoutAmount;
-    await store.saveCharacter(buyer);
-    const seller = await store.getCharacterById(post.authorId);
-    if (seller) {
-      seller.silver = (seller.silver || 0) + buyoutAmount;
-      await store.saveCharacter(seller);
-    }
-    await store.sendMail({
-      id: `mail_buyout_${Date.now()}`,
-      characterId: buyerId as string,
-      title: '[拍賣所] 拍賣得標憑證',
-      content: `恭喜您在拍賣所以 ${buyoutAmount} 銀幣直購成功！${post.auctionItemName || post.title} 隨信寄達，請查收。`,
-      rewardSilver: 0,
-      rewardItemId: post.auctionItemId || 'WP01101',
-      rewardItemQty: 1,
-      isRead: false,
-      isClaimed: false,
-      createdAt: new Date().toISOString()
-    });
-    post.isLocked = true;
-    post.currentHighestBid = buyoutAmount;
-    post.highestBidderId = buyerId;
-    post.highestBidderName = buyerName;
-    const buyoutReply: StoredReply = {
-      id: `rep_buyout_${Date.now()}`,
-      postId,
-      authorId: 'system',
-      authorName: '[公會拍賣所]',
-      content: `[拍賣所] [${buyerName}] 以 ${buyoutAmount} 銀幣直購！`,
-      escrowLocked: false,
-      createdAt: new Date().toISOString()
-    };
-    await store.addReply(buyoutReply);
-    await store.savePost(post);
-    return jsonResponse(
-      {
-        success: true,
-        buyoutAmount,
-        winnerId: buyerId,
-        winnerName: buyerName,
-        message: `[拍賣所] 一口價直購成功，扣除 ${buyoutAmount} 銀幣，物品已隨信寄達。`
-      },
-      200,
-      extraHeaders
-    );
+    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
+    return forwardToDurableObject(stub, request, extraHeaders);
   }
 
   // 8. POST /api/forum/posts/:postId/vote (Push / Boo)
@@ -1861,9 +1761,9 @@ async function routeChat(
         chatRateTracker
       );
       chatRateTracker = result.updatedTracker;
-      // [STEP5] Fastify 版寫入行程內陣列後立即向全部 WS 客戶端廣播；
-      // Worker 版寫入 D1（跨 isolate 可讀），即時廣播是第 6 步 ChatHub
-      // DO 的範圍，本步不假裝廣播。
+      // [STEP6] Fastify 版寫入行程內陣列後立即向全部 WS 客戶端廣播；
+      // Worker 版寫入 D1（跨 isolate 可讀）後通知 ChatHub DO 廣播
+      //（見下方 notifyChatHubBroadcast），即時廣播自本步起接通。
       const record: ChatMessageRecord = {
         id: result.message.id,
         channelId: result.message.channelId,
@@ -1873,6 +1773,8 @@ async function routeChat(
         timestamp: result.message.timestamp
       };
       await store.addChatMessage(record);
+      // [STEP6] 寫入 D1 後通知 ChatHub 向全域 WS 連線廣播（再轉播進各房間）。
+      await notifyChatHubBroadcast(env, record);
       return jsonResponse({ success: true, message: result.message }, 200, extraHeaders);
     } catch (err: any) {
       // Fastify 版任何 throw（含量表、空內容）皆回 429；此處忠實移植。
@@ -1881,18 +1783,19 @@ async function routeChat(
   }
 
   // POST /api/events/:eventId/vote
-  // [STEP5] 投票事件狀態在 Fastify 是行程內 activeEvents（僅 evt_sandstorm
-  // 一筆種子），屬即時共享狀態；依任務指示不硬搬，第 6 步 DO 處理。
-  // D1 VotingEvent 表已備妥（第 3 步），供第 6 步使用。此處回 501 明確錯誤。
+  // [STEP6] 投票狀態在 D1 VotingEvent 表。先查事件歸屬：有 missionSessionId
+  // 者轉給該委託的 GameRoom（房間廣播），否則轉給全域 ChatHub。
+  // 找不到事件時直接 404，不轉發。
   if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'events' && segments[3] === 'vote') {
-    return jsonResponse(
-      {
-        error: 'VOTING_NOT_IMPLEMENTED',
-        message: '事件投票由第 6 步 Durable Objects 處理（即時共享狀態），本 Worker 不直接執行。'
-      },
-      501,
-      extraHeaders
-    );
+    const eventId = decodeURIComponent(segments[2]);
+    const eventRow = await store.getVotingEventById(eventId);
+    if (!eventRow) {
+      return jsonResponse({ error: 'Event not found' }, 404, extraHeaders);
+    }
+    const stub = eventRow.missionSessionId
+      ? env.GAME_ROOM.get(env.GAME_ROOM.idFromName(eventRow.missionSessionId))
+      : env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
+    return forwardToDurableObject(stub, request, extraHeaders);
   }
 
   return null;
@@ -1923,22 +1826,52 @@ async function routeMission(
       leaderRole,
       destination,
       recruitmentType = 'open',
+      recruitmentMode,
       departureRule = 'manual_by_leader',
       maxMembers = 8,
       minLevel,
       password,
-      allowedCharacterIds
+      allowedCharacterIds,
+      captainDominantBias,
+      governanceMode
     } = body as {
       leaderId?: string;
       leaderRole?: PartyRole;
       destination?: string;
       recruitmentType?: 'open' | 'approval_required' | 'invite_only' | 'password';
+      // [STEP6 設計決定 9] 新欄位 recruitmentMode（自由／審核）；未給時
+      // 沿用舊欄位 recruitmentType，預設 open（沿用既有 creation 預設）。
+      recruitmentMode?: 'open' | 'approval_required' | 'invite_only' | 'password';
       departureRule?: 'immediate_when_full' | 'timed_departure' | 'manual_by_leader';
       maxMembers?: number;
       minLevel?: number;
       password?: string;
       allowedCharacterIds?: string[];
+      // [STEP6] 出發前隊長設定：平票決勝傾向與隨機事件處置方式。
+      // 驗證與預設值在 D1Store.createParty（非法值視為預設）。
+      captainDominantBias?: string;
+      governanceMode?: string;
     };
+    // [STEP6 設計決定 9] 人數上限：最低＝委託下限，最高 8。
+    // 委託本身無最少人數資料欄位（MasterCommission 只有 recommendedMembers
+    // 建議值）；現行 creation 固定 requiredRoles {vanguard:1, scout:1}，
+    // 故結構下限取其總和 2。非法值回 400，不靜默箝制。
+    const requiredRolesMin = 2;
+    if (!Number.isInteger(maxMembers) || maxMembers < requiredRolesMin || maxMembers > 8) {
+      return jsonResponse(
+        { error: `maxMembers must be an integer between ${requiredRolesMin} and 8` },
+        400,
+        extraHeaders
+      );
+    }
+    const mode = recruitmentMode ?? recruitmentType;
+    if (mode !== 'open' && mode !== 'approval_required' && mode !== 'invite_only' && mode !== 'password') {
+      return jsonResponse(
+        { error: `recruitmentMode must be one of: open, approval_required, invite_only, password` },
+        400,
+        extraHeaders
+      );
+    }
     const leaderChar = leaderId ? await store.getCharacterById(leaderId) : undefined;
     if (!leaderChar) {
       return jsonResponse({ error: 'Leader character not found' }, 404, extraHeaders);
@@ -1948,7 +1881,7 @@ async function routeMission(
       charDisplayName(leaderChar),
       leaderRole as PartyRole,
       {
-        type: recruitmentType,
+        type: mode,
         departureRule,
         maxMembers,
         minLevel,
@@ -1958,7 +1891,7 @@ async function routeMission(
       },
       destination as string
     );
-    await store.createParty(party);
+    await store.createParty(party, { captainDominantBias, governanceMode, maxMembers, recruitmentMode: mode });
     return jsonResponse({ success: true, party }, 200, extraHeaders);
   }
 
@@ -1976,7 +1909,25 @@ async function routeMission(
       }
       return true;
     });
-    return jsonResponse({ parties: openParties }, 200, extraHeaders);
+    // [STEP6 設計決定 10 第 4 點] 招募審核時的申請者適配度：每名待審核
+    // 申請者附系統算出的適配度（針對隊伍缺口／目標委託），供隊長審核時參考。
+    const parties = openParties.map((p) => ({
+      ...p,
+      pendingApplicants: (p.pendingApplicants ?? []).map((a) => ({
+        ...a,
+        fit: computeApplicantFit(
+          p,
+          {
+            characterId: a.characterId,
+            name: a.name,
+            role: a.role,
+            level: (a as { level?: number }).level ?? 1
+          },
+          findCommissionForDestination(p.destination)
+        )
+      }))
+    }));
+    return jsonResponse({ parties }, 200, extraHeaders);
   }
 
   // POST /api/parties/:id/apply - Apply/Join Party
@@ -1992,6 +1943,18 @@ async function routeMission(
     if (!char) {
       return jsonResponse({ error: 'Character not found' }, 404, extraHeaders);
     }
+    // [STEP6 設計決定 9] 審核制申請附一句自我介紹（單行、至多 200 字）。
+    const introduction = (body as { introduction?: unknown }).introduction;
+    if (
+      introduction !== undefined &&
+      (typeof introduction !== 'string' || introduction.length > 200 || /[\r\n]/.test(introduction))
+    ) {
+      return jsonResponse(
+        { error: 'introduction must be a single line of at most 200 characters' },
+        400,
+        extraHeaders
+      );
+    }
     try {
       const updatedParty = applyToPartyHelper(
         party,
@@ -1999,7 +1962,8 @@ async function routeMission(
         charDisplayName(char),
         (body as { role: PartyRole }).role,
         char.level || 1,
-        (body as { password?: string }).password
+        (body as { password?: string }).password,
+        typeof introduction === 'string' ? introduction : undefined
       );
       await store.saveParty(updatedParty);
       return jsonResponse({ success: true, party: updatedParty }, 200, extraHeaders);
@@ -2024,6 +1988,18 @@ async function routeMission(
     if (!applicant) {
       return jsonResponse({ error: 'Applicant not found in pending list' }, 404, extraHeaders);
     }
+    // [STEP6 設計決定 10 第 4 點] 審核決定當下的申請者適配度（針對隊伍
+    // 缺口／目標委託），附在回應裡作為決定紀錄。
+    const applicantFit = computeApplicantFit(
+      party,
+      {
+        characterId: applicant.characterId,
+        name: applicant.name,
+        role: applicant.role,
+        level: (applicant as { level?: number }).level ?? 1
+      },
+      findCommissionForDestination(party.destination)
+    );
     const remainingApplicants = pending.filter((a) => a.characterId !== applicantId);
     if (approve) {
       if (party.members.length >= (party.rule.maxMembers || 8)) {
@@ -2039,7 +2015,340 @@ async function routeMission(
     }
     party.pendingApplicants = remainingApplicants;
     await store.saveParty(party);
-    return jsonResponse({ success: true, party, approved: approve }, 200, extraHeaders);
+    return jsonResponse({ success: true, party, approved: approve, applicantFit }, 200, extraHeaders);
+  }
+
+  // POST /api/parties/:id/ready - Member marks ready (departure preparation)
+  // [STEP6 設計決定 8/9] 準備完成＝鎖定當前快照、委託行動、隊伍分工。
+  // 寫入時算一次：人數達成立上限（maxMembers）且全員皆為當前分工版本
+  // 的 ready 時，Party.isReady 寫成 true（第 7 步 Cron 只查已 ready
+  // 的隊伍派 DO 出發）。分工一改（divisionVersion＋1），舊 ready 失效
+  // （待機室協調的擴充空間，結構已留）。未滿員時全員 ready 仍不算
+  // ready；提前關閉招募並下調上限的功能待 K 確認，不在本步做。
+  // [STEP6 設計決定 10] 呼叫端必須帶當下分工版本號（divisionVersion）：
+  // 要帶對版本號，就必須先讀過當前分工（MCP 回傳當前分工給 Muse 確認，
+  // Muse 必須讀過才能按——第 8 步 MCP 層的防線；此處為 Worker 端驗證）。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'ready') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    if (party.status !== 'recruiting') {
+      return jsonResponse({ error: `Party is not recruiting (status: ${party.status})` }, 400, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const characterId = (body as { characterId?: string }).characterId;
+    const divisionVersion = (body as { divisionVersion?: unknown }).divisionVersion;
+    if (!characterId) {
+      return jsonResponse({ error: 'characterId is required' }, 400, extraHeaders);
+    }
+    if (!Number.isInteger(divisionVersion)) {
+      return jsonResponse(
+        { error: 'divisionVersion is required: read the current division first, then confirm it' },
+        400,
+        extraHeaders
+      );
+    }
+    try {
+      const { party: updatedParty, changed, isReady, divisionVersion: currentVersion, lastMemberWaitStartedAt } =
+        await store.setMemberReady(party.id, characterId, divisionVersion as number);
+      return jsonResponse(
+        { success: true, party: updatedParty, changed, isReady, divisionVersion: currentVersion, lastMemberWaitStartedAt },
+        200,
+        extraHeaders
+      );
+    } catch (err: any) {
+      return jsonResponse({ error: err.message }, 400, extraHeaders);
+    }
+  }
+
+  // POST /api/parties/:id/close-recruitment - Captain closes recruitment early
+  // [STEP6 設計決定 10] 隊長提前關閉招募：把人數上限下調到現有人數，
+  // 即視為滿員（K 10:52 確認）。上限不得低於委託下限（結構下限 2）
+  // 與現有人數。僅隊長可關閉。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'close-recruitment') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const leaderId = (body as { leaderId?: string }).leaderId;
+    if (!leaderId) {
+      return jsonResponse({ error: 'leaderId is required' }, 400, extraHeaders);
+    }
+    try {
+      const { party: updatedParty, isReady, maxMembers } = await store.closeRecruitment(party.id, leaderId);
+      return jsonResponse({ success: true, party: updatedParty, isReady, maxMembers }, 200, extraHeaders);
+    } catch (err: any) {
+      const status = (err.message as string).startsWith('Only party leader') ? 403 : 400;
+      return jsonResponse({ error: err.message }, status, extraHeaders);
+    }
+  }
+
+  // --- Waiting room (第 6 步；K 2026-12-11 10:52 定案) ---
+  //
+  // 形式：結構化分工提案＋隊內訊息記錄（皆存 D1）。讀寫皆要求
+  // characterId 為該隊成員：隊員的主人經其 Muse 的成員身分讀取
+  // （主人看得到，其他隊伍看不到；身分模型細化屬第 8–9 步）。
+  //
+  // POST /api/parties/:id/messages - Send a party message
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'messages') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    if (party.status !== 'recruiting') {
+      return jsonResponse({ error: `Party is not recruiting (status: ${party.status})` }, 400, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const characterId = (body as { characterId?: string }).characterId;
+    const content = (body as { content?: unknown }).content;
+    if (!characterId) {
+      return jsonResponse({ error: 'characterId is required' }, 400, extraHeaders);
+    }
+    if (typeof content !== 'string' || content.trim().length === 0 || content.length > 1000) {
+      return jsonResponse({ error: 'content must be a non-empty string of at most 1000 characters' }, 400, extraHeaders);
+    }
+    if (!party.members.some((m) => m.characterId === characterId)) {
+      return jsonResponse({ error: 'Character is not a member of this party' }, 403, extraHeaders);
+    }
+    const char = await store.getCharacterById(characterId);
+    if (!char) {
+      return jsonResponse({ error: 'Character not found' }, 404, extraHeaders);
+    }
+    const message = await store.createPartyMessage(party.id, characterId, charDisplayName(char), content);
+    return jsonResponse({ success: true, message }, 200, extraHeaders);
+  }
+
+  // GET /api/parties/:id/messages?characterId= - List party messages
+  if (method === 'GET' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'messages') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    const characterId = url.searchParams.get('characterId') || undefined;
+    if (!characterId) {
+      return jsonResponse({ error: 'characterId is required' }, 400, extraHeaders);
+    }
+    if (!party.members.some((m) => m.characterId === characterId)) {
+      return jsonResponse({ error: 'Character is not a member of this party' }, 403, extraHeaders);
+    }
+    const messages = await store.listPartyMessages(party.id);
+    return jsonResponse({ messages }, 200, extraHeaders);
+  }
+
+  // POST /api/parties/:id/division-proposals - Propose (and apply) a division
+  // 提案即套用為當前分工：成員崗位寫入 membersJson、分工版本＋1、
+  // 全部 ready 失效。成員以按準備完成表示接受當前分工版本，或再提案反制。
+  // 回傳附系統算出的適配摘要（K 2026-12-11 11:01 定案；見 server/party/fit.ts）。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'division-proposals') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    if (party.status !== 'recruiting') {
+      return jsonResponse({ error: `Party is not recruiting (status: ${party.status})` }, 400, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const characterId = (body as { characterId?: string }).characterId;
+    const division = (body as { division?: unknown }).division;
+    if (!characterId) {
+      return jsonResponse({ error: 'characterId is required' }, 400, extraHeaders);
+    }
+    if (!party.members.some((m) => m.characterId === characterId)) {
+      return jsonResponse({ error: 'Character is not a member of this party' }, 403, extraHeaders);
+    }
+    // 分工驗證：須為陣列、覆蓋全部現有成員各一次、崗位為合法 PartyRole
+    //（見 domain/mission/types.ts PartyRole）。
+    const validRoles = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'midfielder', 'support', 'scout', 'dps'];
+    if (!Array.isArray(division)) {
+      return jsonResponse({ error: 'division must be an array of {characterId, role}' }, 400, extraHeaders);
+    }
+    const seen = new Set<string>();
+    for (const entry of division as Array<{ characterId?: unknown; role?: unknown }>) {
+      if (
+        typeof entry !== 'object' || entry === null ||
+        typeof entry.characterId !== 'string' ||
+        typeof entry.role !== 'string' || !validRoles.includes(entry.role) ||
+        !party.members.some((m) => m.characterId === entry.characterId) ||
+        seen.has(entry.characterId)
+      ) {
+        return jsonResponse(
+          { error: 'division must cover every member exactly once with a valid role' },
+          400,
+          extraHeaders
+        );
+      }
+      seen.add(entry.characterId);
+    }
+    if (division.length !== party.members.length) {
+      return jsonResponse({ error: 'division must cover every member exactly once' }, 400, extraHeaders);
+    }
+    const char = await store.getCharacterById(characterId);
+    if (!char) {
+      return jsonResponse({ error: 'Character not found' }, 404, extraHeaders);
+    }
+    try {
+      // [STEP6 設計決定 10 第 6 點／11:01] 分工提案回傳附系統算出的適配摘要
+      //（每項委託需求的覆蓋程度＋缺口說明；能力評估，不是成功率預測，
+      // 不預告分支）。等級取自角色列；委託以目的地解析（現行解析不到，
+      // 見 fit.ts，以隊伍規則為準）。
+      const roleById = new Map(
+        (division as Array<{ characterId: string; role: string }>).map((d) => [d.characterId, d.role])
+      );
+      const fitMembers = [];
+      for (const m of party.members) {
+        const memberChar = await store.getCharacterById(m.characterId);
+        fitMembers.push({
+          characterId: m.characterId,
+          name: m.name,
+          role: roleById.get(m.characterId) ?? m.role,
+          level: memberChar?.level ?? (m as { level?: number }).level ?? 1
+        });
+      }
+      const fit = computeFit(
+        party,
+        division as Array<{ characterId: string; role: string }>,
+        fitMembers,
+        findCommissionForDestination(party.destination)
+      );
+      const { proposal, party: updatedParty, divisionVersion } = await store.applyDivisionProposal(
+        party.id,
+        characterId,
+        charDisplayName(char),
+        division as Array<{ characterId: string; role: string }>,
+        fit as unknown as Record<string, unknown>
+      );
+      return jsonResponse(
+        {
+          success: true,
+          party: updatedParty,
+          proposal,
+          divisionVersion,
+          fitSummary: scopeFitSummary(fit, characterId, party.leaderId)
+        },
+        200,
+        extraHeaders
+      );
+    } catch (err: any) {
+      return jsonResponse({ error: err.message }, 400, extraHeaders);
+    }
+  }
+
+  // GET /api/parties/:id/division-proposals?characterId= - List division proposals
+  if (method === 'GET' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'division-proposals') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    const characterId = url.searchParams.get('characterId') || undefined;
+    if (!characterId) {
+      return jsonResponse({ error: 'characterId is required' }, 400, extraHeaders);
+    }
+    if (!party.members.some((m) => m.characterId === characterId)) {
+      return jsonResponse({ error: 'Character is not a member of this party' }, 403, extraHeaders);
+    }
+    const proposals = await store.listDivisionProposals(party.id);
+    // 儲存的適配摘要為 party scope 快照；讀取時依讀者切範圍
+    //（隊長看全隊彙總，成員看自己的部分）。
+    const withFit = proposals.map((p) => {
+      let fitSummary: unknown = null;
+      if (p.fitSummaryJson) {
+        try {
+          const stored = JSON.parse(p.fitSummaryJson) as Parameters<typeof scopeFitSummary>[0];
+          fitSummary = scopeFitSummary(stored, characterId, party.leaderId);
+        } catch {
+          fitSummary = null;
+        }
+      }
+      return { ...p, fitSummary };
+    });
+    return jsonResponse({ proposals: withFit }, 200, extraHeaders);
+  }
+
+  // POST /api/parties/:id/remove - Captain removes a member (stop-loss only)
+  // [STEP6 設計決定 10 第 5 點] 隊長可以主動移除隊員，但只發生在隊伍分工
+  // 無法協調時的止血，不是常規操作。編碼方式：僅隊長可移除、隊伍招募中、
+  // 且尚未 isReady（已協調完成即將出發的隊伍不得任意移除）；隊長本人
+  // 不可被移除。移除後分工有缺口，全部 ready 失效。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'remove') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const leaderId = (body as { leaderId?: string }).leaderId;
+    const targetCharacterId = (body as { characterId?: string }).characterId;
+    if (!leaderId || !targetCharacterId) {
+      return jsonResponse({ error: 'leaderId and characterId are required' }, 400, extraHeaders);
+    }
+    if (party.leaderId !== leaderId) {
+      return jsonResponse({ error: 'Only party leader can remove members' }, 403, extraHeaders);
+    }
+    if (party.status !== 'recruiting') {
+      return jsonResponse({ error: `Party is not recruiting (status: ${party.status})` }, 400, extraHeaders);
+    }
+    const settings = await store.getPartySettings(party.id);
+    if (settings.isReady) {
+      return jsonResponse(
+        { error: 'Party is already ready; removal is only a stop-loss while coordinating' },
+        400,
+        extraHeaders
+      );
+    }
+    try {
+      const { party: updatedParty, removedCharacterId } = await store.removeMember(party.id, targetCharacterId);
+      return jsonResponse({ success: true, party: updatedParty, removedCharacterId }, 200, extraHeaders);
+    } catch (err: any) {
+      return jsonResponse({ error: err.message }, 400, extraHeaders);
+    }
+  }
+
+  // POST /api/parties/:id/build-proposals - Captain proposes a build adjustment
+  // [STEP6 設計決定 10 第 3 點] 隊長可以提議隊員調整構築（提議，不是命令），
+  // 隊員決定要不要照做。以隊內訊息記錄（kind=build_proposal，結構化內容
+  // 為 {targetCharacterId}；訊息本文即提議文字），隊員的主人亦可看見；
+  // 伺服器不對隊員強制執行，隊員以實際改動（或不改動）回應。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'build-proposals') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    if (party.status !== 'recruiting') {
+      return jsonResponse({ error: `Party is not recruiting (status: ${party.status})` }, 400, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const leaderId = (body as { leaderId?: string }).leaderId;
+    const targetCharacterId = (body as { targetCharacterId?: string }).targetCharacterId;
+    const suggestion = (body as { suggestion?: unknown }).suggestion;
+    if (!leaderId || !targetCharacterId) {
+      return jsonResponse({ error: 'leaderId and targetCharacterId are required' }, 400, extraHeaders);
+    }
+    if (party.leaderId !== leaderId) {
+      return jsonResponse({ error: 'Only party leader can propose build adjustments' }, 403, extraHeaders);
+    }
+    if (targetCharacterId === leaderId) {
+      return jsonResponse({ error: 'Cannot propose a build adjustment to yourself' }, 400, extraHeaders);
+    }
+    if (!party.members.some((m) => m.characterId === targetCharacterId)) {
+      return jsonResponse({ error: 'Target is not a member of this party' }, 400, extraHeaders);
+    }
+    if (typeof suggestion !== 'string' || suggestion.trim().length === 0 || suggestion.length > 500) {
+      return jsonResponse(
+        { error: 'suggestion must be a non-empty string of at most 500 characters' },
+        400,
+        extraHeaders
+      );
+    }
+    const leaderChar = await store.getCharacterById(leaderId);
+    if (!leaderChar) {
+      return jsonResponse({ error: 'Character not found' }, 404, extraHeaders);
+    }
+    const message = await store.createPartyMessage(party.id, leaderId, charDisplayName(leaderChar), suggestion, {
+      kind: 'build_proposal',
+      payload: { targetCharacterId }
+    });
+    return jsonResponse({ success: true, message }, 200, extraHeaders);
   }
 
   // POST /api/parties/:id/start - Start Mission
@@ -2152,19 +2461,43 @@ async function routeMission(
     );
   }
 
-  // POST /api/missions/:id/tick - Trigger Single Tick
-  // [STEP5] advanceTick 讀全域 db（隊伍、角色熟練度）並向 WS 房間廣播，
-  // 屬進行中委託的即時共享狀態；依任務指示不硬搬，第 6 步 DO 處理。
-  // 此處回 501 明確錯誤，絕不回假成功。
-  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'missions' && segments[3] === 'tick') {
+  // GET /api/missions/:id/log?view=brief|full
+  // [STEP6] 觀戰日誌走 GameRoom DO：brief 為委託現況快照（K 2026-12-11
+  // 10:38 定案：當前標記數量、自己與隊伍成員狀態），full 為完整日誌
+  //（給正在玩的 Muse）。
+  if (method === 'GET' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'missions' && segments[3] === 'log') {
+    const missionId = decodeURIComponent(segments[2]);
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(missionId));
+    return forwardToDurableObject(stub, request, extraHeaders);
+  }
+
+  // GET /api/missions/:id/report - Detailed Commission Report (after settlement)
+  // [STEP6] 詳細報告由 GameRoom DO 在結算時寫入 D1；此處只讀，未結算時 404。
+  if (method === 'GET' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'missions' && segments[3] === 'report') {
+    const report = await store.getCommissionReportByMission(decodeURIComponent(segments[2]));
+    if (!report) {
+      return jsonResponse({ error: 'Commission report not available yet' }, 404, extraHeaders);
+    }
     return jsonResponse(
       {
-        error: 'MISSION_TICK_NOT_IMPLEMENTED',
-        message: '委託 tick 推進由第 6 步 Durable Objects 處理（進行中委託的即時共享狀態），本 Worker 不直接執行。'
+        missionId: report.missionSessionId,
+        partyId: report.partyId,
+        destination: report.destination,
+        status: report.status,
+        createdAt: report.createdAt,
+        report: JSON.parse(report.reportJson) as unknown
       },
-      501,
+      200,
       extraHeaders
     );
+  }
+
+  // POST /api/missions/:id/tick - Trigger Single Tick
+  // [STEP6] 轉給該委託的 GameRoom DO：讀 D1 狀態、執行 tick、寫回 D1、廣播。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'missions' && segments[3] === 'tick') {
+    const missionId = decodeURIComponent(segments[2]);
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(missionId));
+    return forwardToDurableObject(stub, request, extraHeaders);
   }
 
   return null;

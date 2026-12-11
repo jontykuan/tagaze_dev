@@ -190,6 +190,77 @@ const MIGRATIONS = [
     "isRead" BOOLEAN NOT NULL DEFAULT false,
     "isClaimed" BOOLEAN NOT NULL DEFAULT false,
     "claimedAt" DATETIME
+  );
+  -- items_static（MasterItemRecord）精簡版：只留主鍵，流通旗標由 0005 補。
+  CREATE TABLE "items_static" (
+    "item_code" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "item_type" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
+    "weight" INTEGER NOT NULL DEFAULT 1,
+    "base_silver_value" INTEGER NOT NULL DEFAULT 10,
+    "max_stack_size" INTEGER NOT NULL DEFAULT 99
+  );`,
+  // 0005 精簡版：與 src/server/prisma/migrations/0005_step6.sql 一致
+  //（另補 VotingEvent 建表：0001 精簡版未含，見 0001 全文）。
+  `ALTER TABLE "Party" ADD COLUMN "governanceMode" TEXT NOT NULL DEFAULT 'party_vote';
+  ALTER TABLE "Party" ADD COLUMN "maxMembers" INTEGER NOT NULL DEFAULT 8;
+  ALTER TABLE "Party" ADD COLUMN "recruitmentMode" TEXT NOT NULL DEFAULT 'open';
+  ALTER TABLE "Party" ADD COLUMN "isReady" BOOLEAN NOT NULL DEFAULT false;
+  ALTER TABLE "Party" ADD COLUMN "divisionVersion" INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE "Party" ADD COLUMN "lastMemberWaitStartedAt" TEXT;
+  CREATE TABLE "PartyMessage" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "partyId" TEXT NOT NULL,
+    "characterId" TEXT NOT NULL,
+    "authorName" TEXT NOT NULL,
+    "content" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  ALTER TABLE "PartyMessage" ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'chat';
+  ALTER TABLE "PartyMessage" ADD COLUMN "payloadJson" TEXT;
+  CREATE TABLE "DivisionProposal" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "partyId" TEXT NOT NULL,
+    "proposerCharacterId" TEXT NOT NULL,
+    "proposerName" TEXT NOT NULL,
+    "divisionJson" TEXT NOT NULL,
+    "version" INTEGER NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  ALTER TABLE "DivisionProposal" ADD COLUMN "fitSummaryJson" TEXT;
+  ALTER TABLE "Character" ADD COLUMN "snapshotVisible" BOOLEAN NOT NULL DEFAULT true;
+  ALTER TABLE "Character" ADD COLUMN "rebirthCount" INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE "Character" ADD COLUMN "rebirthQuestUnlocked" BOOLEAN NOT NULL DEFAULT false;
+  ALTER TABLE "items_static" ADD COLUMN "auctionable" BOOLEAN NOT NULL DEFAULT true;
+  ALTER TABLE "items_static" ADD COLUMN "mailable" BOOLEAN NOT NULL DEFAULT true;
+  ALTER TABLE "items_static" ADD COLUMN "sellableToShop" BOOLEAN NOT NULL DEFAULT true;
+  ALTER TABLE "items_static" ADD COLUMN "droppable" BOOLEAN NOT NULL DEFAULT true;
+  ALTER TABLE "items_static" ADD COLUMN "storable" BOOLEAN NOT NULL DEFAULT true;
+  ALTER TABLE "items_static" ADD COLUMN "boundOnAcquire" BOOLEAN NOT NULL DEFAULT false;
+  ALTER TABLE "items_static" ADD COLUMN "acquisition" TEXT NOT NULL DEFAULT 'any';
+  CREATE TABLE "VotingEvent" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "missionSessionId" TEXT,
+    "title" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
+    "optionsJson" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'voting',
+    "captainDominantBias" TEXT,
+    "resolvedOptionId" TEXT,
+    "votedCharacterIdsJson" TEXT NOT NULL DEFAULT '[]',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "expiresAt" DATETIME NOT NULL
+  );
+  CREATE TABLE "CommissionReport" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "missionSessionId" TEXT NOT NULL,
+    "partyId" TEXT NOT NULL,
+    "destination" TEXT NOT NULL,
+    "status" TEXT NOT NULL,
+    "reportJson" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "CommissionReport_missionSessionId_key" UNIQUE ("missionSessionId")
   );`
 ];
 
@@ -442,6 +513,295 @@ describe('D1Store', () => {
     expect(session?.maxTicks).toBe(8);
     await store.saveMissionSession({ ...(session as any), currentTick: 1 } as never);
     expect((await store.getMissionSessionById('mission_test_1'))?.currentTick).toBe(1);
+  });
+
+  it('step6: party bias/governance/settings, ready flow, voting events, commission reports', async () => {
+    const party = {
+      id: 'party_step6_1',
+      leaderId: 'char_p1',
+      destination: '綠洲外圍',
+      status: 'recruiting',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 8, requiredRoles: { vanguard: 1, scout: 1 } },
+      members: [
+        { characterId: 'char_p1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: new Date().toISOString() },
+        { characterId: 'char_p2', name: '隊員', role: 'scout', isLeader: false, joinedAt: new Date().toISOString() }
+      ],
+      pendingApplicants: [],
+      createdAt: new Date().toISOString()
+    } as never;
+    // 未指定時 bias 預設 CAUTIOUS、governance 預設 party_vote、
+    // 上限 8、招募 open、未 ready、分工版本 1。
+    await store.createParty(party);
+    expect(await store.getPartyBias('party_step6_1')).toBe('CAUTIOUS');
+    expect(await store.getPartyGovernanceMode('party_step6_1')).toBe('party_vote');
+    expect(await store.getPartySettings('party_step6_1')).toEqual({
+      maxMembers: 8, recruitmentMode: 'open', isReady: false, divisionVersion: 1,
+      lastMemberWaitStartedAt: null
+    });
+    // 指定 AGGRESSIVE + captain_dictate + 上限 2 + 審核制後讀回一致。
+    // 第二隊用不同成員，以便分別驗證兩隊的 ready 狀態。
+    const party2 = {
+      ...(party as any),
+      id: 'party_step6_2',
+      leaderId: 'char_p3',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 8, requiredRoles: { vanguard: 1, scout: 1 } },
+      members: [
+        { characterId: 'char_p3', name: '隊長二', role: 'vanguard', isLeader: true, joinedAt: new Date().toISOString() },
+        { characterId: 'char_p4', name: '隊員二', role: 'scout', isLeader: false, joinedAt: new Date().toISOString() }
+      ]
+    } as never;
+    await store.createParty(party2, {
+      captainDominantBias: 'AGGRESSIVE', governanceMode: 'captain_dictate',
+      maxMembers: 2, recruitmentMode: 'approval_required'
+    });
+    expect(await store.getPartyBias('party_step6_2')).toBe('AGGRESSIVE');
+    expect(await store.getPartyGovernanceMode('party_step6_2')).toBe('captain_dictate');
+    expect(await store.getPartySettings('party_step6_2')).toEqual({
+      maxMembers: 2, recruitmentMode: 'approval_required', isReady: false, divisionVersion: 1,
+      lastMemberWaitStartedAt: null
+    });
+
+    // ready：上限 8 的隊伍全員 ready 仍不滿員，isReady 保持 false，
+    // 但個人 ready 可被找出（出戰鎖定的 ready 鎖）。
+    // 版本號須帶對：帶錯版本不寫入。
+    await expect(store.setMemberReady('party_step6_1', 'char_p1', 99)).rejects.toThrow(
+      'Division version mismatch'
+    );
+    const r1 = await store.setMemberReady('party_step6_1', 'char_p1', 1);
+    expect(r1.changed).toBe(true);
+    expect(r1.isReady).toBe(false);
+    await store.setMemberReady('party_step6_1', 'char_p2', 1);
+    expect((await store.getPartySettings('party_step6_1')).isReady).toBe(false);
+    expect(await store.findReadyPartyForCharacter('char_p1')).toEqual({ partyId: 'party_step6_1' });
+    expect(await store.findReadyPartyForCharacter('char_nobody')).toBeUndefined();
+    // 重複按準備完成為冪等，不重寫。
+    expect((await store.setMemberReady('party_step6_1', 'char_p1', 1)).changed).toBe(false);
+    // 上限 2 的隊伍：第一人 ready 時滿員且只剩一人未 ready，等待期起算；
+    // 第二人 ready 後滿員＋全員 ready，isReady 寫成 true、等待期清除。
+    await store.setMemberReady('party_step6_2', 'char_p3', 1);
+    const settingsAfterOne = await store.getPartySettings('party_step6_2');
+    expect(settingsAfterOne.isReady).toBe(false);
+    expect(settingsAfterOne.lastMemberWaitStartedAt).not.toBeNull();
+    expect((await store.listPartiesWithActiveWait()).map((p) => p.id)).toEqual(['party_step6_2']);
+    const r2 = await store.setMemberReady('party_step6_2', 'char_p4', 1);
+    expect(r2.isReady).toBe(true);
+    expect(r2.lastMemberWaitStartedAt).toBeNull();
+    expect((await store.getPartySettings('party_step6_2')).isReady).toBe(true);
+    expect((await store.listReadyParties()).map((p) => p.id)).toEqual(['party_step6_2']);
+    expect(await store.listPartiesWithActiveWait()).toEqual([]);
+    // 整隊已 ready 時成員仍被視為鎖定（出發前快照已鎖定）。
+    expect(await store.findReadyPartyForCharacter('char_p3')).toEqual({ partyId: 'party_step6_2' });
+    // 非成員按準備完成應報錯。
+    await expect(store.setMemberReady('party_step6_2', 'char_nobody', 1)).rejects.toThrow(
+      'Character is not a member of this party'
+    );
+
+    await store.createMissionSession({
+      id: 'mission_step6_1', partyId: 'party_step6_1', destination: '綠洲外圍',
+      currentTick: 2, maxTicks: 8, status: 'in_progress',
+      poolTokensJson: '[]', logsJson: '[]',
+      createdAt: new Date().toISOString(), lastTickAt: new Date().toISOString()
+    });
+    const session = await store.getMissionSessionById('mission_step6_1');
+    expect(session?.currentTick).toBe(2);
+    // 進行中委託的成員可被找出；非成員找不到。
+    expect(await store.findActiveMissionForCharacter('char_p2')).toEqual({
+      missionId: 'mission_step6_1', partyId: 'party_step6_1'
+    });
+    expect(await store.findActiveMissionForCharacter('char_nobody')).toBeUndefined();
+
+    const now = new Date().toISOString();
+    await store.createVotingEventRow({
+      id: 'evt_step6_1', missionSessionId: 'mission_step6_1', title: '沙暴', description: '沙暴將至',
+      optionsJson: JSON.stringify([{ id: 'opt_a', text: '正面突破', voteCount: 0 }]),
+      status: 'voting', captainDominantBias: 'CAUTIOUS', votedCharacterIdsJson: '[]',
+      createdAt: now, expiresAt: new Date(Date.now() + 900000).toISOString()
+    });
+    const evt = await store.getVotingEventById('evt_step6_1');
+    expect(evt?.status).toBe('voting');
+    expect(evt?.captainDominantBias).toBe('CAUTIOUS');
+    await store.saveVotingEvent({ ...(evt as any), status: 'resolved', resolvedOptionId: 'opt_a' } as never);
+    expect((await store.getVotingEventById('evt_step6_1'))?.status).toBe('resolved');
+    expect(await store.listVotingEventsForMission('mission_step6_1')).toHaveLength(1);
+
+    await store.saveCommissionReport({
+      id: 'report_mission_step6_1', missionSessionId: 'mission_step6_1',
+      partyId: 'party_step6_1', destination: '綠洲外圍', status: 'completed',
+      reportJson: JSON.stringify({ missionId: 'mission_step6_1', ticks: [] }), createdAt: now
+    });
+    const report = await store.getCommissionReportByMission('mission_step6_1');
+    expect(report?.status).toBe('completed');
+    expect(JSON.parse(report?.reportJson ?? '{}').missionId).toBe('mission_step6_1');
+  });
+
+  it('step6: character snapshot/rebirth flags round-trip with defaults', async () => {
+    const user = await store.createUser('flags@test.com', 'pw');
+    const base = {
+      id: 'char_flags_1',
+      userId: user.id,
+      name: '旗標測試',
+      playerName: '旗標測試',
+      gender: 'female',
+      race: 'human',
+      background: 'commoner',
+      level: 1,
+      exp: 0,
+      silver: 500,
+      reputation: 0,
+      ancientGold: 0,
+      attributes: { STR: 5, AGI: 5, VIT: 5, INT: 5, DEX: 5, LUK: 5, SPR: 5 },
+      skills: {},
+      createdAt: new Date().toISOString()
+    };
+    // 未指定時沿用欄位預設：快照開啟、轉生 0 次、門檻未滿足。
+    await store.saveCharacter(base as never);
+    const saved = await store.getCharacterById('char_flags_1');
+    expect(saved?.snapshotVisible).toBe(true);
+    expect(saved?.rebirthCount).toBe(0);
+    expect(saved?.rebirthQuestUnlocked).toBe(false);
+    // 指定值後讀回一致。
+    await store.saveCharacter({
+      ...base,
+      snapshotVisible: false,
+      rebirthCount: 3,
+      rebirthQuestUnlocked: true
+    } as never);
+    const updated = await store.getCharacterById('char_flags_1');
+    expect(updated?.snapshotVisible).toBe(false);
+    expect(updated?.rebirthCount).toBe(3);
+    expect(updated?.rebirthQuestUnlocked).toBe(true);
+  });
+
+  it('step6: waiting room — division proposals, close-recruitment, wait timeout, messages', async () => {
+    const party = {
+      id: 'party_wait_1',
+      leaderId: 'char_w1',
+      destination: '綠洲外圍',
+      status: 'recruiting',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 3, requiredRoles: { vanguard: 1, scout: 1 } },
+      members: [
+        { characterId: 'char_w1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: new Date().toISOString() },
+        { characterId: 'char_w2', name: '隊員甲', role: 'scout', isLeader: false, joinedAt: new Date().toISOString() },
+        { characterId: 'char_w3', name: '隊員乙', role: 'support', isLeader: false, joinedAt: new Date().toISOString() }
+      ],
+      pendingApplicants: [],
+      createdAt: new Date().toISOString()
+    } as never;
+    await store.createParty(party, { maxMembers: 3, recruitmentMode: 'open' });
+
+    // 隊內訊息：寫入後依舊到新列出。
+    const msg = await store.createPartyMessage('party_wait_1', 'char_w1', '隊長', '大家好，先對一下分工。');
+    expect(msg.partyId).toBe('party_wait_1');
+    expect(msg.content).toBe('大家好，先對一下分工。');
+    await store.createPartyMessage('party_wait_1', 'char_w2', '隊員甲', '我守後排。');
+    const messages = await store.listPartyMessages('party_wait_1');
+    expect(messages.map((m) => m.authorName)).toEqual(['隊長', '隊員甲']);
+
+    // 分工提案：隊長提案即套用——崗位重排、版本＋1、舊 ready 失效。
+    // 適配摘要（party scope）隨提案存為快照。
+    const sampleFit = {
+      scope: 'party',
+      requirements: [
+        { id: 'role:vanguard', label: '前鋒至少 1 名', coverage: 'covered', note: '已有 1 名，滿足' },
+        { id: 'role:scout', label: '斥候至少 1 名', coverage: 'covered', note: '已有 1 名，滿足' }
+      ],
+      member: { characterId: 'char_w1', name: '隊長', role: 'scout', level: 1, fills: ['role:scout'] },
+      members: [
+        { characterId: 'char_w1', name: '隊長', role: 'scout', level: 1, fills: ['role:scout'] },
+        { characterId: 'char_w2', name: '隊員甲', role: 'vanguard', level: 1, fills: ['role:vanguard'] },
+        { characterId: 'char_w3', name: '隊員乙', role: 'support', level: 1, fills: [] }
+      ]
+    };
+    await store.setMemberReady('party_wait_1', 'char_w1', 1);
+    const { proposal, divisionVersion } = await store.applyDivisionProposal(
+      'party_wait_1', 'char_w1', '隊長',
+      [
+        { characterId: 'char_w1', role: 'scout' },
+        { characterId: 'char_w2', role: 'vanguard' },
+        { characterId: 'char_w3', role: 'support' }
+      ],
+      sampleFit
+    );
+    expect(divisionVersion).toBe(2);
+    expect(proposal.version).toBe(2);
+    expect(JSON.parse(proposal.divisionJson)).toHaveLength(3);
+    expect(JSON.parse(proposal.fitSummaryJson ?? '{}').requirements).toHaveLength(2);
+    const afterProposal = await store.getPartyById('party_wait_1');
+    expect(afterProposal?.members.find((m) => m.characterId === 'char_w1')?.role).toBe('scout');
+    expect(afterProposal?.members.find((m) => m.characterId === 'char_w2')?.role).toBe('vanguard');
+    // 提案前已 ready 的隊長，提案後 ready 失效（舊版本號不再算數）。
+    expect(await store.findReadyPartyForCharacter('char_w1')).toBeUndefined();
+    // 舊版本號按準備完成應報錯；新版本號才接受。
+    await expect(store.setMemberReady('party_wait_1', 'char_w1', 1)).rejects.toThrow(
+      'Division version mismatch'
+    );
+    await store.setMemberReady('party_wait_1', 'char_w1', 2);
+    await store.setMemberReady('party_wait_1', 'char_w2', 2);
+    // 滿員（3/3）且只剩一人未 ready：等待期起算。
+    const waiting = await store.getPartySettings('party_wait_1');
+    expect(waiting.lastMemberWaitStartedAt).not.toBeNull();
+    // 未滿 15 分鐘不移出；滿 15 分鐘移出最後一人，ready 全部失效。
+    expect(
+      await store.checkLastMemberWaitTimeout('party_wait_1', new Date(Date.now() + 14 * 60 * 1000))
+    ).toEqual({ timedOut: false });
+    const timeout = await store.checkLastMemberWaitTimeout(
+      'party_wait_1',
+      new Date(Date.now() + 16 * 60 * 1000)
+    );
+    expect(timeout).toEqual({ timedOut: true, removedCharacterId: 'char_w3' });
+    const afterTimeout = await store.getPartyById('party_wait_1');
+    expect(afterTimeout?.members.map((m) => m.characterId)).toEqual(['char_w1', 'char_w2']);
+    expect(await store.findReadyPartyForCharacter('char_w1')).toBeUndefined();
+    expect((await store.getPartySettings('party_wait_1')).isReady).toBe(false);
+    expect((await store.getPartySettings('party_wait_1')).lastMemberWaitStartedAt).toBeNull();
+    // 提案紀錄仍在（新到舊）。
+    const proposals = await store.listDivisionProposals('party_wait_1');
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0].version).toBe(2);
+
+    // 提前關閉招募：非隊長 403 意義的錯誤；隊長關閉後上限＝現有人數 2。
+    await expect(store.closeRecruitment('party_wait_1', 'char_w2')).rejects.toThrow(
+      'Only party leader can close recruitment'
+    );
+    const closed = await store.closeRecruitment('party_wait_1', 'char_w1');
+    expect(closed.maxMembers).toBe(2);
+    expect((await store.getPartySettings('party_wait_1')).maxMembers).toBe(2);
+    expect(closed.party.rule.maxMembers).toBe(2);
+    // 關閉後全員 ready 即可滿員 ready（兩人皆須重按：超時已清掉 ready）。
+    await store.setMemberReady('party_wait_1', 'char_w1', 2);
+    const closedReady = await store.setMemberReady('party_wait_1', 'char_w2', 2);
+    expect(closedReady.isReady).toBe(true);
+
+    // 分工覆蓋驗證：缺人或重複皆報錯。
+    await expect(
+      store.applyDivisionProposal('party_wait_1', 'char_w1', '隊長', [
+        { characterId: 'char_w1', role: 'vanguard' }
+      ])
+    ).rejects.toThrow('Division must cover every member exactly once');
+
+    // 隊長移除隊員（止血）：隊長本人不可移除、非成員不可移除；
+    // 移除後分工有缺口，ready 全部失效。
+    await expect(store.removeMember('party_wait_1', 'char_w1')).rejects.toThrow(
+      'Cannot remove the party leader'
+    );
+    await expect(store.removeMember('party_wait_1', 'char_nobody')).rejects.toThrow(
+      'Character is not a member of this party'
+    );
+    const removed = await store.removeMember('party_wait_1', 'char_w2');
+    expect(removed.removedCharacterId).toBe('char_w2');
+    const afterRemove = await store.getPartyById('party_wait_1');
+    expect(afterRemove?.members.map((m) => m.characterId)).toEqual(['char_w1']);
+    expect(await store.findReadyPartyForCharacter('char_w1')).toBeUndefined();
+
+    // 構築提議訊息：kind=build_proposal，結構化內容帶目標成員。
+    const buildMsg = await store.createPartyMessage('party_wait_1', 'char_w1', '隊長', '請把後排技能換成治療。', {
+      kind: 'build_proposal',
+      payload: { targetCharacterId: 'char_w1' }
+    });
+    expect(buildMsg.kind).toBe('build_proposal');
+    expect(JSON.parse(buildMsg.payloadJson ?? '{}')).toEqual({ targetCharacterId: 'char_w1' });
+    const allMessages = await store.listPartyMessages('party_wait_1');
+    expect(allMessages.map((m) => m.kind)).toEqual(['chat', 'chat', 'build_proposal']);
   });
 
   it('game-data state: act progress, learned skills, seed-mail state', async () => {

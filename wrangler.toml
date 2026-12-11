@@ -13,6 +13,20 @@ binding = "DB"
 database_name = "tagaze"
 database_id = "389a2188-7ad5-4642-8df5-1e46f5a3816d"
 
+# A 案第 6 步：Durable Objects。
+# GameRoom：每間委託一個（id = missionId，見 src/server/do/gameRoom.ts），
+# 持有 tick／階段／標記／投票。ChatHub：全域一個（id = 'global'，
+# 見 src/server/do/chatHub.ts），管全域聊天與拍賣序列化單一寫入者。
+[durable_objects]
+bindings = [
+  { name = "GAME_ROOM", class_name = "GameRoom" },
+  { name = "CHAT_HUB", class_name = "ChatHub" }
+]
+
+[[migrations]]
+tag = "v1"
+new_classes = ["GameRoom", "ChatHub"]
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"

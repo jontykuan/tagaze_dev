@@ -78,6 +78,22 @@ model Character {
   reputation    Int                    @default(0)
   ancientGold   Int                    @default(0)
 
+  // 快照可見旗標（K 2026-12-11 10:38 定案；第 6 步新增）：快照預設開啟，
+  // 可關閉；關閉後申請入隊時才向隊長揭露。本步只存旗標，誰能看的
+  // 強制執行屬身分／觀戰工作（第 7–9 步）；GET /api/characters/:id
+  // 目前仍回完整角色。
+  snapshotVisible Boolean @default(true)
+  // 轉生次數（K 2026-12-11 10:38 定案；第 6 步只留旗標，不建轉生機制）。
+  // 數字先記在註解，機制以後再建：主支線進度都重來；裝備轉生前須脫光
+  // 放回倉庫否則消失；經驗值保留 50%（基數為累積總經驗值，含已花費），
+  // 之後每次 ×0.8，下限 10%；課金道具名「海寧根之淚」，無價格測試用；
+  // 銀幣四捨五入到整數。轉生不換 token（見設計決定 8 段末身分 outline）。
+  rebirthCount Int @default(0)
+  // 轉生支線任務門檻旗標（K 2026-12-11 10:38 定案；第 6 步只留旗標）：
+  // 轉生須先完成特定支線任務（新任務，內容留空，先寫機制）；每次轉生
+  // 都要重做該任務。旗標為 true 表示該次門檻已滿足。
+  rebirthQuestUnlocked Boolean @default(false)
+
   // 7 大核心屬性
   str           Int                    @default(5)
   agi           Int                    @default(5)
@@ -459,6 +475,24 @@ model MasterItemRecord {
   weight          Int      @default(1)
   baseSilverValue Int      @default(10) @map("base_silver_value")
   maxStackSize    Int      @default(99) @map("max_stack_size")
+  // 流通旗標（K 2026-12-11 10:38 定案；第 6 步新增。遊戲內沒有玩家間交易，
+  // 只有寄信；不要 tradeable／giftable，改加 mailable）。預設值皆為
+  // 沿用既有行為（目前無任何旗標，即無限制）：可拍賣／可夾帶寄信／
+  // 可賣給商店／可丟棄／可存倉庫／獲得不綁定／取得來源不限。
+  // 檢查點：拍賣引擎、郵件、商店販售、倉庫——第 6 步只補 schema，
+  // 檢查點執法需旗標資料來源（D1 items_static 目前為空表，無種子；
+  // src/data 旗標屬資料層，待後續步驟決定來源後再接）。
+  // 課金道具預設（道具本身尚未建立，先記在註解）：auctionable false、
+  // mailable false、boundOnAcquire true、acquisition official_store_only、
+  // 不可掉落／任務取得／製作。
+  auctionable     Boolean  @default(true)
+  mailable        Boolean  @default(true)
+  sellableToShop  Boolean  @default(true)
+  droppable       Boolean  @default(true)
+  storable        Boolean  @default(true)
+  boundOnAcquire  Boolean  @default(false)
+  // 取得來源限定：any（不限）或 official_store_only（限官方商店取得）。
+  acquisition     String   @default("any")
 
   @@map("items_static")
 }
@@ -693,6 +727,40 @@ model Party {
   // 出發前隊長在委託看板設定的主導傾向（GLOSSARY.md 4.4；AGENTS.md Rule 2.7）。
   // AGGRESSIVE | CAUTIOUS，應用層驗證。投票平票時一律以此拍板。
   captainDominantBias String @default("CAUTIOUS")
+  // 出發前隊長設定的隨機事件處置方式（K 2026-12-11 定案，第 6 步新增）：
+  // captain_dictate（獨斷，只有隊長能投票）或 party_vote（全員投票，
+  // 隊長票權重 2）。預設 party_vote（沿用既有行為）。
+  governanceMode String @default("party_vote")
+  // 成立時隊長設定的人數上限（K 2026-12-11 10:44 定案；第 6 步新增）：
+  // 最低＝委託下限（現行 creation 固定 requiredRoles {vanguard:1, scout:1}，
+  // 故結構下限為 2；委託本身無最少人數資料欄位，見 MasterCommission），
+  // 最高 8。滿員＝達到此上限（K 10:44 確認）。
+  maxMembers Int @default(8)
+  // 成立時隊長設定的招募方式（K 2026-12-11 10:44 定案；第 6 步新增）：
+  // open（上限內直接加入）或 approval_required（向隊長提交申請，附快照＋
+  // 一句自我介紹；快照關閉時只給隊長看）。invite_only / password 沿用
+  // 既有 rule.type 語意。預設 open（沿用既有 creation 預設）。
+  // 與 ruleJson 內的 rule.type 保持一致（建立時雙寫），本欄為正本。
+  recruitmentMode String @default("open")
+  // 出發準備完成旗標（K 2026-12-11 10:38 定案；第 6 步新增）：
+  // 人數達 maxMembers 且全員按準備完成時，由寫入端算一次寫成 true；
+  // Cron（第 7 步）只查 status='recruiting' 且 isReady 的隊伍派 DO 出發，
+  // 不做每隊輪詢。人數／ready 變動時由寫入端重新計算（目前無離隊端點，
+  // 人數只增不減；審核入隊受人數上限擋，故 ready 一旦寫成不會被推翻）。
+  isReady Boolean @default(false)
+  // 分工版本號（K 2026-12-11 10:44 留擴充空間，10:52 定案實作；
+  // 第 6 步新增）：結構化分工提案帶此版本號；成員按準備完成時記錄
+  // 當下版本號，分工一改（版本號＋1），舊 ready 即失效。提案即套用
+  // 為當前分工（見 DivisionProposal／d1Store.applyDivisionProposal）。
+  divisionVersion Int @default(1)
+  // 最後一人等待期起算時間（K 2026-12-11 10:52 定案；第 6 步新增）：
+  // 人數達上限且只剩一人未按準備完成時起算；15 分鐘超時移出該成員
+  // （只在「只剩一人」時觸發，多人未 ready 時不觸發）。ISO 字串，
+  // 未等待時為 null。超時移出由寫入端檢查或第 7 步 Cron 執行
+  // （見 d1Store.checkLastMemberWaitTimeout）；移出後人數低於上限，
+  // 隊長須下調上限（close-recruitment）或補人才能再滿員；分工可能
+  // 重排，ready 跟著失效。
+  lastMemberWaitStartedAt String?
   ruleJson             String // RecruitmentRule JSON（見 domain/mission/types.ts）
   membersJson          String // PartyMember[] JSON（見 domain/mission/types.ts）
   pendingApplicantsJson String @default("[]") // 待審核申請者陣列 JSON（見 mission.ts applyToPartyHelper）
@@ -700,6 +768,49 @@ model Party {
   updatedAt DateTime @updatedAt
 
   missions MissionSession[]
+}
+
+// 隊內訊息記錄（K 2026-12-11 10:52 定案；第 6 步新增）：待機室的
+// 持久化隊內討論，存 D1。隊員的主人可看（經其 Muse 的隊伍成員身分
+// 讀取），其他隊伍看不到（讀取端點要求 characterId 為該隊成員）。
+// 寫入端點同樣要求發言者為該隊成員。
+// kind（K 2026-12-11 11:01 定案；第 6 步新增）：chat（一般討論）或
+// build_proposal（隊長提議隊員調整構築——提議，不是命令，隊員決定
+// 要不要照做；結構化內容見 payloadJson）。
+model PartyMessage {
+  id          String   @id // 執行期格式：`pmsg_<Date.now()>_<rand>`，由應用層產生
+  partyId     String
+  characterId String // 發言者 Character.id
+  authorName  String
+  content     String
+  kind        String   @default("chat") // chat | build_proposal
+  payloadJson String? // 結構化內容 JSON；build_proposal 為 {targetCharacterId}
+  createdAt   DateTime @default(now())
+
+  @@index([partyId])
+}
+
+// 結構化分工提案（K 2026-12-11 10:52 定案；第 6 步新增）：待機室的
+// 分工提案記錄，存 D1。提案即套用為當前分工（寫入 membersJson 的
+// role、divisionVersion＋1、全部 ready 失效）；成員以按準備完成
+// 表示接受當前分工版本，或再提案反制。
+// fitSummaryJson（K 2026-12-11 11:01 定案；第 6 步新增）：提案當下
+// 系統算出的適配摘要快照（每項委託需求的覆蓋程度＋缺口說明；能力
+// 評估，不是成功率預測，不預告分支）。讀取時依讀者身分切範圍：
+// 隊長看全隊彙總，成員看自己的部分（見 server/party/fit.ts）。
+// divisionJson：DivisionAssignment[] JSON（{characterId, role}），
+// 須覆蓋全部現有成員各一次。
+model DivisionProposal {
+  id                  String   @id // 執行期格式：`dprop_<Date.now()>_<rand>`，由應用層產生
+  partyId             String
+  proposerCharacterId String
+  proposerName        String
+  divisionJson        String
+  version             Int // 套用後的 Party.divisionVersion
+  fitSummaryJson      String? // FitSummary JSON（party scope 快照）
+  createdAt           DateTime @default(now())
+
+  @@index([partyId])
 }
 
 // MissionSession.pool 是 PhaseTokenPool 類別實例（內部為 private Map<string, PoolToken>，
@@ -768,4 +879,21 @@ model VotingEvent {
 
   @@index([missionSessionId])
   @@index([status])
+}
+
+// 委託詳細報告（K 2026-12-11 10:16 定案，第 6 步新增）。
+// 委託結束（完成或全滅）後，由 GameRoom DO 在結算時寫入一筆；進行中
+// 不寫入，觀戰端以 GET /api/missions/:id/report 讀取，未結算時 404。
+// reportJson 為 CommissionReportData JSON（見 src/server/do/spectatorLog.ts）：
+// 完整每 tick 拆分（5 步代幣鏈日誌）、每 tick counts、結算標記、投票紀錄。
+model CommissionReport {
+  id               String   @id // report_<missionSessionId>
+  missionSessionId String   @unique
+  partyId          String
+  destination      String
+  status           String   // completed | failed（應用層驗證）
+  reportJson       String   // CommissionReportData JSON
+  createdAt        DateTime @default(now())
+
+  @@index([partyId])
 }

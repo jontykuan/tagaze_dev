@@ -1,13 +1,41 @@
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import { TickPipeline } from '../../domain/engine/pipeline';
 import type { ParticipantPlan, TickContext, ActionType, JobRole } from '../../domain/engine/types';
+import type { Party } from '../../domain/mission/types';
+import type { TokenCounts } from '../../domain/pool/types';
 import { ThresholdEvaluator, type FormulaEvaluationContext } from '../../domain/skill/thresholdEvaluator';
 import { SkillPipeline } from '../../domain/skill/skillPipeline';
 import { ActionGaugeEngine } from '../../domain/skill/actionGauge';
 import { ProficiencyEngine } from '../../domain/proficiency/proficiencyEngine';
 import { db, type MissionSession } from '../db/inMemoryDb';
 
+/**
+ * Tick 完成時的廣播接收端。Fastify 版由 src/server/index.ts 在啟動時
+ * 以 ws/hub 的 broadcastToMissionRoom 註冊；Worker／DO 版不註冊
+ * （GameRoom DO 以自己的 sockets 廣播），預設不廣播。
+ * [STEP6] 原本 advanceTick 尾端用動態 require('../ws/hub') 抓廣播函式，
+ * 該寫法會把 fastify／ws 拖進 workerd bundle，故改為注入式。
+ */
+export type TickBroadcaster = (
+  missionId: string,
+  payload: {
+    type: 'TICK_UPDATE';
+    missionId: string;
+    tick: number;
+    completed: boolean;
+    logs: string[];
+    counts: TokenCounts;
+  }
+) => void;
+
 export class TickScheduler {
+  private static tickBroadcaster: TickBroadcaster | null = null;
+
+  /** 註冊／清除 tick 廣播接收端（Fastify 啟動時註冊，見 src/server/index.ts）。 */
+  static setTickBroadcaster(fn: TickBroadcaster | null): void {
+    TickScheduler.tickBroadcaster = fn;
+  }
+
   /**
    * Initialize a new mission session with token pool and participants
    */
@@ -75,7 +103,8 @@ export class TickScheduler {
   }
 
   /**
-   * Advance a single 15-minute tick for a mission session
+   * Advance a single 15-minute tick for a mission session (Fastify 行程內版：
+   * 讀全域 db，跑完後經注入的 broadcaster 廣播）。
    */
   static advanceTick(session: MissionSession): {
     tick: number;
@@ -83,13 +112,57 @@ export class TickScheduler {
     logs: string[];
     settlementTokens: Record<string, number>;
   } {
-    if (session.status !== 'in_progress') {
-      throw new Error(`Mission ${session.id} is not in progress (status: ${session.status})`);
-    }
-
     const party = db.parties.get(session.partyId);
     if (!party) {
       throw new Error(`Party ${session.partyId} not found`);
+    }
+
+    const result = TickScheduler.advanceTickWithData(session, party, db.characters);
+
+    const broadcaster = TickScheduler.tickBroadcaster;
+    if (broadcaster) {
+      try {
+        broadcaster(session.id, {
+          type: 'TICK_UPDATE',
+          missionId: session.id,
+          tick: result.tick,
+          completed: result.completed,
+          logs: result.logs,
+          counts: result.counts
+        });
+      } catch {
+        // ignore if WS broadcast fails
+      }
+    }
+
+    return {
+      tick: result.tick,
+      completed: result.completed,
+      logs: result.logs,
+      settlementTokens: result.settlementTokens
+    };
+  }
+
+  /**
+   * 純 tick 核心（[STEP6] Durable Objects 版）：
+   * 不碰全域 db、不廣播。輸入是由呼叫端（GameRoom DO）從 D1 載入的
+   * session／party／characters，輸出寫回呼叫端傳入的同一批物件
+   * （session 原地更新；characters 的 skills 熟練度原地更新，
+   * 呼叫端負責把變更寫回 D1）。
+   */
+  static advanceTickWithData(
+    session: MissionSession,
+    party: Party,
+    characters: Map<string, any>
+  ): {
+    tick: number;
+    completed: boolean;
+    logs: string[];
+    settlementTokens: Record<string, number>;
+    counts: TokenCounts;
+  } {
+    if (session.status !== 'in_progress') {
+      throw new Error(`Mission ${session.id} is not in progress (status: ${session.status})`);
     }
 
     session.currentTick += 1;
@@ -97,7 +170,7 @@ export class TickScheduler {
 
     // Build participant plans from characters
     const participants: ParticipantPlan[] = party.members.map((member) => {
-      const char = db.characters.get(member.characterId);
+      const char = characters.get(member.characterId);
       const thresholds = (char as any)?.skillThresholds || {};
       const formulaSlots = (char as any)?.formulaSlots || [null, null, null];
 
@@ -173,7 +246,7 @@ export class TickScheduler {
 
     // Pandora usage-based proficiency increments
     for (const p of participants) {
-      const char = db.characters.get(p.characterId);
+      const char = characters.get(p.characterId);
       if (char) {
         const skillId = p.actions[0] === 'combat' ? 'SK10102' : p.actions[0] === 'support' ? 'SK30102' : 'SK40103';
         const currentProf = (char.skills || {})[skillId] || 1;
@@ -220,26 +293,12 @@ export class TickScheduler {
       session.logs.push(`[委託] 委託完成。結算標記：${JSON.stringify(session.settlementMarkers)}`);
     }
 
-    // Broadcast authoritative tick result to all subscribers in the mission room
-    try {
-      const { broadcastToMissionRoom } = require('../ws/hub');
-      broadcastToMissionRoom(session.id, {
-        type: 'TICK_UPDATE',
-        missionId: session.id,
-        tick: session.currentTick,
-        completed,
-        logs: tickLogs,
-        counts: finalCounts
-      });
-    } catch {
-      // ignore if WS module is loading
-    }
-
     return {
       tick: session.currentTick,
       completed,
       logs: tickLogs,
-      settlementTokens: finalCounts.settlement
+      settlementTokens: finalCounts.settlement,
+      counts: finalCounts
     };
   }
 }
