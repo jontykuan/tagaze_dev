@@ -1,0 +1,22 @@
+name = "tagaze"
+main = "src/worker.ts"
+compatibility_date = "2026-12-11"
+# A 案第 4 步選項 (a)：開 nodejs_compat，讓 auth 路由的 node:crypto（scrypt
+# 雜湊、HMAC 簽 token、timingSafeEqual）與 domain/auth/ssoTicketService 的
+# randomBytes 在 workerd 下跑通。第 4 步任務明定不換雜湊演算法（WebCrypto
+# 是第 9 步的事），而 WebCrypto 沒有 scrypt，提前換（選項 b）必然改演算法
+# 且違反「verifyPassword 行為不動」；故先開 flag，第 9 步換 WebCrypto 時再關。
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tagaze"
+database_id = "389a2188-7ad5-4642-8df5-1e46f5a3816d"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Worker runs first for every request, so the routing in src/worker.ts stays
+# authoritative (notably: /api/* and /mcp never return SPA HTML).
+run_worker_first = true

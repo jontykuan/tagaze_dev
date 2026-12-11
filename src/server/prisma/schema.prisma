@@ -1,6 +1,10 @@
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
+  // D1 is the real target. This file only generates migration SQL via
+  // `prisma migrate diff`; runtime access uses env.DB (D1 binding), never
+  // this datasource. The file URL exists only so Prisma accepts the sqlite
+  // provider locally; no local database file is used by the game.
+  url      = "file:./dev.db"
 }
 
 generator client {
@@ -11,26 +15,21 @@ generator client {
 // 1. 角色、帳號與稽核記錄 (User, Character & Auth)
 // ====================================================
 
-enum RaceType {
-  human
-  highlander
-  half_elf
-  halfling
-  swamp_kin
-  beast_kin
-}
-
-enum BackgroundType {
-  noble
-  commoner
-  ronin
-}
+// NOTE (A 案第 3 步)：SQLite 沒有原生 enum，以下三個 enum 已刪除，
+// 對應欄位改為 String，合法值由應用層驗證（見各欄位註解）。
+//  - RaceType: human | highlander | half_elf | halfling | swamp_kin | beast_kin
+//  - BackgroundType: noble | commoner | ronin
+//  - ItemType: WEAPON | SHIELD | HELMET | ARMOR | CONSUMABLE | MATERIAL
 
 model User {
   id           String          @id @default(uuid())
   deviceUuid   String?         @unique
   email        String?         @unique
   clerkUserId  String?         @unique
+  // A 案第 4 步新增：第 3 步 schema 漏了密碼欄位，auth 路由無法只靠
+  // User 表登入。舊帳號全刪、不遷移（K 2026-12-11 定案），本欄只存
+  // 新註冊帳號的 scrypt 雜湊（cryptoAuth.hashPassword，第 9 步才換 WebCrypto）。
+  passwordHash String          @default("")
   createdAt    DateTime        @default(now())
   character    Character?
   loginLogs    LoginAuditLog[]
@@ -58,12 +57,20 @@ model PaymentLedger {
 
 model Character {
   id            String                 @id @default(uuid())
-  userId        String                 @unique
+  // A 案第 4 步：移除 @unique。第 3 步誤沿用 1 帳號 1 角色的舊設計，
+  // 但執行期允許每帳號最多 3 名角色（見 routes/character.ts 上限檢查），
+  // @unique 產生的 Character_userId_key 會讓第 2 名角色寫入失敗。
+  // 上限仍由應用層檢查；查詢用下方 @@index([userId])。
+  userId        String
   user          User                   @relation(fields: [userId], references: [id])
   playerName    String
   gender        String                 @default("neutral")
-  race          RaceType?
-  background    BackgroundType?
+  // 原 RaceType enum；SQLite 無 enum，改 String，應用層驗證：
+  // human | highlander | half_elf | halfling | swamp_kin | beast_kin
+  race          String?
+  // 原 BackgroundType enum；SQLite 無 enum，改 String，應用層驗證：
+  // noble | commoner | ronin
+  background    String?
   isInitialized Boolean                @default(false)
   level         Int                    @default(1)
   exp           Int                    @default(0)
@@ -89,6 +96,25 @@ model Character {
   forumReplies  ForumReply[]
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
+
+  // A 案第 4 步新增：StoredCharacter（見 server/db/fileDb.ts）除上方
+  // 欄位外的全部內容，以 JSON 文字存此欄，沿用第 3 步 MissionSession
+  // poolTokensJson / logsJson 的做法。內容包括：name、flags、combatStats /
+  // derivedStats、skills（Record<string, number>）、skillThresholdMode /
+  // skillThresholds、formulaSlots、escrowSilver、inventory、equippedItems、
+  // learnedSkills、equippedSkills、currentRegion、currentTownId、
+  // currentStoryActId、currentStoryNodeIndex、completedActs（字串陣列）、
+  // title、hashId、bio、peakReputation、friends、mailbox 等。
+  // 選 JSON 欄位而不用 CharacterSkill / InventoryItem / GambitRule /
+  // CharacterActProgress 四張子表，理由：
+  // (1) D1 沒有互動式交易，角色存檔若拆多表寫入，中途失敗會留半成品，
+  //     單列 upsert 則是原子操作；
+  // (2) 讀取型態永遠是整名角色快照，從不按技能或道具單獨查詢；
+  // (3) 第 4 步任務明定巢狀欄位以 JSON 文字欄位序列化。
+  // 四張子表保留在 schema 內，供日後需要列級查詢時再啟用，不刪除。
+  extraJson     String                 @default("{}")
+
+  @@index([userId])
 }
 
 // ====================================================
@@ -184,19 +210,12 @@ model Commission {
 // 5. 道具、裝備與掉落物 (Items & Inventory - 項目 6)
 // ====================================================
 
-enum ItemType {
-  WEAPON
-  SHIELD
-  HELMET
-  ARMOR
-  CONSUMABLE
-  MATERIAL
-}
-
 model Item {
   id           String          @id // e.g. "potion_life_minor", "sword_crusader"
   name         String
-  itemType     ItemType
+  // 原 ItemType enum 已刪除（見檔頭註解）；SQLite 無 enum，改 String，應用層驗證：
+  // WEAPON | SHIELD | HELMET | ARMOR | CONSUMABLE | MATERIAL
+  itemType     String
   description  String
   weight       Int             @default(1)
   valueSilver  Int             @default(10)
@@ -316,11 +335,11 @@ model ChatMessage {
 // --- Group 1: Geography & Ecology ---
 
 model MasterRegion {
-  regionCode         String   @id @map("region_code") @db.VarChar(6)
-  name               String   @db.VarChar(64)
-  description        String   @db.Text
+  regionCode         String   @id @map("region_code")
+  name               String  
+  description        String  
   regionLevel        Int      @default(1) @map("region_level")
-  climateType        String   @default("TEMPERATE") @map("climate_type") @db.VarChar(32)
+  climateType        String   @default("TEMPERATE") @map("climate_type")
   ambientDangerLevel Int      @default(1) @map("ambient_danger_level")
 
   towns              MasterTown[]
@@ -332,10 +351,10 @@ model MasterRegion {
 }
 
 model MasterTown {
-  townCode    String       @id @map("town_code") @db.VarChar(6)
-  regionCode  String       @map("region_code") @db.VarChar(6)
-  name        String       @db.VarChar(64)
-  description String       @db.Text
+  townCode    String       @id @map("town_code")
+  regionCode  String       @map("region_code")
+  name        String      
+  description String      
   isCapital   Boolean      @default(false) @map("is_capital")
 
   region      MasterRegion @relation(fields: [regionCode], references: [regionCode], onDelete: Cascade)
@@ -345,11 +364,11 @@ model MasterTown {
 }
 
 model MasterFacility {
-  facilityCode   String     @id @map("facility_code") @db.VarChar(6)
-  townCode       String     @map("town_code") @db.VarChar(6)
+  facilityCode   String     @id @map("facility_code")
+  townCode       String     @map("town_code")
   facilityTypeId Int        @map("facility_type_id")
-  name           String     @db.VarChar(64)
-  description    String     @db.Text
+  name           String    
+  description    String    
 
   town           MasterTown @relation(fields: [townCode], references: [townCode], onDelete: Cascade)
   npcs           MasterNpc[]
@@ -358,13 +377,13 @@ model MasterFacility {
 }
 
 model MasterNpc {
-  npcCode         String         @id @map("npc_code") @db.VarChar(6)
-  facilityCode    String         @map("facility_code") @db.VarChar(6)
-  name            String         @db.VarChar(64)
-  gender          String         @db.VarChar(16)
-  race            String         @db.VarChar(32)
-  title           String         @db.VarChar(64)
-  basePersonality String         @map("base_personality") @db.VarChar(64)
+  npcCode         String         @id @map("npc_code")
+  facilityCode    String         @map("facility_code")
+  name            String        
+  gender          String        
+  race            String        
+  title           String        
+  basePersonality String         @map("base_personality")
 
   facility        MasterFacility @relation(fields: [facilityCode], references: [facilityCode], onDelete: Cascade)
 
@@ -373,10 +392,10 @@ model MasterNpc {
 
 model MasterRegionMonster {
   id          Int          @id @default(autoincrement())
-  regionCode  String       @map("region_code") @db.VarChar(6)
-  monsterCode String       @map("monster_code") @db.VarChar(6)
+  regionCode  String       @map("region_code")
+  monsterCode String       @map("monster_code")
   spawnWeight Int          @default(10) @map("spawn_weight")
-  timeOfDay   String       @default("ALL") @map("time_of_day") @db.VarChar(16)
+  timeOfDay   String       @default("ALL") @map("time_of_day")
 
   region      MasterRegion @relation(fields: [regionCode], references: [regionCode], onDelete: Cascade)
 
@@ -385,8 +404,8 @@ model MasterRegionMonster {
 
 model MasterRegionResource {
   id               Int          @id @default(autoincrement())
-  regionCode       String       @map("region_code") @db.VarChar(6)
-  itemCode         String       @map("item_code") @db.VarChar(6)
+  regionCode       String       @map("region_code")
+  itemCode         String       @map("item_code")
   gatherDifficulty Int          @default(1) @map("gather_difficulty")
   yieldMin         Int          @default(1) @map("yield_min")
   yieldMax         Int          @default(1) @map("yield_max")
@@ -398,8 +417,8 @@ model MasterRegionResource {
 
 model MasterRegionEnvironment {
   id              Int          @id @default(autoincrement())
-  regionCode      String       @map("region_code") @db.VarChar(6)
-  environmentCode String       @map("environment_code") @db.VarChar(32)
+  regionCode      String       @map("region_code")
+  environmentCode String       @map("environment_code")
   severityRating  Int          @default(1) @map("severity_rating")
 
   region          MasterRegion @relation(fields: [regionCode], references: [regionCode], onDelete: Cascade)
@@ -410,10 +429,10 @@ model MasterRegionEnvironment {
 // --- Group 2: Items & Economy ---
 
 model MasterItemRecord {
-  itemCode        String   @id @map("item_code") @db.VarChar(6)
-  name            String   @db.VarChar(64)
-  itemType        String   @map("item_type") @db.VarChar(24)
-  description     String   @db.Text
+  itemCode        String   @id @map("item_code")
+  name            String  
+  itemType        String   @map("item_type")
+  description     String  
   weight          Int      @default(1)
   baseSilverValue Int      @default(10) @map("base_silver_value")
   maxStackSize    Int      @default(99) @map("max_stack_size")
@@ -422,30 +441,30 @@ model MasterItemRecord {
 }
 
 model MasterEquipmentAttribute {
-  itemCode    String  @id @map("item_code") @db.VarChar(6)
-  bodySlot    String  @map("body_slot") @db.VarChar(24)
+  itemCode    String  @id @map("item_code")
+  bodySlot    String  @map("body_slot")
   physicalAtk Int     @default(0) @map("physical_atk")
   magicAtk    Int     @default(0) @map("magic_atk")
   physicalDef Int     @default(0) @map("physical_def")
   magicDef    Int     @default(0) @map("magic_def")
   reqLevel    Int     @default(1) @map("req_level")
-  extraEffects String? @map("extra_effects") @db.VarChar(128)
+  extraEffects String? @map("extra_effects")
 
   @@map("equipment_attributes")
 }
 
 model MasterMaterialAttribute {
-  itemCode         String @id @map("item_code") @db.VarChar(6)
+  itemCode         String @id @map("item_code")
   tier             Int    @default(1)
-  ecologicalSource String @map("ecological_source") @db.VarChar(64)
+  ecologicalSource String @map("ecological_source")
   refinementValue  Int    @default(1) @map("refinement_value")
 
   @@map("material_attributes")
 }
 
 model MasterShopCatalog {
-  catalogCode       String @id @map("catalog_code") @db.VarChar(7)
-  catalogName       String @map("catalog_name") @db.VarChar(64)
+  catalogCode       String @id @map("catalog_code")
+  catalogName       String @map("catalog_name")
   targetRegionLevel Int    @default(1) @map("target_region_level")
 
   items             MasterShopCatalogItem[]
@@ -455,8 +474,8 @@ model MasterShopCatalog {
 
 model MasterShopCatalogItem {
   id          Int               @id @default(autoincrement())
-  catalogCode String            @map("catalog_code") @db.VarChar(7)
-  itemCode    String            @map("item_code") @db.VarChar(6)
+  catalogCode String            @map("catalog_code")
+  itemCode    String            @map("item_code")
   silverPrice Int               @map("silver_price")
   stockLimit  Int               @default(99) @map("stock_limit")
 
@@ -466,11 +485,11 @@ model MasterShopCatalogItem {
 }
 
 model MasterNpcVendorProfile {
-  profileCode     String @id @map("profile_code") @db.VarChar(7)
-  npcCode         String @map("npc_code") @db.VarChar(6)
-  catalogCode     String @map("catalog_code") @db.VarChar(7)
+  profileCode     String @id @map("profile_code")
+  npcCode         String @map("npc_code")
+  catalogCode     String @map("catalog_code")
   priceMultiplier Float  @default(1.0) @map("price_multiplier")
-  vendorGreeting  String @map("vendor_greeting") @db.VarChar(255)
+  vendorGreeting  String @map("vendor_greeting")
 
   @@map("npc_vendor_profiles")
 }
@@ -478,11 +497,11 @@ model MasterNpcVendorProfile {
 // --- Group 3: Combat & Skills ---
 
 model MasterMonster {
-  monsterCode     String @id @map("monster_code") @db.VarChar(6)
-  name            String @db.VarChar(64)
-  archetype       String @db.VarChar(24)
-  tierRank        String @map("tier_rank") @db.VarChar(4)
-  behaviorPattern String @map("behavior_pattern") @db.VarChar(64)
+  monsterCode     String @id @map("monster_code")
+  name            String
+  archetype       String
+  tierRank        String @map("tier_rank")
+  behaviorPattern String @map("behavior_pattern")
   baseExpReward   Int    @default(10) @map("base_exp_reward")
 
   drops           MasterMonsterDrop[]
@@ -491,7 +510,7 @@ model MasterMonster {
 }
 
 model MasterMonsterStat {
-  monsterCode     String @id @map("monster_code") @db.VarChar(6)
+  monsterCode     String @id @map("monster_code")
   maxHp           Int    @default(50) @map("max_hp")
   physicalAtk     Int    @default(10) @map("physical_atk")
   physicalDef     Int    @default(5) @map("physical_def")
@@ -503,8 +522,8 @@ model MasterMonsterStat {
 
 model MasterMonsterDrop {
   id               Int           @id @default(autoincrement())
-  monsterCode      String        @map("monster_code") @db.VarChar(6)
-  itemCode         String        @map("item_code") @db.VarChar(6)
+  monsterCode      String        @map("monster_code")
+  itemCode         String        @map("item_code")
   dropRatePermille Int           @map("drop_rate_permille")
   minQuantity      Int           @default(1) @map("min_quantity")
   maxQuantity      Int           @default(1) @map("max_quantity")
@@ -515,12 +534,12 @@ model MasterMonsterDrop {
 }
 
 model MasterSkill {
-  skillCode     String @id @map("skill_code") @db.VarChar(6)
-  name          String @db.VarChar(64)
-  actionType    String @map("action_type") @db.VarChar(16)
+  skillCode     String @id @map("skill_code")
+  name          String
+  actionType    String @map("action_type")
   baseGaugeCost Int    @default(20) @map("base_gauge_cost")
   mpCost        Int    @default(0) @map("mp_cost")
-  description   String @db.Text
+  description   String
 
   effects       MasterSkillEffect[]
 
@@ -529,13 +548,13 @@ model MasterSkill {
 
 model MasterSkillEffect {
   id                Int         @id @default(autoincrement())
-  skillCode         String      @map("skill_code") @db.VarChar(6)
-  effectType        String      @map("effect_type") @db.VarChar(24)
-  targetScope       String      @map("target_scope") @db.VarChar(24)
-  scalingStat       String      @default("NONE") @map("scaling_stat") @db.VarChar(16)
+  skillCode         String      @map("skill_code")
+  effectType        String      @map("effect_type")
+  targetScope       String      @map("target_scope")
+  scalingStat       String      @default("NONE") @map("scaling_stat")
   baseValue         Int         @default(0) @map("base_value")
   scalingMultiplier Float       @default(1.0) @map("scaling_multiplier")
-  tokenRewardType   String?     @map("token_reward_type") @db.VarChar(24)
+  tokenRewardType   String?     @map("token_reward_type")
 
   skill             MasterSkill @relation(fields: [skillCode], references: [skillCode], onDelete: Cascade)
 
@@ -545,13 +564,13 @@ model MasterSkillEffect {
 // --- Group 4: Commissions & Phases ---
 
 model MasterCommissionRecord {
-  commissionCode     String  @id @map("commission_code") @db.VarChar(6)
+  commissionCode     String  @id @map("commission_code")
   numericId          Int     @unique @map("numeric_id")
-  originTownCode     String  @map("origin_town_code") @db.VarChar(6)
-  originRegionCode   String  @map("origin_region_code") @db.VarChar(6)
-  rank               String  @db.VarChar(4)
-  title              String  @db.VarChar(128)
-  description        String  @db.Text
+  originTownCode     String  @map("origin_town_code")
+  originRegionCode   String  @map("origin_region_code")
+  rank               String 
+  title              String 
+  description        String 
   recommendedMembers Int     @default(2) @map("recommended_members")
   rewardSilver       Int     @default(0) @map("reward_silver")
   rewardReputation   Int     @default(0) @map("reward_reputation")
@@ -564,12 +583,12 @@ model MasterCommissionRecord {
 }
 
 model MasterCommissionPhase {
-  phaseCode       String                 @id @map("phase_code") @db.VarChar(7)
-  commissionCode  String                 @map("commission_code") @db.VarChar(6)
+  phaseCode       String                 @id @map("phase_code")
+  commissionCode  String                 @map("commission_code")
   phaseStep       Int                    @map("phase_step")
-  phaseName       String                 @map("phase_name") @db.VarChar(64)
-  phaseType       String                 @map("phase_type") @db.VarChar(16)
-  phaseRegionCode String                 @map("phase_region_code") @db.VarChar(6)
+  phaseName       String                 @map("phase_name")
+  phaseType       String                 @map("phase_type")
+  phaseRegionCode String                 @map("phase_region_code")
   ticksCount      Int                    @default(1) @map("ticks_count")
 
   commission      MasterCommissionRecord @relation(fields: [commissionCode], references: [commissionCode], onDelete: Cascade)
@@ -580,10 +599,10 @@ model MasterCommissionPhase {
 
 model MasterPhaseSpawnToken {
   id            Int                   @id @default(autoincrement())
-  phaseCode     String                @map("phase_code") @db.VarChar(7)
-  tokenKind     String                @map("token_kind") @db.VarChar(16)
-  entityRefCode String?               @map("entity_ref_code") @db.VarChar(16)
-  displayLabel  String                @map("display_label") @db.VarChar(64)
+  phaseCode     String                @map("phase_code")
+  tokenKind     String                @map("token_kind")
+  entityRefCode String?               @map("entity_ref_code")
+  displayLabel  String                @map("display_label")
   isRevealed    Boolean               @default(true) @map("is_revealed")
 
   phase         MasterCommissionPhase @relation(fields: [phaseCode], references: [phaseCode], onDelete: Cascade)
@@ -592,11 +611,11 @@ model MasterPhaseSpawnToken {
 }
 
 model MasterCommissionStoryInjection {
-  commissionCode    String  @id @map("commission_code") @db.VarChar(6)
+  commissionCode    String  @id @map("commission_code")
   isOneTimeStory    Boolean @default(true) @map("is_one_time_story")
-  requiredQuestCode String? @map("required_quest_code") @db.VarChar(6)
-  companionNpcCode  String? @map("companion_npc_code") @db.VarChar(6)
-  coachingRules     String? @map("coaching_rules") @db.VarChar(64)
+  requiredQuestCode String? @map("required_quest_code")
+  companionNpcCode  String? @map("companion_npc_code")
+  coachingRules     String? @map("coaching_rules")
 
   @@map("commission_story_injections")
 }
@@ -604,26 +623,126 @@ model MasterCommissionStoryInjection {
 // --- Group 5: Quests & Incidents Manifest ---
 
 model MasterQuestRecord {
-  questCode        String  @id @map("quest_code") @db.VarChar(6)
-  title            String  @db.VarChar(128)
-  category         String  @db.VarChar(16)
-  prereqQuestCode  String? @map("prereq_quest_code") @db.VarChar(6)
+  questCode        String  @id @map("quest_code")
+  title            String 
+  category         String 
+  prereqQuestCode  String? @map("prereq_quest_code")
   rewardSilver     Int     @default(0) @map("reward_silver")
   rewardReputation Int     @default(0) @map("reward_reputation")
   rewardExp        Int     @default(0) @map("reward_exp")
-  scriptFilePath   String  @map("script_file_path") @db.VarChar(128)
+  scriptFilePath   String  @map("script_file_path")
 
   @@map("quests_static")
 }
 
 model MasterIncidentRecord {
-  incidentCode      String @id @map("incident_code") @db.VarChar(6)
-  title             String @db.VarChar(128)
-  archetype         String @db.VarChar(24)
+  incidentCode      String @id @map("incident_code")
+  title             String
+  archetype         String
   baseTriggerWeight Int    @default(10) @map("base_trigger_weight")
-  targetRegionCode  String @map("target_region_code") @db.VarChar(6)
-  scriptFilePath    String @map("script_file_path") @db.VarChar(128)
+  targetRegionCode  String @map("target_region_code")
+  scriptFilePath    String @map("script_file_path")
 
   @@map("incidents_static")
 }
 
+
+// ====================================================
+// 10. 冒險隊伍與委託執行期狀態 (Party & MissionSession & VotingEvent - A 案第 3 步)
+// ====================================================
+//
+// 來源：執行期形狀以程式碼為準，絕對不猜欄位。
+// - Party：src/domain/mission/types.ts 的 Party / RecruitmentRule / PartyMember，
+//   以及 src/server/routes/mission.ts 的 createPartyHelper / applyToPartyHelper。
+// - MissionSession：src/server/db/inMemoryDb.ts 的 MissionSession 介面，
+//   以及 src/server/engine/tickScheduler.ts 的 createMissionSession / advanceTick。
+// - VotingEvent：src/domain/event/types.ts 的 VotingEvent / VotingOption，
+//   以及 src/domain/event/voting.ts 的 createVotingEvent / castVote。
+// JSON 欄位一律用 String 存 JSON 文字（不用 Prisma Json 型別）：
+// D1 / SQLite 下 Json 以 TEXT 存放，與 String 無異；用 String 可讓序列化格式
+// 在應用層明確受控，且 migrate diff 產出的 SQL 保持純 SQLite TEXT 欄位。
+
+model Party {
+  id        String   @id // 執行期格式：`party_<Date.now()>_<rand>`（見 mission.ts createPartyHelper），由應用層產生
+  leaderId  String   // Character.id（注意：是角色 id，不是 User.id；見 mission.ts，以 db.characters.get(leaderId) 查隊長）。刻意不用 @relation：成員清單本身即以 JSON 參照多名角色，隊長只做應用層查表，與現行程式碼一致。
+  destination String
+  status    String   @default("recruiting") // recruiting | in_mission | disbanded（應用層驗證，見 domain/mission/types.ts Party）
+  // 出發前隊長在委託看板設定的主導傾向（GLOSSARY.md 4.4；AGENTS.md Rule 2.7）。
+  // AGGRESSIVE | CAUTIOUS，應用層驗證。投票平票時一律以此拍板。
+  captainDominantBias String @default("CAUTIOUS")
+  ruleJson             String // RecruitmentRule JSON（見 domain/mission/types.ts）
+  membersJson          String // PartyMember[] JSON（見 domain/mission/types.ts）
+  pendingApplicantsJson String @default("[]") // 待審核申請者陣列 JSON（見 mission.ts applyToPartyHelper）
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  missions MissionSession[]
+}
+
+// MissionSession.pool 是 PhaseTokenPool 類別實例（內部為 private Map<string, PoolToken>，
+// 見 domain/pool/tokenPool.ts），進 D1 前必須序列化，不能直接存類別實例。
+// 序列化方式：poolTokensJson 存 PoolToken[] 全量清單（getAllTokens() 的結果，含
+// environment / entity / settlement 三類代幣）；載入時以 new PhaseTokenPool(tokens)
+// 重建。settlement 代幣以 subType 聚合（addToken 內建聚合邏輯），重建後行為一致。
+// counts（敵對殘量、環境殘量、結算標記）不另存欄位，載入後由
+// PhaseTokenPool.getCounts() 從代幣清單重算，避免代幣與 counts 雙來源漂移。
+model MissionSession {
+  id        String   @id // 執行期格式：`mission_<Date.now()>_<rand>`（見 tickScheduler.ts）
+  partyId   String
+  party     Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  destination String
+  currentTick Int    @default(0)
+  maxTicks    Int
+  status      String @default("in_progress") // recruiting | in_progress | completed | failed（應用層驗證，見 inMemoryDb.ts MissionSession）
+  poolTokensJson String @default("[]") // PoolToken[] JSON，見上方序列化註解
+  // logs：string[] 全量 JSON。選擇 JSON 而非獨立 logs 表，理由：
+  // (1) 讀取型態永遠是整份快照（WS 斷線重連送 lastTickIndex 之後的 logs，
+  //     見 ws/hub.ts RECONNECT_SESSION），從不按內容查詢單行；
+  // (2) 每 tick 只追加一次寫入，獨立表會把每行 log 變成一列寫入，
+  //     在 D1 每日 10 萬列寫入額度下是純粹的寫入放大。
+  logsJson String @default("[]")
+  settlementMarkersJson String? // Record<string, number> JSON；完成或全滅結算時寫入（見 tickScheduler.ts advanceTick）
+  restUntil DateTime? // 全滅後 2 小時休養期結束時間（見 tickScheduler.ts advanceTick）
+  createdAt DateTime @default(now())
+  lastTickAt DateTime @default(now())
+  // 進行中的投票事件：以 VotingEvent.missionSessionId 反查，狀態為 voting 的那筆
+  // 即 MissionSession.activeEvent；不另設 activeEventId 欄位，避免雙來源。
+  votingEvents VotingEvent[]
+
+  @@index([partyId])
+  @@index([status])
+}
+
+// 投票規則（K 2026-12-11 定案；GLOSSARY.md 4.4；AGENTS.md Rule 2.7）：
+// - 投票態度僅限 AGGRESSIVE / CAUTIOUS / FOLLOW；隊長票權重 2 票，隊員 1 票。
+// - 平票一律由出發前設定的 captainDominantBias 拍板，隨機抽取已完全刪除，
+//   本表沒有任何隨機備援欄位或邏輯。
+// - 注意：src/domain/event/voting.ts 的 resolveVotingEvent 目前仍以
+//   isDefaultFallback 做平票備援，那是舊邏輯；事件投票改寫時（A 案第 6/8 步）
+//   必須改為以 captainDominantBias 決勝，本步只定 schema，不動程式碼。
+// 獨立成表（不併入 MissionSession），理由：
+// (1) VotingEvent 有獨立生命週期：可脫離委託存在（例如全域聊天頻道的事件，
+//     見 routes/chat.ts 的 activeEvents），也可跨 session 留存已決勝紀錄；
+// (2) 到期清理需要按 status / expiresAt 查詢，併入 session 的 JSON 欄位後
+//     無法以 SQL 篩選；
+// (3) 一個 session 同一時間最多一個進行中事件，但歷史事件多筆，
+//     以 missionSessionId 反查即可區分進行中與已決勝。
+model VotingEvent {
+  id        String   @id
+  missionSessionId String? // 為空表示非委託事件（例如全域聊天頻道事件，見 routes/chat.ts）
+  missionSession MissionSession? @relation(fields: [missionSessionId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  optionsJson String // VotingOption[] JSON（見 domain/event/types.ts）
+  status      String @default("voting") // voting | resolved（應用層驗證）
+  // 委託事件建立時從所屬 Party.captainDominantBias 複製而來；平票決勝的唯一依據。
+  // 非委託事件為空。
+  captainDominantBias String?
+  resolvedOptionId String? // 決勝後寫入的選項 id
+  votedCharacterIdsJson String @default("[]") // 已投票角色 id 陣列 JSON（防重複投票）
+  createdAt DateTime @default(now())
+  expiresAt DateTime // 建立時 +15 分鐘（見 domain/event/voting.ts createVotingEvent）
+
+  @@index([missionSessionId])
+  @@index([status])
+}

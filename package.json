@@ -6,7 +6,7 @@
   "scripts": {
     "start": "expo start --web",
     "dev": "expo start --web",
-    "build:web": "expo export --platform web --output-dir dist",
+    "build:web": "expo export --platform web --output-dir dist && node scripts/copy_bbs_to_dist.js",
     "package": "node scripts/package_release.js",
     "package:release": "node scripts/package_release.js",
     "serve": "node scripts/serve_dist.js",
@@ -27,7 +27,8 @@
     "react-test-renderer": "^19.0.0",
     "tsx": "^4.19.2",
     "typescript": "~6.0.3",
-    "vitest": "^2.1.4"
+    "vitest": "^2.1.4",
+    "wrangler": "^4.173.1"
   },
   "dependencies": {
     "@clerk/clerk-expo": "^2.20.0",

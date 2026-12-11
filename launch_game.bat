@@ -7,8 +7,10 @@ echo [TAGAZE] Starting Game Server...
 
 where node >nul 2>&1
 if %ERRORLEVEL% EQU 0 (
-    if exist server.js (
-        node server.js
+    rem Standalone package ships serve_dist.js at the root; the repo keeps it
+    rem under scripts\. (server.js was deleted in the Workers rewrite, step 2.)
+    if exist serve_dist.js (
+        node serve_dist.js
         goto :EOF
     )
     if exist scripts\serve_dist.js (

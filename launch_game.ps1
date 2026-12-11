@@ -8,8 +8,10 @@ Write-Host "=========================================================" -Foregrou
 # 1. Try Node.js if available
 $hasNode = Get-Command node -ErrorAction SilentlyContinue
 if ($hasNode) {
-    if (Test-Path "server.js") {
-        node server.js
+    # Standalone package ships serve_dist.js at the root; the repo keeps it
+    # under scripts/. (server.js was deleted in the Workers rewrite, step 2.)
+    if (Test-Path "serve_dist.js") {
+        node serve_dist.js
         exit
     }
     if (Test-Path "scripts\serve_dist.js") {
