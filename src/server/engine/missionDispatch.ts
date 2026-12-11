@@ -85,11 +85,16 @@ export interface DispatchedMission {
  * 讓一支招募中隊伍出發：Party 進 in_mission、新建 in_progress 的
  * MissionSession（currentTick 0、maxTicks 8）。呼叫端須先確認隊伍
  * 已 ready（Cron 派發由 DO 在呼叫前再驗一次 isReady）。
+ * commissionId 由呼叫端在已知時傳入（MCP game_dispatch_mission 會先
+ * 驗證；REST start 端點可選帶）；寫入 MissionSession 供 tick 時查
+ * 委託 phases 判定階段轉換點（見 incidentTrigger.ts）。未帶時為空，
+ * tick 時跳過事件評估。
  */
 export async function dispatchParty(
   store: D1Store,
   party: Party,
-  missionId: string = newMissionId()
+  missionId: string = newMissionId(),
+  commissionId?: string
 ): Promise<DispatchedMission> {
   if (party.status !== 'recruiting') {
     throw new Error(`Party already started or disbanded (status: ${party.status})`);
@@ -102,6 +107,7 @@ export async function dispatchParty(
     id: missionId,
     partyId: party.id,
     destination: party.destination,
+    commissionId: commissionId ?? undefined,
     currentTick: 0,
     maxTicks: 8,
     status: 'in_progress',

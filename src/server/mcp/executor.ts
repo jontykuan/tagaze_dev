@@ -760,7 +760,7 @@ export async function executeMcpTool(
           return err('PERMISSION_DENIED', '只有隊長可以派遣隊伍出發。');
         }
         try {
-          const { missionId, session } = await dispatchParty(store, party);
+          const { missionId, session } = await dispatchParty(store, party, undefined, commissionId);
           return ok({
             success: true,
             missionId,

@@ -14,7 +14,7 @@ import type { McpExecutorDeps } from './executor';
 /**
  * [STEP8] MCP 測試隔離做法：不用開發用的本地 D1（.wrangler/state 內的
  * SQLite 檔），改用 node:sqlite 的 :memory: 資料庫，上面套同一份
- * migration SQL（0001–0006），再以最小轉接器冒充 D1Database。
+ * migration SQL（0001–0007），再以最小轉接器冒充 D1Database。
  * 測試全程不碰 .wrangler、data/store.json 與任何 Cloudflare 資源。
  */
 
@@ -24,7 +24,8 @@ const MIGRATION_FILES = [
   '0003_step5.sql',
   '0004_step5_fks.sql',
   '0005_step6.sql',
-  '0006_step8.sql'
+  '0006_step8.sql',
+  '0007_incident_commission.sql'
 ];
 
 export function createTestD1(): D1Database {

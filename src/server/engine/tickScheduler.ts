@@ -8,6 +8,7 @@ import { SkillPipeline } from '../../domain/skill/skillPipeline';
 import { ActionGaugeEngine } from '../../domain/skill/actionGauge';
 import { ProficiencyEngine } from '../../domain/proficiency/proficiencyEngine';
 import { db, type MissionSession } from '../db/inMemoryDb';
+import type { TickIncidentInfo } from './incidentTrigger';
 
 /**
  * Tick 完成時的廣播接收端。Fastify 版由 src/server/index.ts 在啟動時
@@ -111,6 +112,8 @@ export class TickScheduler {
     completed: boolean;
     logs: string[];
     settlementTokens: Record<string, number>;
+    /** [第 3 項後續] 行程內版不建事件，恆為 null（事件接線只在 DO 版）。 */
+    incident: TickIncidentInfo | null;
   } {
     const party = db.parties.get(session.partyId);
     if (!party) {
@@ -139,7 +142,8 @@ export class TickScheduler {
       tick: result.tick,
       completed: result.completed,
       logs: result.logs,
-      settlementTokens: result.settlementTokens
+      settlementTokens: result.settlementTokens,
+      incident: result.incident
     };
   }
 
@@ -160,6 +164,13 @@ export class TickScheduler {
     logs: string[];
     settlementTokens: Record<string, number>;
     counts: TokenCounts;
+    /**
+     * [第 3 項後續] 突發事件資訊。純 tick 核心不碰 D1、不建 VotingEvent，
+     * 故此處恆為 null；GameRoom.advanceOneTick 在 tick 完成後以
+     * incidentTrigger.evaluateIncidentAfterTick 評估並填入（觸發時建
+     * VotingEvent 列、寫 log、廣播）。
+     */
+    incident: TickIncidentInfo | null;
   } {
     if (session.status !== 'in_progress') {
       throw new Error(`Mission ${session.id} is not in progress (status: ${session.status})`);
@@ -298,7 +309,8 @@ export class TickScheduler {
       completed,
       logs: tickLogs,
       settlementTokens: finalCounts.settlement,
-      counts: finalCounts
+      counts: finalCounts,
+      incident: null
     };
   }
 }

@@ -2627,7 +2627,16 @@ async function routeMission(
     // [STEP7] 出發邏輯抽至 missionDispatch.dispatchParty（與 Cron 派發
     // 共用同一份；回應形狀不變——session.pool 為空物件另附 poolSnapshot，
     // 與 Fastify 的 PhaseTokenPool 實例序列化結果一致）。
-    const { missionId, session } = await dispatchParty(store, party);
+    // [第 3 項後續] body 可選帶 commissionId（已驗證的委託 id）：寫入
+    // MissionSession 供 tick 時查 phases 判定階段轉換點；未帶時為空，
+    // tick 時跳過事件評估。
+    const startBody = (await readJsonBody(request)) as { commissionId?: string } | null;
+    const startCommissionId =
+      typeof startBody?.commissionId === 'string' && startBody.commissionId ? startBody.commissionId : undefined;
+    if (startCommissionId && !SEEDED_COMMISSIONS.some((c) => c.id === startCommissionId)) {
+      return jsonResponse({ error: 'COMMISSION_NOT_FOUND', message: `找不到委託 "${startCommissionId}"。` }, 404, extraHeaders);
+    }
+    const { missionId, session } = await dispatchParty(store, party, undefined, startCommissionId);
     return jsonResponse({ success: true, missionId, session }, 200, extraHeaders);
   }
 

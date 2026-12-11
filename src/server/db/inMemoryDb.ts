@@ -7,6 +7,8 @@ export interface MissionSession {
   id: string;
   partyId: string;
   destination: string;
+  /** 出發時指定的委託 id（migration 0007；舊列或未帶 id 出發時為空）。 */
+  commissionId?: string;
   currentTick: number;
   maxTicks: number;
   status: 'recruiting' | 'in_progress' | 'completed' | 'failed';

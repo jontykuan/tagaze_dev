@@ -159,6 +159,7 @@ const MIGRATIONS = [
     "id" TEXT NOT NULL PRIMARY KEY,
     "partyId" TEXT NOT NULL,
     "destination" TEXT NOT NULL,
+    "commissionId" TEXT,
     "currentTick" INTEGER NOT NULL DEFAULT 0,
     "maxTicks" INTEGER NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'in_progress',

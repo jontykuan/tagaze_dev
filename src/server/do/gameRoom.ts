@@ -3,6 +3,8 @@ import { D1Store, type MissionSessionRow } from '../db/d1Store';
 import type { MissionSession } from '../db/inMemoryDb';
 import { TickScheduler } from '../engine/tickScheduler';
 import { dispatchParty, newMissionId } from '../engine/missionDispatch';
+import { evaluateIncidentAfterTick } from '../engine/incidentTrigger';
+import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import { processChatContent } from '../../domain/chat/chat';
@@ -32,10 +34,13 @@ import { jsonResponse, isWebSocketUpgrade, missionIdFromPath, eventIdFromPath } 
  *   重複觸發不重複計 tick）。手動 tick 不走此防線（快轉用）。
  *
  * 投票事件（VotingEvent）沒有公開建立端點：tick 觸發事件時由 DO 內部
- * 建立（見進度檔第 6 步協調員決定 1）。目前 tick 引擎不產生事件信號
- * （advanceTickWithData 回傳無 incident 欄位；incidentEngine 未接進
- * 伺服器 tick 路徑），故 Cron 推進現階段不會建立 VotingEvent；事件
- * 觸發接線是獨立的 domain 決定，不在本步發明。
+ * 建立（見進度檔第 6 步協調員決定 1）。[第 3 項後續] incidentEngine
+ * 已接進 tick 路徑（見 src/server/engine/incidentTrigger.ts）：
+ * advanceOneTick 在 tick 完成後評估——只在該委託 phases 的階段轉換
+ * 點、單一委託至多 1 次（D1 既有事件列守門）；觸發時建 VotingEvent 列
+ * （選項帶 stance、15 分鐘窗口）、寫 log、廣播，tick 回傳帶 incident
+ * 資訊。評估 context 的中性預設值與缺口（區域詞彙不匹配、委託類型
+ * 缺失、遞增補償無數字、分支替換未實作）見該模組頂部註解。
  * 投票窗口若建立，一律為 15 分鐘＝一個時間帶（domain createVotingEvent
  * 建表時 expiresAt 即 createdAt＋15 分鐘）。
  *
@@ -253,6 +258,7 @@ export class GameRoom {
       id: row.id,
       partyId: row.partyId,
       destination: row.destination,
+      commissionId: row.commissionId,
       currentTick: row.currentTick,
       maxTicks: row.maxTicks,
       status: row.status as MissionSession['status'],
@@ -281,6 +287,32 @@ export class GameRoom {
     const result = TickScheduler.advanceTickWithData(session, party, characters);
     const tickMs = performance.now() - tickStart;
     await this.recordTickMetric(result.tick, tickMs);
+
+    // [第 3 項後續] 突發事件評估（tick 完成後；見 incidentTrigger.ts）：
+    // 只在階段轉換點判定、單一委託至多 1 次；觸發時建 VotingEvent 列。
+    // 評估用 tick 後狀態（結算標記、池現況）；觸發時補一筆 log 進
+    // session.logs（隨 updatedRow 一起寫回 D1）。
+    const commission = row.commissionId
+      ? SEEDED_COMMISSIONS.find((c) => c.id === row.commissionId)
+      : undefined;
+    const levels = [...characters.values()].map((ch) => (ch as { level?: number }).level ?? 1);
+    const partyLevelAvg = levels.length > 0 ? levels.reduce((a, b) => a + b, 0) / levels.length : 1;
+    const incidentInfo = await evaluateIncidentAfterTick(store, {
+      missionId: row.id,
+      commission,
+      tick: result.tick,
+      totalTicks: session.maxTicks,
+      currentMarks: result.settlementTokens,
+      pool: session.pool,
+      partyLevelAvg,
+      captainDominantBias: await store.getPartyBias(party.id)
+    });
+    result.incident = incidentInfo;
+    if (incidentInfo.triggered) {
+      session.logs.push(
+        `[突發事件] ${incidentInfo.title ?? ''}——請在 15 分鐘內投票決定應對方式。`
+      );
+    }
 
     const updatedRow: MissionSessionRow = {
       ...row,
@@ -324,7 +356,8 @@ export class GameRoom {
       tick: result.tick,
       completed: result.completed,
       logs: result.logs,
-      counts: result.counts
+      counts: result.counts,
+      incident: result.incident
     };
     this.broadcast(payload);
 
@@ -336,7 +369,8 @@ export class GameRoom {
           tick: result.tick,
           completed: result.completed,
           logs: result.logs,
-          settlementTokens: result.settlementTokens
+          settlementTokens: result.settlementTokens,
+          incident: result.incident
         },
         counts: result.counts,
         tickMs: Math.round(tickMs * 1000) / 1000

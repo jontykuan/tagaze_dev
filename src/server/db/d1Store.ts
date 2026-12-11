@@ -867,10 +867,10 @@ export class D1Store {
   public async createMissionSession(session: MissionSessionRow): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO "MissionSession" ("id", "partyId", "destination", "currentTick", "maxTicks", "status", "poolTokensJson", "logsJson", "settlementMarkersJson", "restUntil", "createdAt", "lastTickAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO "MissionSession" ("id", "partyId", "destination", "commissionId", "currentTick", "maxTicks", "status", "poolTokensJson", "logsJson", "settlementMarkersJson", "restUntil", "createdAt", "lastTickAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
-        session.id, session.partyId, session.destination, session.currentTick, session.maxTicks,
+        session.id, session.partyId, session.destination, session.commissionId ?? null, session.currentTick, session.maxTicks,
         session.status, session.poolTokensJson, session.logsJson,
         session.settlementMarkersJson ?? null, session.restUntil ?? null,
         session.createdAt, session.lastTickAt
@@ -888,6 +888,7 @@ export class D1Store {
       id: row.id,
       partyId: row.partyId,
       destination: row.destination,
+      commissionId: row.commissionId ?? undefined,
       currentTick: row.currentTick,
       maxTicks: row.maxTicks,
       status: row.status,
@@ -903,10 +904,10 @@ export class D1Store {
   public async saveMissionSession(session: MissionSessionRow): Promise<void> {
     await this.db
       .prepare(
-        `UPDATE "MissionSession" SET "partyId" = ?, "destination" = ?, "currentTick" = ?, "maxTicks" = ?, "status" = ?, "poolTokensJson" = ?, "logsJson" = ?, "settlementMarkersJson" = ?, "restUntil" = ?, "lastTickAt" = ? WHERE "id" = ?`
+        `UPDATE "MissionSession" SET "partyId" = ?, "destination" = ?, "commissionId" = ?, "currentTick" = ?, "maxTicks" = ?, "status" = ?, "poolTokensJson" = ?, "logsJson" = ?, "settlementMarkersJson" = ?, "restUntil" = ?, "lastTickAt" = ? WHERE "id" = ?`
       )
       .bind(
-        session.partyId, session.destination, session.currentTick, session.maxTicks,
+        session.partyId, session.destination, session.commissionId ?? null, session.currentTick, session.maxTicks,
         session.status, session.poolTokensJson, session.logsJson,
         session.settlementMarkersJson ?? null, session.restUntil ?? null,
         session.lastTickAt, session.id
@@ -1610,6 +1611,8 @@ export interface MissionSessionRow {
   id: string;
   partyId: string;
   destination: string;
+  /** 出發時指定的委託 id（migration 0007；舊列或未帶 id 出發時為空）。 */
+  commissionId?: string;
   currentTick: number;
   maxTicks: number;
   status: string;
@@ -1625,6 +1628,7 @@ interface MissionSessionRowDb {
   id: string;
   partyId: string;
   destination: string;
+  commissionId: string | null;
   currentTick: number;
   maxTicks: number;
   status: string;
@@ -1642,6 +1646,7 @@ function toMissionSessionRow(row: MissionSessionRowDb): MissionSessionRow {
     id: row.id,
     partyId: row.partyId,
     destination: row.destination,
+    commissionId: row.commissionId ?? undefined,
     currentTick: row.currentTick,
     maxTicks: row.maxTicks,
     status: row.status,
