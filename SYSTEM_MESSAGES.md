@@ -157,7 +157,7 @@
 - **原始文本**: `前輩！隊伍已經建立好了～請在上方配置每位冒險者的戰術槽位與任務崗位喔！`
 > 最終文本: 陣容已經安排好嚕！請妥善配置各成員的負責崗位與行動喔！
 
-### [P-03] 隊伍拔營出征日誌
+### [P-03] 隊伍拔營委託日誌
 - **檔案位置**: `src/mobile/store/slices/partySlice.ts#L137`
 - **原始文本**: `【出發】隊伍整裝完畢，自安迦羅前哨出發！ [${time}]`
 > 最終文本: [委託] 隊伍出發。
@@ -174,8 +174,8 @@
 
 ### [P-06] 委託遠征全階段完成返回
 - **檔案位置**: `src/mobile/store/slices/partySlice.ts#L191`
-- **原始文本**: `[${this.expedition.questTitle}] 全階段時間帶完成，隊伍返回準備結算回報！`
-> 最終文本: [委託] [${this.expedition.questTitle}] 完成。
+- **原始文本**: `[${this.commissionSession.questTitle}] 全階段時間帶完成，隊伍返回準備結算回報！`
+> 最終文本: [委託] [${this.commissionSession.questTitle}] 完成。
 
 ### [P-07] 委託完成回報獎勵入帳
 - **檔案位置**: `src/mobile/store/slices/partySlice.ts#L213`

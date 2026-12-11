@@ -12,11 +12,11 @@ export type LockType =
   | 'HAVE_ITEM_QTY'             // 持有特定道具與數量 (別名)
   | 'SWITCH_TAB'                // 切換至指定頁籤 (如 forum, party)
   | 'FORM_PARTY'                // 進行組隊 / 處於組隊狀態
-  | 'NOT_IN_PARTY'              // 未處於組隊或出征狀態
+  | 'NOT_IN_PARTY'              // 未處於組隊或委託狀態
   | 'HOLD_TITLE'                // 持有特定稱號
   | 'EQUIP_SKILL'               // 裝備指定或任意技能 (numericSkillId 30001~39999)
   | 'HOLD_SKILL'                // 持有 / 習得指定技能 (numericSkillId 30001~39999)
-  | 'COMPLETE_STANDARD_MISSION' // 完成符合標準的組隊出征任務
+  | 'COMPLETE_STANDARD_MISSION' // 完成符合標準的組隊委託任務
   | 'COMPLETE_QUEST'            // 完成特定主線/支線任務 (numericQuestId 10000~19999)
   | 'COMPLETE_COMMISSION'       // 完成特定委託 (numericCommissionId 40001~40409)
   | 'FLAG_EQUALS';              // 任意黑板旗標比對 (支援標準化資料庫旗標與別名)

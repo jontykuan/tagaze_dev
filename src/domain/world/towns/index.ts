@@ -9,7 +9,7 @@ export const AnkalaCityTown: TownMasterSheet = {
   districts: [
     { key: 'upper', name: '上城區', description: '貴族宅邸、騎士團總部與聖堂所在的高地衛城。' },
     { key: 'lower', name: '下城區', description: '熱鬧的工匠鍛造鋪、道具店、裝備店與冒險者公會酒館。' },
-    { key: 'outskirts', name: '城外', description: '前哨醫護所與出征平原的外環緩衝地帶。' }
+    { key: 'outskirts', name: '城外', description: '前哨醫護所與委託平原的外環緩衝地帶。' }
   ],
   facilities: [
     // 1. 城外 (Outskirts)
@@ -28,7 +28,7 @@ export const AnkalaCityTown: TownMasterSheet = {
       districtId: 'lower',
       facilityTypeId: FACILITY_TYPE.TAVERN,
       customName: '公會酒館',
-      customDescription: '接取懸賞委託、組織隊伍出征並打聽最新情報。'
+      customDescription: '接取懸賞委託、組織隊伍委託並打聽最新情報。'
     },
     {
       instanceId: 'ankala_blacksmith',

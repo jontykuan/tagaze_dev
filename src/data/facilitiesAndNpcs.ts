@@ -305,8 +305,8 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
         id: 'NP50070', canonicalId: 'NP50070', legacyId: 'NP05007', numericId: 5007, variantIndex: 0,
         name: '泰納',
         role: '道具店主',
-        defaultDialogue: '「孩子，出征在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」',
-        dialogues: ["「孩子，出征在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」","「平原的風挺刮人的，喝口熱茶暖暖身子再挑選藥草吧。」","「採集回來的多餘素材拿來店裡換成銀幣，婆婆永遠照公道價收購。」"],
+        defaultDialogue: '「孩子，委託在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」',
+        dialogues: ["「孩子，委託在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」","「平原的風挺刮人的，喝口熱茶暖暖身子再挑選藥草吧。」","「採集回來的多餘素材拿來店裡換成銀幣，婆婆永遠照公道價收購。」"],
         services: [
           {
             id: 'teyna_items',

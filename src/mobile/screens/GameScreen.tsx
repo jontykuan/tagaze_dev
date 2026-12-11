@@ -29,10 +29,10 @@ export const GameScreen: React.FC = () => {
           partyRole={terminalStore.partyRole}
           recruitingParties={terminalStore.recruitingParties}
           availableCommissions={terminalStore.availableCommissions}
-          expedition={terminalStore.expedition}
+          commissionSession={terminalStore.commissionSession}
           onCreateParty={(commId) => terminalStore.createParty(commId)}
           onLeaveParty={() => terminalStore.leaveParty()}
-          onStartExpedition={() => terminalStore.startExpedition()}
+          onStartCommission={() => terminalStore.startCommission()}
         />
       </View>
 

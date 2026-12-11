@@ -4,7 +4,7 @@ import {
   MasterFriend, MasterMail,
   SEEDED_QUEST_ACTS, SEEDED_ITEMS, SEEDED_SKILLS, SEEDED_FACILITIES, SEEDED_NPCS,
   SEEDED_FRIENDS, SEEDED_MAILS,
-  Commission, RecruitingParty, ExpeditionState, TokenPoolSummary
+  Commission, RecruitingParty, CommissionSessionState, TokenPoolSummary
 } from '../../server/db/gameData';
 import { gameDataRepo, UserMailRecord } from '../../server/db/repository';
 import { BodySlotKey } from '../../domain/equipment/equipmentSlotEngine';
@@ -61,7 +61,7 @@ export interface CharacterSlotData {
   completedActs?: string[];
   title?: string;
 }
-export type { TopTab, IrcChannel, IrcMessage, PartyState, PartyRole, EquippedSkill, InventoryItem, Commission, RecruitingParty, ExpeditionState, MasterFriend, MasterMail, UserMailRecord, InvitedFriendSlot, NpcActionDescriptor };
+export type { TopTab, IrcChannel, IrcMessage, PartyState, PartyRole, EquippedSkill, InventoryItem, Commission, RecruitingParty, CommissionSessionState, MasterFriend, MasterMail, UserMailRecord, InvitedFriendSlot, NpcActionDescriptor };
 
 class TerminalStore {
   get regionModalOpen() { return this.isRegionModalOpen; }
@@ -874,9 +874,9 @@ class TerminalStore {
   get availableCommissions(): Commission[] { return this._partySlice.availableCommissions; }
   get completedCommissionIds(): string[] { return this._partySlice.completedCommissionIds; }
   get recruitingParties(): RecruitingParty[] { return this._partySlice.recruitingParties; }
-  get expedition(): ExpeditionState | null { return this._partySlice.expedition; }
-  set expedition(val: ExpeditionState | null) { this._partySlice.expedition = val; }
-  get expeditionSettlement() { return this._partySlice.expeditionSettlement; }
+  get commissionSession(): CommissionSessionState | null { return this._partySlice.commissionSession; }
+  set commissionSession(val: CommissionSessionState | null) { this._partySlice.commissionSession = val; }
+  get commissionSessionSettlement() { return this._partySlice.commissionSessionSettlement; }
   get activeVotingEvent(): VotingEvent | null { return this._partySlice.activeVotingEvent; }
   set activeVotingEvent(val: VotingEvent | null) { this._partySlice.activeVotingEvent = val; }
   get invitedFriends(): InvitedFriendSlot[] { return this._partySlice.invitedFriends; }
@@ -931,10 +931,10 @@ class TerminalStore {
     });
   }
 
-  public startExpedition(qId: string = 'CM40001', playerActions?: Record<number, string[]>, playerPos?: any) {
-    this._partySlice.startExpedition(this.character, this.learnedSkills, qId, playerActions, playerPos);
+  public startCommission(qId: string = 'CM40001', playerActions?: Record<number, string[]>, playerPos?: any) {
+    this._partySlice.startCommission(this.character, this.learnedSkills, qId, playerActions, playerPos);
   }
-  public accelerateExpeditionWithCrystal(type: 'shard' | 'crystal' | 'concentrated' = 'shard') { this._partySlice.accelerateExpeditionWithCrystal(type, actId => this.completeAct(actId)); }
+  public accelerateCommissionWithCrystal(type: 'shard' | 'crystal' | 'concentrated' = 'shard') { this._partySlice.accelerateCommissionWithCrystal(type, actId => this.completeAct(actId)); }
   public checkAndAdvanceEventLock(): boolean {
     const actId = this.currentStoryActId;
     const actDef = this.dbActs.find(a => a.id === actId);
@@ -960,7 +960,7 @@ class TerminalStore {
     return false;
   }
 
-  public confirmExpeditionSettlement() {
+  public confirmCommissionSettlement() {
     this._partySlice.confirmSettlement(
       (silver, exp, items, reputation) => {
         this.character.silver += silver;

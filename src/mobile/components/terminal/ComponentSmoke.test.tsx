@@ -21,8 +21,8 @@ import { MailSubTab } from './menu/MailSubTab';
 import { SetupSubTab } from './menu/SetupSubTab';
 import { PartyBoardSection } from './party/PartyBoardSection';
 import { PartyLobbyStage } from './party/PartyLobbyStage';
-import { ExpeditionScreen } from './party/ExpeditionScreen';
-import { ExpeditionSettlementStage } from './party/ExpeditionSettlementStage';
+import { CommissionSessionScreen } from './party/CommissionSessionScreen';
+import { CommissionSettlementStage } from './party/CommissionSettlementStage';
 import { TopTabBar } from './TopTabBar';
 import { BottomGlobalBar } from './BottomGlobalBar';
 import { DynamicUpperPane } from './DynamicUpperPane';
@@ -180,9 +180,9 @@ describe('React Component Rendering Smoke & Integration Test Suite', () => {
   it('renders Party SubComponents and Global Bars without error', () => {
     expect(() => TestRenderer.create(<PartyBoardSection />)).not.toThrow();
     expect(() => TestRenderer.create(<PartyLobbyStage />)).not.toThrow();
-    expect(() => TestRenderer.create(<ExpeditionScreen />)).not.toThrow();
+    expect(() => TestRenderer.create(<CommissionSessionScreen />)).not.toThrow();
     expect(() => TestRenderer.create(
-      <ExpeditionSettlementStage
+      <CommissionSettlementStage
         settlement={{
           success: true,
           totalTicks: 3,

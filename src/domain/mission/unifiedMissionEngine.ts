@@ -165,7 +165,7 @@ export interface MissionTickState {
   memberHpPercentages: Record<string, number>;
 }
 
-export interface UnifiedExpeditionResult {
+export interface UnifiedCommissionResult {
   success: boolean;
   totalTicks: number;
   tickStates: MissionTickState[];
@@ -246,7 +246,7 @@ export class UnifiedMissionEngine {
     playerConfiguredActions: Record<number, string[]> = { 1: ['搜索'], 2: ['戰鬥'], 3: ['搜索'] },
     playerPosition: PartyPosition = 'vanguard',
     extraPartyMembers?: MissionMemberRuntime[]
-  ): UnifiedExpeditionResult {
+  ): UnifiedCommissionResult {
     const playerDerived = calculateDerivedStats(playerChar);
 
     const playerAttributes: Attributes = playerChar.attributes || { STR: 10, AGI: 10, VIT: 10, INT: 10, DEX: 10, LUK: 10, SPR: 10 };

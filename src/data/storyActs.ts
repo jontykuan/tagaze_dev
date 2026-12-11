@@ -93,7 +93,7 @@ export const MASTER_MAIN_QUEST_AWAKENING: QuestDefinition = {
       stageKey: 'act_10000_05',
       title: '第五節：第一次委託',
       speaker: '希魯魯 & 巴尼',
-      text: '希魯魯前來請求平原救援護衛，巴尼教學組隊大廳創建隊伍與出征。',
+      text: '希魯魯前來請求平原救援護衛，巴尼教學組隊大廳創建隊伍與委託。',
       targetFacilityId: 'tavern',
       targetNpcName: '巴尼 & 希魯魯'
     },
@@ -239,7 +239,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 3,
         speaker: '佛卡',
-        text: '出征前你寄存的那批傢伙，人家全用頂級油脂幫你擦得亮晶晶囉。喏，拿好你的 [{{item:WP01001}}] 和 [{{item:AR04001}}]。快穿上讓人家瞧瞧合不合身，可不准光著膀子在街上亂晃喔！',
+        text: '委託前你寄存的那批傢伙，人家全用頂級油脂幫你擦得亮晶晶囉。喏，拿好你的 [{{item:WP01001}}] 和 [{{item:AR04001}}]。快穿上讓人家瞧瞧合不合身，可不准光著膀子在街上亂晃喔！',
         grantedItems: ['WP01001', 'AR04001'],
         eventLock: {
           id: 'lock_act03_equip_gear',
@@ -317,7 +317,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
           id: 'lock_act04_complete_mission',
           condition: { type: 'COMPLETE_STANDARD_MISSION' },
           target: { tabLink: 'party' },
-          promptText: '請前往 [{{tab:party}}] 看板承接平原救援委託並完成出征。'
+          promptText: '請前往 [{{tab:party}}] 看板承接平原救援委託並完成委託。'
         }
       },
       {
@@ -415,7 +415,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 7,
         speaker: '劇情旁白',
-        text: '你與波波米勒的小隊交換了冒險者徽章，四人正式成為你的同伴好友。在未來的委託中，你可以隨時邀請他們共同出征。'
+        text: '你與波波米勒的小隊交換了冒險者徽章，四人正式成為你的同伴好友。在未來的委託中，你可以隨時邀請他們共同委託。'
       }
     ]
   },
@@ -547,7 +547,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '多多羅',
-        text: '物資齊備了！泰納身為資深藥劑師，將作為後衛隨隊出征！快去 [{{tab:party}}] 組建至少 3 人的搜救隊出發吧！'
+        text: '物資齊備了！泰納身為資深藥劑師，將作為後衛隨隊委託！快去 [{{tab:party}}] 組建至少 3 人的搜救隊出發吧！'
       },
       {
         nodeOrder: 2,
@@ -679,7 +679,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10020_05',
     title: '森林線（五）：佐咪破門！偷偷摸摸大作戰',
-    summary: '回醫護所商量跟蹤，佐咪暴怒破門強行入隊，解鎖專屬出征[饒不了你！偷偷摸摸大作戰]。',
+    summary: '回醫護所商量跟蹤，佐咪暴怒破門強行入隊，解鎖專屬委託[饒不了你！偷偷摸摸大作戰]。',
     nodes: [
       {
         nodeOrder: 1,
@@ -777,12 +777,12 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '穆姆修女',
-        text: '願聖光庇佑你……（輕輕放下聖水壺）孩子，聽聞你已成功開通綠洲與城寨的商路。如果此刻你未參與任何組隊出征，能否替我帶一株 [晨星淚] 來聖所？我想請你陪我去後方的聖墓走走……',
+        text: '願聖光庇佑你……（輕輕放下聖水壺）孩子，聽聞你已成功開通綠洲與城寨的商路。如果此刻你未參與任何組隊委託，能否替我帶一株 [晨星淚] 來聖所？我想請你陪我去後方的聖墓走走……',
         eventLock: {
           id: 'lock_ch1_epi01_talk_mumu',
           condition: { type: 'NOT_IN_PARTY' },
           target: { townId: 'TW01001', district: 'upper', facilityTypeId: 108, facilityId: 'FC00108', facilityName: '聖所', numericNpcId: 5012, npcId: 'NP05013', npcName: '穆姆修女', tabLink: 'action' },
-          promptText: '請確保未處於組隊出征狀態，前往 [上城區] -> [聖所] 尋找 穆姆修女。'
+          promptText: '請確保未處於組隊委託狀態，前往 [上城區] -> [聖所] 尋找 穆姆修女。'
         }
       },
       {
@@ -1396,7 +1396,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 3,
         speaker: '劇情旁白',
-        text: '承接特殊秘密委託 [護衛被誤解的藥草師至沙漠中心]！請前往 [{{tab:party}}] 頁籤組建專屬好友隊伍出征。',
+        text: '承接特殊秘密委託 [護衛被誤解的藥草師至沙漠中心]！請前往 [{{tab:party}}] 頁籤組建專屬好友隊伍委託。',
         choices: [
           { label: '前往 [{{tab:party}}] 頁籤組隊承接委託', actionValue: 'kaidra_quest_start' }
         ]
@@ -1571,7 +1571,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   },
   {
     id: 'act_10107_03',
-    title: '支線：城衛兵裝備補給 [S3: 平原護衛出征]',
+    title: '支線：城衛兵裝備補給 [S3: 平原護衛委託]',
     summary: '護衛軍械車隊穿越安迦羅平原運抵哨所。',
     nodes: [
       {
@@ -1589,7 +1589,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         speaker: '佛卡',
         text: '軍械車隊已經在門口備妥了，沿途的護衛就拜託你了喲。可千萬別讓人家精心敲出來的寶貝沾上泥巴，更別被魔物給咬碎了呀～',
         choices: [
-          { label: '出征委託 [安迦羅平原衛兵護衛]', actionValue: 'guard_supply_dispatch_escort' }
+          { label: '委託 [安迦羅平原衛兵護衛]', actionValue: 'guard_supply_dispatch_escort' }
         ]
       }
     ]
@@ -1639,7 +1639,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         speaker: '昆比',
         text: '我好不容易打聽到那件項鍊被沙漠裡的一夥流寇給黑吃黑截走了，帶頭的還是個穿綠色斗篷的狠角色！快跟我去沙漠把那群王八蛋給抄了！',
         choices: [
-          { label: '出征委託 [黑吃黑吃黑]', actionValue: 'barbary_dispatch_heist' }
+          { label: '委託 [黑吃黑吃黑]', actionValue: 'barbary_dispatch_heist' }
         ]
       }
     ]
@@ -1796,7 +1796,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         speaker: '沙奈‧巴巴利',
         text: '與其聽他在耳邊嘮叨，不如親自走一趟。我要你擔任護衛，陪我前往地下渠皮皮幫據點，親自向克門答首領當面討個說法！',
         choices: [
-          { label: '出征委託 [暗渠穿行護衛]', actionValue: 'barbary_dispatch_mansion_escort' }
+          { label: '委託 [暗渠穿行護衛]', actionValue: 'barbary_dispatch_mansion_escort' }
         ]
       }
     ]

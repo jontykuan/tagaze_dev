@@ -13,7 +13,7 @@
  ├── 【Party 頁籤】
  │    ├── 當前區域委託清單 -> 點選彈出 [承接] / [取消] 抽屜 (PartyBoardSection)
  │    ├── 右上角 [創建隊伍] 按鈕
- │    └── 隊伍整備大廳 (出發機制、分配契約、5崗位配置) -> 委託歷程 (ExpeditionScreen)
+ │    └── 隊伍整備大廳 (出發機制、分配契約、5崗位配置) -> 委託歷程 (CommissionSessionScreen)
  └── 【Menu 頁籤】
       ├── 基礎屬性 & 屬性加點 (StatusSubTab)
       ├── 13 部位裝備管理 (EquipSubTab)

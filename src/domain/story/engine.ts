@@ -250,9 +250,9 @@ export const CHAPTER_1_ACTS: Record<string, ActScript> = {
       {
         id: 'node_101_3',
         speaker: '巴尼 職員',
-        text: '哎呀呀！要去沙漠嗎？那可是大陣仗！拿好這份【沙漠行軍水袋】，出征時記得多帶水和耐熱藥劑喔！',
+        text: '哎呀呀！要去沙漠嗎？那可是大陣仗！拿好這份【沙漠行軍水袋】，委託時記得多帶水和耐熱藥劑喔！',
         isSpoken: true,
-        action: 'desert_expedition'
+        action: 'desert_commission'
       }
     ]
   },
@@ -333,7 +333,7 @@ export const CHAPTER_1_ACTS: Record<string, ActScript> = {
         speaker: '瑟琳',
         text: '帶上足夠的解毒劑，森林深處的毒瘴非同小可。在林冠中央有一處古代祭壇，擊退盤踞的狂暴蔓藤！',
         isSpoken: true,
-        action: 'forest_expedition'
+        action: 'forest_commission'
       },
       {
         id: 'node_202_2',
@@ -460,7 +460,7 @@ export const CHAPTER_1_ACTS: Record<string, ActScript> = {
       {
         id: 'node_mumu_4',
         speaker: '穆姆修女',
-        text: '約好了喔！絕對不能告訴貝加護理長！……如果出征遇到極品黑麥草，記得順手採兩把給我呀～',
+        text: '約好了喔！絕對不能告訴貝加護理長！……如果委託遇到極品黑麥草，記得順手採兩把給我呀～',
         isSpoken: true
       }
     ]

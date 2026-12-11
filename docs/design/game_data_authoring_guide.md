@@ -11,7 +11,7 @@
 4. [道具與裝備規格 (Items & Equipment)](#4-道具與裝備規格-items--equipment)
 5. [技能庫與戰術規格 (Skills)](#5-技能庫與戰術規格-skills)
 6. [劇情章節與事件鎖規格 (Story Acts & Event Locks)](#6-劇情章節與事件鎖規格-story-acts--event-locks)
-7. [委託、出征與 Token 池 (Commissions & Tokens)](#7-委託出征與-token-池-commissions--tokens)
+7. [委託與 Token 池 (Commissions & Tokens)](#7-委託與-token-池-commissions--tokens)
 8. [程式碼參數整合範例](#8-程式碼參數整合範例)
 9. [資料新增建議與標準工作流 (Workflow)](#9-資料新增建議與標準工作流-workflow)
 
@@ -28,7 +28,7 @@
 | **NPC 人物 (Master NPCs)** | `5000 ~ 9999` | 獨立人物資料頁，含動態派駐規則 | `5001` (希魯魯), `5004` (多多羅), `5005` (佛卡) |
 | **劇情章節 (Quest Acts)** | `10000 ~ 19999` | 主線與支線章節編號 | `10000` (Act 00), `10001` (Act 01) |
 | **道具 / 裝備 / 素材 (Items)** | `20000 ~ 29999` | 武器、防具、消耗品、任務素材 | `20001` (新兵短劍), `21001` (晨星淚) |
-| **魔物 Token (Monsters)** | `30000 ~ 30999` | 出征戰鬥魔物實體 | `30001` (暴躁野兔), `30002` (竊鼠) |
+| **魔物 Token (Monsters)** | `30000 ~ 30999` | 委託戰鬥魔物實體 | `30001` (暴躁野兔), `30002` (竊鼠) |
 | **資源 Token (Resources)** | `31000 ~ 31999` | 平原與地城採集物 | `31001` (晨星淚), `31002` (木材) |
 | **環境 Token (Environments)** | `32000 ~ 32999` | 地形負面或特殊狀態 | `32001` (泥沼地) |
 | **委託任務 (Commissions)** | `40000 ~ 49999` | 公會組隊委託主表 | `40001` (緊急緊急！希魯魯大救援！) |
@@ -97,7 +97,7 @@ export const HiruruNpc: MasterNpcSheet = {
     },
     {
       townId: TOWN_ID.ANKALA_CITY,       // 1001: 聖都安迦羅
-      facilityTypeId: FACILITY_TYPE.TAVERN,    // 102: 公會酒館 (出征準備)
+      facilityTypeId: FACILITY_TYPE.TAVERN,    // 102: 公會酒館 (委託準備)
       minActId: QUEST_ACT_ID.ACT_05,
       maxActId: QUEST_ACT_ID.ACT_05
     }
@@ -268,7 +268,7 @@ export const SEEDED_SKILLS: MasterSkill[] = [
 1. `TALK_NPC`：與指定 NPC 對話完成。
 2. `EQUIP_GEAR`：在選單裝備指定裝備。
 3. `LEARN_SKILL`：向導師習得指定技能。
-4. `COMPLETE_EXPEDITION`：完成指定出征委託。
+4. `COMPLETE_EXPEDITION`：完成指定委託。
 5. `STAT_UPGRADE`：完成一次屬性加點升級。
 6. `VISIT_FACILITY`：造訪指定設施。
 7. `SEND_MAIL`：讀取或領取信件獎勵。
@@ -313,9 +313,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
 
 ---
 
-## 7. 委託、出征與 Token 池 (Commissions & Tokens)
+## 7. 委託、委託與 Token 池 (Commissions & Tokens)
 
-出征任務包含委託基本情報、3 個時間帶（去程、任務、返程）的 Token 刷新矩陣與戰力配置。
+委託任務包含委託基本情報、3 個時間帶（去程、任務、返程）的 Token 刷新矩陣與戰力配置。
 
 ### 格式範例：`hiruruRescueEngine.ts`
 ```typescript

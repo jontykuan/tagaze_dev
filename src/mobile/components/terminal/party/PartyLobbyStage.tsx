@@ -27,7 +27,7 @@ export interface PartyLobbyStageProps {
   isPostTutorial?: boolean;
   positionsQuota?: Record<PartyPosition, number>;
   initialMembers?: LobbyMemberState[];
-  onStartExpedition?: (configuredActions?: Record<number, string[]>, playerPos?: PartyPosition) => void;
+  onStartCommission?: (configuredActions?: Record<number, string[]>, playerPos?: PartyPosition) => void;
   onLeaveParty?: () => void;
 }
 
@@ -46,7 +46,7 @@ export const PartyLobbyStage: React.FC<PartyLobbyStageProps> = ({
   isPostTutorial = false,
   positionsQuota,
   initialMembers,
-  onStartExpedition = () => {},
+  onStartCommission = () => {},
   onLeaveParty = () => {}
 }) => {
   const safeCommission = currentCommission || terminalStore.availableCommissions[0] || {
@@ -317,7 +317,7 @@ export const PartyLobbyStage: React.FC<PartyLobbyStageProps> = ({
       {/* Team Settings (Departure & Loot Contracts) */}
       <View style={styles.settingsBox}>
         <Text style={styles.settingsHeader}>
-          -- 隊伍出征設定 (契約與機制) {isDepartureLocked || isLootLocked ? '【教學鎖定】' : ''} --
+          -- 隊伍委託設定 (契約與機制) {isDepartureLocked || isLootLocked ? '【教學鎖定】' : ''} --
         </Text>
         <View style={styles.settingRow}>
           <Text style={styles.settingLabel}>出發機制：</Text>
@@ -384,7 +384,7 @@ export const PartyLobbyStage: React.FC<PartyLobbyStageProps> = ({
             style={[styles.startBtn, !validationResult.canDepart && styles.startBtnDisabled]}
             onPress={() => {
               if (validationResult.canDepart && playerMember) {
-                onStartExpedition(playerMember.phaseActions, playerMember.position);
+                onStartCommission(playerMember.phaseActions, playerMember.position);
               }
             }}
           >

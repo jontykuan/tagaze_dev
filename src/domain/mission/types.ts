@@ -58,7 +58,7 @@ export interface TargetDemand {
   demand: number;
 }
 
-export interface ExpeditionMemberStatus {
+export interface CommissionSessionMemberStatus {
   name: string;
   hpPercent: number;
   mpPercent: number;
@@ -67,7 +67,7 @@ export interface ExpeditionMemberStatus {
   activeAttachments?: Array<{ id: string; name?: string; durationTicks: number; stacks: number }>;
 }
 
-export interface ExpeditionState {
+export interface CommissionSessionState {
   questId: string;
   questTitle: string;
   canAccelerate?: boolean;
@@ -80,7 +80,7 @@ export interface ExpeditionState {
     settlementMarks: Record<string, number>;
   };
   tickLogs: string[];
-  members: ExpeditionMemberStatus[];
+  members: CommissionSessionMemberStatus[];
 }
 
 

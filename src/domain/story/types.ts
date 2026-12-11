@@ -1,7 +1,7 @@
 export type ScriptActionType =
-  | 'desert_expedition'
+  | 'desert_commission'
   | 'train_skills'
-  | 'forest_expedition'
+  | 'forest_commission'
   | 'name_input'
   | 'cognitive_test'
   | 'world_choice'

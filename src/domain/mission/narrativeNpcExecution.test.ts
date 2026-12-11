@@ -22,7 +22,7 @@ describe('Narrative NPC Position, Action, and Skill Execution', () => {
     expect(hiruruRank).toBeDefined();
     expect(result.tickStates[0].memberHpPercentages['hiruru']).toBeDefined();
 
-    // Logs verify hiruru participating in the expedition
+    // Logs verify hiruru participating in the commission
     const hasNpcAction = result.finalLogs.some(l => l.includes('希魯魯') || l.includes('止血') || l.includes('擦拭'));
     expect(hasNpcAction).toBe(true);
   });

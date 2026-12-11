@@ -1,6 +1,6 @@
 ﻿import { describe, it, expect, beforeEach } from 'vitest';
 import { terminalStore } from './terminalStore';
-import { EXPEDITION_WIPE_REST_MS, HILULU_TONIC_COST_SILVER } from '../../domain/config/gameConfig';
+import { COMMISSION_WIPE_REST_MS, HILULU_TONIC_COST_SILVER } from '../../domain/config/gameConfig';
 
 describe('Hilulu Nutrient Tonic Gauntlet', () => {
   beforeEach(() => {
@@ -10,7 +10,7 @@ describe('Hilulu Nutrient Tonic Gauntlet', () => {
       silver: 200,
       level: 1
     } as any;
-    terminalStore.setPartyRestUntil(Date.now() + EXPEDITION_WIPE_REST_MS);
+    terminalStore.setPartyRestUntil(Date.now() + COMMISSION_WIPE_REST_MS);
   });
 
   it('deducts 100 silver and removes rest cooldown on success', () => {

@@ -11,7 +11,7 @@ export const FACILITY_TYPE = {
   ITEM_SHOP: 105,       // 道具店
   EQUIP_SHOP: 106,      // 裝備店
   ESTATE: 107,          // 領地宅邸
-  ASSEMBLY_GATE: 108,   // 城門出征整隊處
+  ASSEMBLY_GATE: 108,   // 城門委託整隊處
   OASIS_WATER_HUB: 109, // 綠洲水源集會所
   CARAVAN_MARKET: 110,  // 沙行商隊市集
   FORTRESS_OUTPOST: 111,// 古木城寨哨所

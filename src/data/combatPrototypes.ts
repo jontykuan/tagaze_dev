@@ -8,7 +8,7 @@ import type { PartyPosition } from '../domain/mission/types';
 export interface CombatNpcPrototype {
   id: string;                      // 如 'CH50011'
   baseCharId: string | number;     // 4 碼角色基準編號，如 5001 或 '5001'
-  variantIndex: number;            // 變體序號 (0: 本體/預設, 1: 遠征出征, 2: 特殊狀態)
+  variantIndex: number;            // 變體序號 (0: 本體/預設, 1: 遠征委託, 2: 特殊狀態)
   name: string;                    // 角色全名，如 '希魯魯'
   role: string;                    // 戰鬥定位，如 '隨行軍醫'
   position: PartyPosition;         // 推薦或預設站位
@@ -23,7 +23,7 @@ export interface CombatNpcPrototype {
 }
 
 export const SEEDED_COMBAT_PROTOTYPES: CombatNpcPrototype[] = [
-  // 1. 希魯魯 (Hiruru) - 變體 1: 隨行醫護出征原型
+  // 1. 希魯魯 (Hiruru) - 變體 1: 隨行醫護委託原型
   {
     id: 'CH50011',
     baseCharId: 5001,
@@ -39,7 +39,7 @@ export const SEEDED_COMBAT_PROTOTYPES: CombatNpcPrototype[] = [
     attributes: { STR: 10, AGI: 10, VIT: 12, INT: 14, DEX: 10, LUK: 8, SPR: 12 },
     equippedSkills: ['SK30104', 'SK30105']
   },
-  // 2. 佛卡 (Foca) - 變體 1: 鍛造大師出征原型
+  // 2. 佛卡 (Foca) - 變體 1: 鍛造大師委託原型
   {
     id: 'CH50051',
     baseCharId: 5005,

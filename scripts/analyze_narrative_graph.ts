@@ -121,7 +121,7 @@ for (const comm of SEEDED_COMMISSIONS) {
     const isRequired = reqNpcs.some(id => id.includes(npc.id) || id.includes(npc.id.replace('NP', '').replace('0', '')) || npc.aliases.some(a => id.includes(a)));
     if (isRequired) {
       weight += 12;
-      reasons.push('出征必備隨行');
+      reasons.push('委託必備隨行');
     }
 
     // Title mention

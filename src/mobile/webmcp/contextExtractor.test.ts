@@ -66,12 +66,12 @@ describe('Slice 01: WebMCP Game Context Extractor Specification', () => {
     expect(viewport).toContain('艾爾文');
   });
 
-  it('should provide expedition progress and voting options to AI context when active', () => {
+  it('should provide commission progress and voting options to AI context when active', () => {
     terminalStore.setAppScreen('game');
     const char = createCharacter('冒險者', 'human', 'commoner');
     terminalStore.character = char;
 
-    terminalStore.expedition = {
+    terminalStore.commissionSession = {
       questId: 'comm_test',
       questTitle: '測試委託',
       currentTick: 2,
@@ -96,11 +96,11 @@ describe('Slice 01: WebMCP Game Context Extractor Specification', () => {
     } as any;
 
     const context = extractGameContext(terminalStore);
-    expect(context.expeditionProgress).toBeDefined();
-    expect(context.expeditionProgress?.questTitle).toBe('測試委託');
-    expect(context.expeditionProgress?.currentTick).toBe(2);
-    expect(context.expeditionProgress?.tokenPool.settlementMarks.might).toBe(2);
-    expect(context.expeditionProgress?.activeVoting?.title).toBe('遭遇伏擊');
+    expect(context.commissionProgress).toBeDefined();
+    expect(context.commissionProgress?.questTitle).toBe('測試委託');
+    expect(context.commissionProgress?.currentTick).toBe(2);
+    expect(context.commissionProgress?.tokenPool.settlementMarks.might).toBe(2);
+    expect(context.commissionProgress?.activeVoting?.title).toBe('遭遇伏擊');
     expect(context.availableActions).toContain('cast_incident_vote');
 
     const viewport = extractCompressedViewport(terminalStore);

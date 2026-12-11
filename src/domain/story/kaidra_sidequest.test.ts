@@ -17,7 +17,7 @@ describe('Gazing into the Depths (Kaidra Sidequest) Full Spec Test Suite', () =>
     expect(comm?.title).toContain('被誤解的藥草師');
     expect(comm?.description).toContain('嚴禁聖都居民同行');
 
-    // Start expedition from story choice
+    // Start commission from story choice
     terminalStore.handleStoryChoice('kaidra_quest_start');
     expect(terminalStore.completedActs).toContain('act_10105_01');
     expect(terminalStore.currentStoryActId).toBe('act_10105_02');

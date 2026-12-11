@@ -139,9 +139,9 @@ describe('Prologue UX & Gameplay Refinements Suite', () => {
     expect(node9.text).toContain('蜂蜜烤餅');
 
     // Simulate completing mission and settlement
-    terminalStore.startExpedition('CM40001');
-    terminalStore.accelerateExpeditionWithCrystal('concentrated');
-    terminalStore.confirmExpeditionSettlement();
+    terminalStore.startCommission('CM40001');
+    terminalStore.accelerateCommissionWithCrystal('concentrated');
+    terminalStore.confirmCommissionSettlement();
 
     // After settlement, story should advance to node 8 (index 7), NOT directly to act_10000_05!
     expect(terminalStore.currentStoryActId).toBe('act_10000_04');

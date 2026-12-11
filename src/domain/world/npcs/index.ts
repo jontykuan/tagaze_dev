@@ -29,7 +29,7 @@ export const BejaNpc: MasterNpcSheet = {
   race: 'halfling',
   gender: 'male',
   defaultDialogue: '「放鬆呼吸，脈搏很平穩。傷口癒合期間切忌劇烈活動。」',
-  dialogues: ["「放鬆呼吸，脈搏很平穩。傷口癒合期間切忌劇烈活動。」","「出征前務必檢查行囊，止血帶和解毒劑不是擺設。」","「傷患請依序候診，別在醫護所走廊上奔跑。」"],
+  dialogues: ["「放鬆呼吸，脈搏很平穩。傷口癒合期間切忌劇烈活動。」","「委託前務必檢查行囊，止血帶和解毒劑不是擺設。」","「傷患請依序候診，別在醫護所走廊上奔跑。」"],
   presenceRules: [
     {
       targetTownId: TOWN_ID.ANKALA_CITY,
@@ -166,8 +166,8 @@ export const TeynaNpc: MasterNpcSheet = {
   roleTitle: '鍊金術士與道具商',
   race: 'beastman',
   gender: 'female',
-  defaultDialogue: '「孩子，出征在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」',
-  dialogues: ["「孩子，出征在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」","「平原的風挺刮人的，喝口熱茶暖暖身子再挑選藥草吧。」","「採集回來的多餘素材拿來店裡換成銀幣，婆婆永遠照公道價收購。」"],
+  defaultDialogue: '「孩子，委託在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」',
+  dialogues: ["「孩子，委託在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」","「平原的風挺刮人的，喝口熱茶暖暖身子再挑選藥草吧。」","「採集回來的多餘素材拿來店裡換成銀幣，婆婆永遠照公道價收購。」"],
   services: [
     {
       id: 'teyna_items',

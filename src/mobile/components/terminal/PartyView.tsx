@@ -5,8 +5,8 @@ import { terminalStore } from '../../store/terminalStore';
 import { PartyPosition } from '../../../domain/party/types';
 import { PartyBoardSection } from './party/PartyBoardSection';
 import { PartyLobbyStage } from './party/PartyLobbyStage';
-import { ExpeditionScreen } from './party/ExpeditionScreen';
-import { ExpeditionSettlementStage } from './party/ExpeditionSettlementStage';
+import { CommissionSessionScreen } from './party/CommissionSessionScreen';
+import { CommissionSettlementStage } from './party/CommissionSettlementStage';
 import { checkHiruruRescueCompleted, filterVisibleCommissions } from '../../../domain/party/commissionGating';
 
 export const PartyView: React.FC<any> = () => {
@@ -20,8 +20,8 @@ export const PartyView: React.FC<any> = () => {
   }, []);
 
   const partyState = terminalStore.partyState;
-  const expedition = terminalStore.expedition;
-  const settlement = terminalStore.expeditionSettlement;
+  const commissionSession = terminalStore.commissionSession;
+  const settlement = terminalStore.commissionSessionSettlement;
   const gatingCtx = {
     completedCommissionIds: terminalStore.completedCommissionIds,
     completedActs: terminalStore.completedActs,
@@ -57,23 +57,23 @@ export const PartyView: React.FC<any> = () => {
           currentCommission={currentCommission}
           isPostTutorial={isPostTutorial}
           positionsQuota={positionsQuota}
-          onStartExpedition={(actions, pos) => terminalStore.startExpedition(currentCommission.id, actions, pos)}
+          onStartCommission={(actions, pos) => terminalStore.startCommission(currentCommission.id, actions, pos)}
           onLeaveParty={() => terminalStore.leaveParty()}
         />
       )}
 
-      {partyState === 'active' && expedition && (
-        <ExpeditionScreen
-          expedition={expedition}
-          onAccelerate={(type) => terminalStore.accelerateExpeditionWithCrystal(type)}
+      {partyState === 'active' && commissionSession && (
+        <CommissionSessionScreen
+          commissionSession={commissionSession}
+          onAccelerate={(type) => terminalStore.accelerateCommissionWithCrystal(type)}
           onLeave={() => terminalStore.leaveParty()}
         />
       )}
 
       {partyState === 'settlement' && settlement && (
-        <ExpeditionSettlementStage
+        <CommissionSettlementStage
           settlement={settlement}
-          onConfirm={() => terminalStore.confirmExpeditionSettlement()}
+          onConfirm={() => terminalStore.confirmCommissionSettlement()}
         />
       )}
     </ScrollView>

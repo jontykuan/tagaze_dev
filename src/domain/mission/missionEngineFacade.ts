@@ -1,7 +1,7 @@
 import type { Character } from '../character/types';
 import type { MasterCommission } from '../../data';
 
-import { UnifiedMissionEngine, UnifiedExpeditionResult } from './unifiedMissionEngine';
+import { UnifiedMissionEngine, UnifiedCommissionResult } from './unifiedMissionEngine';
 import {
   evaluatePartyTactics,
   validateTacticalAction,
@@ -29,7 +29,7 @@ export interface MissionExecutionRequest {
 
 export interface MissionSimulationSummary {
   success: boolean;
-  expeditionResult: UnifiedExpeditionResult;
+  commissionResult: UnifiedCommissionResult;
   isValidTactics: boolean;
   totalLogsCount: number;
 }
@@ -38,7 +38,7 @@ export interface MissionSimulationSummary {
  * MissionEngineFacade
  *
  * Serves as the single public entry point for mission execution and simulations.
- * Coordinates tactics validation, action gauge processing, and expedition runs.
+ * Coordinates tactics validation, action gauge processing, and commissionSession runs.
  */
 export class MissionEngineFacade {
   /**
@@ -86,7 +86,7 @@ export class MissionEngineFacade {
       playerPosition = 'vanguard'
     } = request;
 
-    const expeditionResult = UnifiedMissionEngine.executeCommission(
+    const commissionResult = UnifiedMissionEngine.executeCommission(
       commission,
       playerCharacter,
       learnedSkills,
@@ -95,10 +95,10 @@ export class MissionEngineFacade {
     );
 
     return {
-      success: expeditionResult.success,
-      expeditionResult,
+      success: commissionResult.success,
+      commissionResult,
       isValidTactics: true,
-      totalLogsCount: (expeditionResult.finalLogs || []).length
+      totalLogsCount: (commissionResult.finalLogs || []).length
     };
   }
 }

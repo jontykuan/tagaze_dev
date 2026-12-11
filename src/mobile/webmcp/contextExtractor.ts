@@ -39,7 +39,7 @@ export interface SemanticGameContext {
   currentStoryAct: string;
   currentStoryNodeIndex: number;
   availableActions: string[];
-  expeditionProgress?: {
+  commissionProgress?: {
     questId: string;
     questTitle: string;
     currentTick: number;
@@ -92,7 +92,7 @@ export function extractGameContext(store: TerminalStore): SemanticGameContext {
   const learnedSkills = (store.equippedSkills || [])
     .map((s: any) => ({ id: s.id, name: s.name }));
 
-  const expedition = store.expedition;
+  const commissionSession = store.commissionSession;
   const activeVoting = store.activeVotingEvent;
 
   const curLock = typeof store.getCurrentEventLock === 'function' ? store.getCurrentEventLock() : null;
@@ -123,21 +123,21 @@ export function extractGameContext(store: TerminalStore): SemanticGameContext {
         }))
     : undefined;
 
-  const expeditionProgress = expedition ? {
-    questId: expedition.questId,
-    questTitle: expedition.questTitle,
-    currentTick: expedition.currentTick,
-    totalTicks: expedition.totalTicks,
+  const commissionProgress = commissionSession ? {
+    questId: commissionSession.questId,
+    questTitle: commissionSession.questTitle,
+    currentTick: commissionSession.currentTick,
+    totalTicks: commissionSession.totalTicks,
     tokenPool: {
-      environmentTokens: expedition.tokenPool?.environmentTokens || 0,
-      entityTokens: expedition.tokenPool?.entityTokens || 0,
-      settlementMarks: expedition.tokenPool?.settlementMarks || {}
+      environmentTokens: commissionSession.tokenPool?.environmentTokens || 0,
+      entityTokens: commissionSession.tokenPool?.entityTokens || 0,
+      settlementMarks: commissionSession.tokenPool?.settlementMarks || {}
     },
     activeVoting: activeVoting ? {
       title: activeVoting.title,
       options: activeVoting.options.map((o: any) => ({ id: o.id, text: o.text, voteCount: o.voteCount }))
     } : null,
-    tickLogs: expedition.tickLogs || []
+    tickLogs: commissionSession.tickLogs || []
   } : null;
 
   return {
@@ -166,7 +166,7 @@ export function extractGameContext(store: TerminalStore): SemanticGameContext {
     currentStoryAct: store.currentStoryActId || 'act_10000_00',
     currentStoryNodeIndex: store.currentStoryNodeIndex || 0,
     availableActions: actions,
-    expeditionProgress
+    commissionProgress
   };
 }
 
@@ -181,14 +181,14 @@ export function extractCompressedViewport(store: TerminalStore): string {
   }
 
   let locationText = ctx.currentLocation.town;
-  if (ctx.expeditionProgress) {
-    locationText += ` (委託探索: ${ctx.expeditionProgress.questTitle} [${ctx.expeditionProgress.currentTick}/${ctx.expeditionProgress.totalTicks}])`;
-    const marks = Object.entries(ctx.expeditionProgress.tokenPool.settlementMarks)
+  if (ctx.commissionProgress) {
+    locationText += ` (委託探索: ${ctx.commissionProgress.questTitle} [${ctx.commissionProgress.currentTick}/${ctx.commissionProgress.totalTicks}])`;
+    const marks = Object.entries(ctx.commissionProgress.tokenPool.settlementMarks)
       .map(([k, v]) => `[${CANONICAL_MARK_LABELS[k] || k}]x${v}`)
       .join(' ');
     if (marks) locationText += ` | 標記: ${marks}`;
-    if (ctx.expeditionProgress.activeVoting) {
-      locationText += ` | 投票警報: ${ctx.expeditionProgress.activeVoting.title}`;
+    if (ctx.commissionProgress.activeVoting) {
+      locationText += ` | 投票警報: ${ctx.commissionProgress.activeVoting.title}`;
     }
   }
 

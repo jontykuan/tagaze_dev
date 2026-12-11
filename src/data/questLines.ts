@@ -181,7 +181,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     id: 'QL20115',
     title: '常設支線：酒館殘席：蓋勒烏札的斷盾',
     category: 'SIDE',
-    summary: '公會酒館角落發現昔日前鋒蓋勒烏札斷後遺留的破盾殘片，四人小隊協同出征荒原峽谷奪回戰術皮卷，提供槍拳武藝或重盾圖紙雙軌獎勵。',
+    summary: '公會酒館角落發現昔日前鋒蓋勒烏札斷後遺留的破盾殘片，四人小隊協同委託荒原峽谷奪回戰術皮卷，提供槍拳武藝或重盾圖紙雙軌獎勵。',
     actIds: ['act_10115_01', 'act_10115_02', 'act_10115_03', 'act_10115_04'],
     unlockConditionText: '完成序章、完成主線第六幕、拜訪公會酒館同伴小隊',
     completionRewardText: '技法線：[貫陣突擊] / [遊身掌]；器物線：[騎士重盾圖紙]'

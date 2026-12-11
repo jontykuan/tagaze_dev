@@ -197,7 +197,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
     rewardExp: 650,
     description: '進駐沙漠邊境，清除威脅商隊的毒尾黑蠍。'
   },
-  // Chapter 1 Main Expedition Commissions
+  // Chapter 1 Main CommissionSession Commissions
   {
     id: 'CM40006',
     title: '失蹤商隊調查',
@@ -1343,4 +1343,4 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
 // 5. MASTER ITEMS CATALOGUE (Tier 0 ~ Tier 2)
 // -------------------------------------------------------------
 
-export type { ExpeditionState, ExpeditionMemberStatus } from '../domain/mission/types';
+export type { CommissionSessionState, CommissionSessionMemberStatus } from '../domain/mission/types';

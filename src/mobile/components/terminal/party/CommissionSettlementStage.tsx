@@ -3,14 +3,14 @@ import { defaultNounRegistry } from '../../../../data/nounDataAggregator';
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../../theme/terminal';
-import { UnifiedExpeditionResult } from '../../../../domain/mission/unifiedMissionEngine';
+import { UnifiedCommissionResult } from '../../../../domain/mission/unifiedMissionEngine';
 
-interface ExpeditionSettlementStageProps {
-  settlement: UnifiedExpeditionResult;
+interface CommissionSettlementStageProps {
+  settlement: UnifiedCommissionResult;
   onConfirm: () => void;
 }
 
-export const ExpeditionSettlementStage: React.FC<ExpeditionSettlementStageProps> = ({
+export const CommissionSettlementStage: React.FC<CommissionSettlementStageProps> = ({
   settlement,
   onConfirm
 }) => {

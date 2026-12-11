@@ -1,4 +1,4 @@
-# 戰術小隊、崗位矩陣與出征機制 (Party, Positions & Expedition)
+# 戰術小隊、崗位矩陣與委託機制 (Party, Positions & Expedition)
 
 ## 1. 四大標準行動與五大崗位配置矩陣
 

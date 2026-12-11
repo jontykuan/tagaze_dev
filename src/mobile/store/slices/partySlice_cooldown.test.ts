@@ -11,7 +11,7 @@ describe('PartySlice Rest Cooldown Gauntlet', () => {
     expect(party.getRemainingRestMinutes()).toBe(0);
 
     // Simulate failed mission settlement
-    party.expeditionSettlement = {
+    party.commissionSessionSettlement = {
       success: false,
       totalTicks: 3,
       tickStates: [],
@@ -28,10 +28,10 @@ describe('PartySlice Rest Cooldown Gauntlet', () => {
     expect(party.isResting()).toBe(true);
     expect(party.getRemainingRestMinutes()).toBeGreaterThan(0);
 
-    // Starting expedition while resting should be blocked
+    // Starting commission while resting should be blocked
     const character = { id: 'c1', name: '冒險者', level: 1 } as any;
-    party.startExpedition({ id: 'CM40001', title: '測試委託' } as any, character, [], {}, 'vanguard');
-    expect(party.expedition).toBeNull();
+    party.startCommission({ id: 'CM40001', title: '測試委託' } as any, character, [], {}, 'vanguard');
+    expect(party.commissionSession).toBeNull();
     expect(logSystemEventFn).toHaveBeenCalledWith(
       expect.stringContaining('休養中'),
       'party'

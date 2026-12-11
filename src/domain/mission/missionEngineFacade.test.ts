@@ -85,7 +85,7 @@ describe('MissionEngineFacade', () => {
     });
 
     expect(result.isValidTactics).toBe(true);
-    expect(result.expeditionResult).toBeDefined();
+    expect(result.commissionResult).toBeDefined();
     expect(result.totalLogsCount).toBeGreaterThan(0);
   });
 });

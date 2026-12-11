@@ -1,7 +1,7 @@
 import {
   Commission,
   RecruitingParty,
-  ExpeditionState,
+  CommissionSessionState,
   TokenPoolSummary,
   SEEDED_COMMISSIONS,
   SEEDED_NPCS,
@@ -12,12 +12,12 @@ import { findMasterNpc } from '../../../data/facilitiesAndNpcs';
 import { findCombatNpcPrototype } from '../../../data/combatPrototypes';
 import {
   UnifiedMissionEngine,
-  UnifiedExpeditionResult
+  UnifiedCommissionResult
 } from '../../../domain/mission/unifiedMissionEngine';
 import { Character } from '../../../domain/character/character';
 import type { PartyPosition } from '../../../domain/mission/types';
 import { VotingEvent, createVotingEvent, castVote, resolveVotingEvent } from '../../../domain/event/voting';
-import { EXPEDITION_WIPE_REST_MS } from '../../../domain/config/gameConfig';
+import { COMMISSION_WIPE_REST_MS } from '../../../domain/config/gameConfig';
 
 export type PartyState = 'none' | 'lobby' | 'active' | 'settlement';
 export type PartyRole = 'captain' | 'member' | null;
@@ -38,11 +38,11 @@ export class PartySlice {
   public availableCommissions: Commission[] = [...SEEDED_COMMISSIONS];
   public completedCommissionIds: string[] = [];
   public recruitingParties: RecruitingParty[] = [];
-  public expedition: ExpeditionState | null = null;
-  public expeditionSettlement: UnifiedExpeditionResult | null = null;
+  public commissionSession: CommissionSessionState | null = null;
+  public commissionSessionSettlement: UnifiedCommissionResult | null = null;
   public activeVotingEvent: VotingEvent | null = null;
   public invitedFriends: InvitedFriendSlot[] = [];
-  private _activeMissionResult?: UnifiedExpeditionResult;
+  private _activeMissionResult?: UnifiedCommissionResult;
 
   private notifyFn: () => void;
   private logSystemEventFn: (msg: string, linkTab?: any) => void;
@@ -101,12 +101,12 @@ export class PartySlice {
 
   public leaveParty() {
     this.setPartyState('none', null, null);
-    this.expedition = null;
-    this.expeditionSettlement = null;
+    this.commissionSession = null;
+    this.commissionSessionSettlement = null;
     this.notifyFn();
   }
 
-  public startExpedition(
+  public startCommission(
     arg1: any,
     arg2?: any,
     arg3?: any,
@@ -172,7 +172,7 @@ export class PartySlice {
       partyMembers.push({ name: invited.name, hpPercent: 100, mpPercent: 100, role: invited.role || 'member' });
     }
 
-    this.expedition = {
+    this.commissionSession = {
       questId: comm?.id || 'CM40001',
       questTitle: comm?.title || '委託任務進行中',
       currentTick: 1,
@@ -193,11 +193,11 @@ export class PartySlice {
     this.notifyFn();
   }
 
-  public accelerateExpeditionWithCrystal(
+  public accelerateCommissionWithCrystal(
     type: 'shard' | 'crystal' | 'concentrated' = 'shard',
     onCompleteAct?: (actId: string) => void
   ) {
-    if (!this.expedition || !this._activeMissionResult) return;
+    if (!this.commissionSession || !this._activeMissionResult) return;
 
     const crystalConfigs: Record<string, { name: string; hours: number; ticks: number }> = {
       shard: { name: '時間水晶碎片', hours: 1, ticks: 4 },
@@ -206,11 +206,11 @@ export class PartySlice {
     };
 
     const config = crystalConfigs[type] || crystalConfigs.shard;
-    const previousTick = this.expedition.currentTick;
-    const totalTicks = this.expedition.totalTicks;
+    const previousTick = this.commissionSession.currentTick;
+    const totalTicks = this.commissionSession.totalTicks;
     const newTick = Math.min(totalTicks, previousTick + config.ticks);
 
-    this.expedition.currentTick = newTick;
+    this.commissionSession.currentTick = newTick;
 
     const targetTickState = this._activeMissionResult.tickStates[newTick - 1] || this._activeMissionResult.tickStates[totalTicks - 1];
 
@@ -221,23 +221,23 @@ export class PartySlice {
     };
     const phaseLabel = phaseLabels[newTick] || '進行中';
 
-    this.expedition.tickLogs.push(
+    this.commissionSession.tickLogs.push(
       `[系統] [${config.name}] 化做碎片，時間流逝 ${config.hours} 小時，進度推進至第 ${newTick}/${totalTicks} 時間帶。`,
       `[時間帶：${newTick}/${totalTicks} - ${phaseLabel}]`
     );
 
     if (targetTickState) {
-      this.expedition.tokenPool.environmentTokens = targetTickState.activeEnvironments.length;
-      this.expedition.tokenPool.entityTokens = targetTickState.activeMonsters.length + targetTickState.activeResources.length;
-      this.expedition.tokenPool.settlementMarks = { ...targetTickState.settlementMarks };
+      this.commissionSession.tokenPool.environmentTokens = targetTickState.activeEnvironments.length;
+      this.commissionSession.tokenPool.entityTokens = targetTickState.activeMonsters.length + targetTickState.activeResources.length;
+      this.commissionSession.tokenPool.settlementMarks = { ...targetTickState.settlementMarks };
     }
 
     this.logSystemEventFn(`[系統] [${config.name}] 化做碎片，時間流逝 ${config.hours} 小時，進度推進至第 ${newTick}/${totalTicks} 時間帶。`, 'party');
 
     if (newTick >= totalTicks) {
       this.partyState = 'settlement';
-      this.expeditionSettlement = this._activeMissionResult;
-      this.logSystemEventFn(`[委託] [${this.expedition.questTitle}] 完成。`, 'party');
+      this.commissionSessionSettlement = this._activeMissionResult;
+      this.logSystemEventFn(`[委託] [${this.commissionSession.questTitle}] 完成。`, 'party');
     }
 
     this.notifyFn();
@@ -247,13 +247,13 @@ export class PartySlice {
     onDepositRewards: (silver: number, exp: number, items: Array<{ id: string; name: string; quantity: number }>, reputation: number) => void,
     onCompleteAct?: (actId: string) => void
   ) {
-    const settlement = this.expeditionSettlement || this._activeMissionResult;
+    const settlement = this.commissionSessionSettlement || this._activeMissionResult;
     const rewardSilver = settlement?.rewardSilver || 0;
     const rewardExp = settlement?.rewardExp || 0;
     const rewardReputation = settlement?.rewardReputation || 0;
     const gatheredItems = settlement?.gatheredItems || [];
 
-    const questId = this.expedition?.questId;
+    const questId = this.commissionSession?.questId;
     if (questId) {
       if (!this.completedCommissionIds.includes(questId)) {
         this.completedCommissionIds.push(questId);
@@ -265,7 +265,7 @@ export class PartySlice {
 
     const isSuccess = settlement?.success !== false;
     if (!isSuccess) {
-      this.restUntil = Date.now() + EXPEDITION_WIPE_REST_MS;
+      this.restUntil = Date.now() + COMMISSION_WIPE_REST_MS;
       this.logSystemEventFn(`[委託] 隊伍挫敗撤退，進入休養狀態（預計需要 ${this.getRemainingRestMinutes()} 分鐘）。`, 'party');
     }
 
@@ -275,8 +275,8 @@ export class PartySlice {
     this.partyRole = null;
     this.currentPartyId = null;
     this.invitedFriends = [];
-    this.expedition = null;
-    this.expeditionSettlement = null;
+    this.commissionSession = null;
+    this.commissionSessionSettlement = null;
     this._activeMissionResult = undefined;
     this.notifyFn();
   }
@@ -331,8 +331,8 @@ export class PartySlice {
     this.partyRole = null;
     this.currentPartyId = null;
     this.completedCommissionIds = [];
-    this.expedition = null;
-    this.expeditionSettlement = null;
+    this.commissionSession = null;
+    this.commissionSessionSettlement = null;
     this.activeVotingEvent = null;
     this.invitedFriends = [];
     this._activeMissionResult = undefined;

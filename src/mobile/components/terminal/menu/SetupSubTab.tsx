@@ -58,7 +58,7 @@ export const SetupSubTab: React.FC = () => {
 
         {/* 文字與滾動速度 */}
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>[出征與戰鬥日誌速度]</Text>
+          <Text style={styles.sectionTitle}>[委託與戰鬥日誌速度]</Text>
           <View style={styles.speedRow}>
             {(['fast', 'normal', 'slow'] as const).map(spd => (
               <TouchableOpacity

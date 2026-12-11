@@ -3,18 +3,18 @@
 ## Problem Statement
 
 當前以行動文字為核心的 RPG (MUD / 慢節奏組隊遊戲) 往往面臨兩難：過於仰賴即時在線連線導致組隊困難，或是純單機缺乏世界互動與真實社交感。
-TAGAZE 需要一套結合 **「全文字 ANSI 沉浸終端」**、**「15 分鐘【時間帶】非同步出征 Token 池運算」**、**「黑魂式 EXP 屬性加點升級」**、**「探索驅動型 NPC 互動主線」** 與 **「靈活 Gambit 戰術配置」** 的完整遊戲架構，使玩家既能在離線背景中組隊冒險，又能在 Live 終端中自由穿梭於城鎮、酒館、論壇與支線奇遇之間。
+TAGAZE 需要一套結合 **「全文字 ANSI 沉浸終端」**、**「15 分鐘【時間帶】非同步委託 Token 池運算」**、**「黑魂式 EXP 屬性加點升級」**、**「探索驅動型 NPC 互動主線」** 與 **「靈活 Gambit 戰術配置」** 的完整遊戲架構，使玩家既能在離線背景中組隊冒險，又能在 Live 終端中自由穿梭於城鎮、酒館、論壇與支線奇遇之間。
 
 ---
 
 ## Solution
 
 建立基於 Fastify + Prisma (PostgreSQL) + React Native / Web ANSI Terminal 的跨端 MUD RPG 遊戲：
-1. **雙模態視圖架構**：上層 45% 視圖依據當前標籤動態切換（主線回顧 `[story]`、城鎮設施 `[action]`、組隊出征 `[party]`、系統功能 `[menu]`），下層 55% 視圖常駐多頻道 IRC 聊天室（城鎮、隊伍、世界、系統廣播）。
+1. **雙模態視圖架構**：上層 45% 視圖依據當前標籤動態切換（主線回顧 `[story]`、城鎮設施 `[action]`、組隊委託 `[party]`、系統功能 `[menu]`），下層 55% 視圖常駐多頻道 IRC 聊天室（城鎮、隊伍、世界、系統廣播）。
 2. **探索式主線與多層 NPC 互動**：消除「點點點跳對話即通關」，主線由玩家在 `[action]` 與特定 NPC（希魯魯、巴尼、多多羅、佛卡、樂美、穆姆、加加萊＆佐咪、莎奈、克門答）面對面互動推進，對話自動判定主線 Flag 與出身背景（貴族/平民/浪人）口吻。
 3. **黑魂式 EXP 屬性自由加點**：取消固定等級數值包，消耗 EXP 自由提升 STR/AGI/VIT/INT/DEX/LUK/SPR，每點屬性消耗隨等級指數成長（種族僅影響加點曲線與技能熟練度成長率）。
 4. **個別技能裝備與 Gambit 條件戰術引擎**：玩家從已掌握技能庫中選配最多 4 個主動戰術技能，並為個別技能指定觸發條件（常駐執行、自身 HP<30%、敵人先攻>2 等）與上下優先級排序。
-5. **15 分鐘【時間帶】Token 池非同步出征**：隊伍出發時提交數值與 Gambit 快照，每 15 分鐘（時間帶）在背景自動結算，消除怪物/負面環境 Token，產出【強勢】、【忍耐】、【慈愛】、【警醒】、【勤勞】、【豐收】象徵標記，出征期間 Live 角色可自由進行城鎮對話與論壇交流。
+5. **15 分鐘【時間帶】Token 池非同步委託**：隊伍出發時提交數值與 Gambit 快照，每 15 分鐘（時間帶）在背景自動結算，消除怪物/負面環境 Token，產出【強勢】、【忍耐】、【慈愛】、【警醒】、【勤勞】、【豐收】象徵標記，委託期間 Live 角色可自由進行城鎮對話與論壇交流。
 6. **多分支深度支線體系**：提供如「皮皮幫與失竊的項鍊」等 CRPG 級支線，包含敏捷檢定、下水道組隊、佛卡借刀（5000 押金 / 需求 9999）、昆比 100 HP 承傷檢定、以及貴族（獲賞金+忠誠）vs 皮皮幫據點（解鎖盜賊技）之陣營抉擇。
 7. **第一章終局與斯提爾密信**：完成 Act 09 全十幕主線後，系統於 `[menu] -> [mail]` 自動派發神祕【斯提爾的觀測記錄】與 1,000 銀幣，作為 DEMO 通關標誌。
 
@@ -46,7 +46,7 @@ TAGAZE 需要一套結合 **「全文字 ANSI 沉浸終端」**、**「15 分鐘
 15. As a player, I want to assign individual trigger conditions (Always, Self HP < 30%, Enemy Initiative > 2, Exploration Phase, Negative Environment Present) to each equipped skill, so that my character behaves intelligently under specific battlefield circumstances.
 16. As a player, I want to adjust the top-to-bottom priority order of my equipped Gambit skills using `[▲]` and `[▼]`, so that if multiple conditions are satisfied simultaneously, the higher-priority skill executes first.
 
-### 5. 時間帶組隊出征與 Token 池結算 (Party & Time Belt Missions)
+### 5. 時間帶組隊委託與 Token 池結算 (Party & Time Belt Missions)
 17. As a player, I want to create or join a party in `[party]` to undertake 15-minute Time-Belt (`時間帶`) commissions, so that my team progresses asynchronously in the background.
 18. As a player, I want my character's current attributes, equipped skills, and Gambit priority order to be snapshotted at expedition departure, so that my Live character is never locked from talking to town NPCs or chatting in IRC during missions.
 19. As a player, I want each 15-minute Time Belt tick to evaluate token pool interactions (eliminating monster tokens and accumulating Might, Endurance, Mercy, Vigilance, Diligence, Harvest marks), so that our mission yields tangible rewards and skill proficiency growth.
@@ -78,7 +78,7 @@ TAGAZE 需要一套結合 **「全文字 ANSI 沉浸終端」**、**「15 分鐘
 - **`src/domain/gambit/` & `src/domain/pool/tokenPool.ts`**：Gambit 戰術條件評估器與 15 分鐘【時間帶】Token 池結算引擎，管理環境 Token、怪物 Token 與 6 大象徵結算標記。
 - **`src/server/db/gameData.ts`**：Master Game Data 單一真實來源，收錄 Act 00~09、5 大區域、7 大設施、5 大委託、15+ 道具裝備、12+ 技能、以及系統郵件。
 - **`src/server/db/repository.ts`**：`GameDataRepository` 提供 typed 非同步資料庫存取層，內建 PostgreSQL Prisma 與記憶體離線熱備份雙模態支援。
-- **`src/mobile/store/terminalStore.ts`**：前端狀態管理單例，協調角色屬性、裝備、技能槽位、主支線進度、組隊出征快照與 IRC 頻道廣播。
+- **`src/mobile/store/terminalStore.ts`**：前端狀態管理單例，協調角色屬性、裝備、技能槽位、主支線進度、組隊委託快照與 IRC 頻道廣播。
 
 ### 2. 資料合約與資料表 (Prisma Schema)
 - `QuestAct`, `DialogueNode`, `DialogueChoice` (主線劇本與分支)
@@ -96,19 +96,19 @@ TAGAZE 需要一套結合 **「全文字 ANSI 沉浸終端」**、**「15 分鐘
 ### 1. 測試原則
 - **純領域邏輯黑箱測試**：針對屬性加點、公式計算、Gambit 條件比對與 QuestEngine 進行單元測試，不依賴 UI 渲染。
 - **端到端 API 整合測試**：透過 Fastify `inject` 測試所有 `/api/game/*` 端點（主線完成、商店購買、技能研習、支線推進、信箱領取）。
-- **多人 Bot 組隊模擬測試**：使用 `simulation.test.ts` 模擬 8 個 Bot 同步進行 8 個時間帶的出征結算、投票與標記產出。
+- **多人 Bot 組隊模擬測試**：使用 `simulation.test.ts` 模擬 8 個 Bot 同步進行 8 個時間帶的委託結算、投票與標記產出。
 
 ### 2. 測試覆蓋範圍
 - `src/domain/character/character.test.ts` (種族、屬性與加點公式)
 - `src/domain/quest/questEngine.test.ts` (支線狀態機與互斥條件)
 - `src/domain/gambit/` (Gambit 條件評估)
 - `src/server/gameData.test.ts` (REST API 端點與資料庫持久化)
-- `src/server/simulation.test.ts` (8 Bot 多人出征模擬)
+- `src/server/simulation.test.ts` (8 Bot 多人委託模擬)
 - `src/mobile/store/terminalStore.test.ts` (狀態管理與重置操作)
 
 ---
 
 ## Out of Scope (未來版本規劃)
-- 玩家間即時 PVP 競技場（DEMO 版僅提供非同步組隊 PVE 出征）。
+- 玩家間即時 PVP 競技場（DEMO 版僅提供非同步組隊 PVE 委託）。
 - 跨伺服器即時 WebSocket 交易市場（DEMO 版提供 NPC 商店與拍賣場原型掛賣）。
 - 第二章以後的全新大陸區域（DEMO 版以第一章「斯提爾信」作為圓滿落幕點）。

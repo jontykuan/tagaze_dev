@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../../theme/terminal';
-import { ExpeditionState, terminalStore } from '../../../store/terminalStore';
+import { CommissionSessionState, terminalStore } from '../../../store/terminalStore';
 import { CANONICAL_MARK_LABELS } from '../../../../data';
 
-interface ExpeditionScreenProps {
-  expedition: ExpeditionState;
+interface CommissionSessionScreenProps {
+  commissionSession: CommissionSessionState;
   onAccelerate: (type: 'shard' | 'crystal' | 'concentrated') => void;
   onLeave: () => void;
 }
 
-export const ExpeditionScreen: React.FC<Partial<ExpeditionScreenProps>> = ({
-  expedition = terminalStore.expedition || {
+export const CommissionSessionScreen: React.FC<Partial<CommissionSessionScreenProps>> = ({
+  commissionSession = terminalStore.commissionSession || {
     questId: 'CM40001',
     questTitle: '委託進行中',
     currentTick: 1,
@@ -37,9 +37,9 @@ export const ExpeditionScreen: React.FC<Partial<ExpeditionScreenProps>> = ({
   return (
     <View style={styles.panelBox}>
       <Text style={styles.sectionHeader}>=== 隊伍 ===</Text>
-      <Text style={styles.line}>委託名稱：{expedition.questTitle}</Text>
+      <Text style={styles.line}>委託名稱：{commissionSession.questTitle}</Text>
       <Text style={styles.line}>
-        當前進度：時間帶 [{expedition.currentTick} / {expedition.totalTicks}]
+        當前進度：時間帶 [{commissionSession.currentTick} / {commissionSession.totalTicks}]
       </Text>
 
       {/* 突發事件非同步投票面板 */}
@@ -71,13 +71,13 @@ export const ExpeditionScreen: React.FC<Partial<ExpeditionScreenProps>> = ({
       <View style={styles.tokenPoolBox}>
         <Text style={styles.tokenHeader}>-- 當前探索情勢與標記池 --</Text>
         <Text style={styles.tokenLine}>
-          環境情勢：{expedition.tokenPool.environmentTokens} 處  |  目標實體：{expedition.tokenPool.entityTokens} 處
+          環境情勢：{commissionSession.tokenPool.environmentTokens} 處  |  目標實體：{commissionSession.tokenPool.entityTokens} 處
         </Text>
         <Text style={styles.tokenLine}>
           結算標記累積：
-          {Object.entries(expedition.tokenPool.settlementMarks).length === 0
+          {Object.entries(commissionSession.tokenPool.settlementMarks).length === 0
             ? '（尚未產生標記）'
-            : Object.entries(expedition.tokenPool.settlementMarks)
+            : Object.entries(commissionSession.tokenPool.settlementMarks)
                 .map(([name, count]) => `[${CANONICAL_MARK_LABELS[name] || name}] x${count}`)
                 .join(' ')}
         </Text>
@@ -87,7 +87,7 @@ export const ExpeditionScreen: React.FC<Partial<ExpeditionScreenProps>> = ({
       <View style={styles.memberStatusBox}>
         <Text style={styles.memberStatusHeader}>-- 全員狀態 --</Text>
         <View style={styles.memberStatusRow}>
-          {expedition.members.map((m, idx) => (
+          {commissionSession.members.map((m, idx) => (
             <View key={idx} style={styles.memberStatusCol}>
               <Text style={styles.memberStatusItem}>
                 [{m.name}] HP: {m.hpPercent}%
@@ -106,7 +106,7 @@ export const ExpeditionScreen: React.FC<Partial<ExpeditionScreenProps>> = ({
       <View style={styles.logBox}>
         <Text style={styles.logHeader}>-- 委託日誌 --</Text>
         <ScrollView style={styles.logScrollView} nestedScrollEnabled>
-          {expedition.tickLogs.map((log, idx) => (
+          {commissionSession.tickLogs.map((log, idx) => (
             <Text key={idx} style={styles.logItem}>{log}</Text>
           ))}
         </ScrollView>
@@ -126,7 +126,7 @@ export const ExpeditionScreen: React.FC<Partial<ExpeditionScreenProps>> = ({
         {showItemDrawer && (
           <View style={styles.itemDrawerBox}>
             <Text style={styles.itemDrawerHeader}>-- 攜帶補給與道具 (點擊使用) --</Text>
-            {expedition.canAccelerate !== false && !expedition.isMultiplayer ? (
+            {commissionSession.canAccelerate !== false && !commissionSession.isMultiplayer ? (
               <View style={{ gap: 6 }}>
                 <TouchableOpacity
                   style={styles.crystalItemBtn}

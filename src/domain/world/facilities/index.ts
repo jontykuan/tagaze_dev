@@ -13,7 +13,7 @@ export const FACILITY_PROTOTYPES: FacilityPrototype[] = [
     typeId: FACILITY_TYPE.TAVERN,
     stringKey: 'tavern',
     name: '公會酒館',
-    defaultDescription: '接取懸賞委託、組織隊伍出征並打聽最新情報。',
+    defaultDescription: '接取懸賞委託、組織隊伍委託並打聽最新情報。',
     defaultAllowedActions: ['recruit', 'trade']
   },
   {
@@ -54,8 +54,8 @@ export const FACILITY_PROTOTYPES: FacilityPrototype[] = [
   {
     typeId: FACILITY_TYPE.ASSEMBLY_GATE,
     stringKey: 'assembly_gate',
-    name: '城門出征整隊處',
-    defaultDescription: '冒險者隊伍集結出征與返程清點之門戶。',
+    name: '城門委託整隊處',
+    defaultDescription: '冒險者隊伍集結委託與返程清點之門戶。',
     defaultAllowedActions: ['rest']
   },
   {

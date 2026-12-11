@@ -49,7 +49,7 @@ action_value = "guard_supply_submit_materials"
 
 [[scenes]]
 scene_id = "act_10107_03"
-title = "支線：城衛兵裝備補給 [S3: 平原護衛出征]"
+title = "支線：城衛兵裝備補給 [S3: 平原護衛委託]"
 summary = "護衛軍械車隊穿越安迦羅平原運抵哨所。"
 
 [[scenes.lines]]
@@ -66,7 +66,7 @@ text = "軍械車隊已經在門口備妥了，沿途的護衛就拜託你了喲
 
 [[scenes.choices]]
 choice_id = "act_10107_dispatch_escort"
-label = "出征委託 [安迦羅平原衛兵護衛]"
+label = "委託 [安迦羅平原衛兵護衛]"
 action_value = "guard_supply_dispatch_escort"
 
 [[scenes]]

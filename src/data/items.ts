@@ -313,7 +313,7 @@ export const SEEDED_ITEMS: MasterItem[] = [
     tier: 1,
     priceSilver: 80,
     weight: 1,
-    extraStat: '出征沙漠時抵消熱浪負面 Tick',
+    extraStat: '委託沙漠時抵消熱浪負面 Tick',
     description: '泡有甘菊的水袋，在乾燥熱風中生津止渴。'
   },
   {
@@ -1046,7 +1046,7 @@ export const SEEDED_ITEMS: MasterItem[] = [
     weight: 1,
     specialEffects: ['REDUCE_REST_COOLDOWN'],
     extraStat: '縮短委託結束後的休整冷卻時間',
-    description: '看護用喀喀里希水草熬煮的苦藥，喝下後能緩解出征疲勞。'
+    description: '看護用喀喀里希水草熬煮的苦藥，喝下後能緩解委託疲勞。'
   },
   {
     id: 'CS90001',

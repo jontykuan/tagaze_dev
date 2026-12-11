@@ -180,7 +180,7 @@ text = "我好不容易打聽到那件項鍊被沙漠裡的一夥流寇給黑吃
 
 [[scenes.choices]]
 choice_id = "act_10101_08a_dispatch"
-label = "出征委託 [黑吃黑吃黑]"
+label = "委託 [黑吃黑吃黑]"
 jump_to_scene = "act_10101_09a"
 action_value = "barbary_dispatch_heist"
 
@@ -332,7 +332,7 @@ text = "與其聽他在耳邊嘮叨，不如親自走一趟。我要你擔任護
 
 [[scenes.choices]]
 choice_id = "act_10101_08b_dispatch"
-label = "出征委託 [暗渠穿行護衛]"
+label = "委託 [暗渠穿行護衛]"
 jump_to_scene = "act_10101_09b"
 action_value = "barbary_dispatch_mansion_escort"
 

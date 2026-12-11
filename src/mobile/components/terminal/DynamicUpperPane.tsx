@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { TopTab, MenuSubTab, PartyState, PartyRole, RecruitingParty, Commission, ExpeditionState } from '../../store/terminalStore';
+import { TopTab, MenuSubTab, PartyState, PartyRole, RecruitingParty, Commission, CommissionSessionState } from '../../store/terminalStore';
 import { StoryView } from './StoryView';
 import { ActionView } from './ActionView';
 import { PartyView } from './PartyView';
@@ -14,10 +14,10 @@ interface DynamicUpperPaneProps {
   partyRole: PartyRole;
   recruitingParties: RecruitingParty[];
   availableCommissions: Commission[];
-  expedition: ExpeditionState | null;
+  commissionSession: CommissionSessionState | null;
   onCreateParty: (commissionId: string) => void;
   onLeaveParty: () => void;
-  onStartExpedition: () => void;
+  onStartCommission: () => void;
 }
 
 export const DynamicUpperPane: React.FC<DynamicUpperPaneProps> = ({
@@ -28,10 +28,10 @@ export const DynamicUpperPane: React.FC<DynamicUpperPaneProps> = ({
   partyRole,
   recruitingParties,
   availableCommissions,
-  expedition,
+  commissionSession,
   onCreateParty,
   onLeaveParty,
-  onStartExpedition
+  onStartCommission
 }) => {
   return (
     <View style={styles.container}>
@@ -44,10 +44,10 @@ export const DynamicUpperPane: React.FC<DynamicUpperPaneProps> = ({
           currentRegion={currentRegion}
           recruitingParties={recruitingParties}
           availableCommissions={availableCommissions}
-          expedition={expedition}
+          commissionSession={commissionSession}
           onCreateParty={onCreateParty}
           onLeaveParty={onLeaveParty}
-          onStartExpedition={onStartExpedition}
+          onStartCommission={onStartCommission}
         />
       )}
       {activeTab === 'menu' && <MenuView activeSubTab={activeSubTab} />}

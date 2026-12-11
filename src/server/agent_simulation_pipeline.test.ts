@@ -102,7 +102,7 @@ describe('Path C: End-to-End Live Agent Simulation & Pipeline Verification', () 
     expect(resetToSimpleBody.skillThresholds['SK30102']).toEqual({ type: 'ALWAYS' });
   });
 
-  it('verifies full commission expedition execution with custom player actions, ActionGauge, SmoothMitigation, and settlement', () => {
+  it('verifies full commission execution with custom player actions, ActionGauge, SmoothMitigation, and settlement', () => {
     const char = createCharacter('神射手艾莉', 'half_elf', 'ronin');
     char.attributes = { STR: 8, AGI: 18, VIT: 12, INT: 10, DEX: 16, LUK: 14, SPR: 12 };
     char.level = 5;

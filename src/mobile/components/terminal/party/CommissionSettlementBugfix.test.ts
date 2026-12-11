@@ -1,36 +1,36 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { terminalStore } from '../../../store/terminalStore';
 
-describe('Expedition Settlement & EventLock Auto-Advancement Bugfixes', () => {
+describe('Commission Settlement & EventLock Auto-Advancement Bugfixes', () => {
   beforeEach(() => {
     terminalStore.reset();
   });
 
-  it('1. confirmExpeditionSettlement properly ends expedition, disbands party, deposits rewards, removes commission, and satisfies mission event lock', () => {
+  it('1. confirmCommissionSettlement properly ends commission, disbands party, deposits rewards, removes commission, and satisfies mission event lock', () => {
     terminalStore.character.silver = 100;
     terminalStore.character.unallocatedExp = 50;
     (terminalStore.character as any).reputation = 10;
     terminalStore.completedMissionsCount = 0;
 
-    terminalStore.startExpedition('CM40001');
+    terminalStore.startCommission('CM40001');
     expect(terminalStore.partyState).toBe('active');
-    expect(terminalStore.expedition).not.toBeNull();
+    expect(terminalStore.commissionSession).not.toBeNull();
     expect(terminalStore.availableCommissions.some(c => c.id === 'CM40001')).toBe(true);
 
-    terminalStore.accelerateExpeditionWithCrystal('concentrated');
+    terminalStore.accelerateCommissionWithCrystal('concentrated');
     expect(terminalStore.partyState).toBe('settlement');
-    expect(terminalStore.expeditionSettlement).not.toBeNull();
+    expect(terminalStore.commissionSessionSettlement).not.toBeNull();
 
-    const expectedSilver = terminalStore.expeditionSettlement!.rewardSilver;
-    const expectedExp = terminalStore.expeditionSettlement!.rewardExp;
-    const expectedRep = terminalStore.expeditionSettlement!.rewardReputation;
+    const expectedSilver = terminalStore.commissionSessionSettlement!.rewardSilver;
+    const expectedExp = terminalStore.commissionSessionSettlement!.rewardExp;
+    const expectedRep = terminalStore.commissionSessionSettlement!.rewardReputation;
 
-    terminalStore.confirmExpeditionSettlement();
+    terminalStore.confirmCommissionSettlement();
 
-    // 1. Expedition ended & party disbanded
+    // 1. Commission ended & party disbanded
     expect(terminalStore.partyState).toBe('none');
-    expect(terminalStore.expedition).toBeNull();
-    expect(terminalStore.expeditionSettlement).toBeNull();
+    expect(terminalStore.commissionSession).toBeNull();
+    expect(terminalStore.commissionSessionSettlement).toBeNull();
     expect(terminalStore.partyRole).toBeNull();
     expect(terminalStore.currentPartyId).toBeNull();
     expect(terminalStore.invitedFriends.length).toBe(0);

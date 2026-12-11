@@ -68,9 +68,9 @@
 3. **`LEVEL_GTE`**: 角色等級高於或等於指定數值。
 4. **`LEVEL_LTE`**: 角色等級低於或等於指定數值。
 5. **`HOLD_ITEM`**: 背包持有指定數量之特定道具。
-6. **`FORM_PARTY`**: 處於已組隊出征狀態。
+6. **`FORM_PARTY`**: 處於已組隊委託狀態。
 7. **`HOLD_TITLE`**: 持有指定成就稱號。
 8. **`EQUIP_SKILL`**: 裝備指定或任意技能。
 9. **`HOLD_SKILL`**: 習得/持有指定技能。
-10. **`COMPLETE_STANDARD_MISSION`**: 完成指定類型之出征任務。
-11. **`NOT_IN_PARTY`**: 當前未處於組隊或出征狀態（尾聲任務承接門檻）。
+10. **`COMPLETE_STANDARD_MISSION`**: 完成指定類型之委託任務。
+11. **`NOT_IN_PARTY`**: 當前未處於組隊或委託狀態（尾聲任務承接門檻）。

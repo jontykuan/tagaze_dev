@@ -11,7 +11,7 @@ import {
 } from '../../data';
 
 describe('Dual Entity and Fixed State Integration', () => {
-  it('should maintain 100% immutable states across consecutive expedition runs for NPC prototypes', () => {
+  it('should maintain 100% immutable states across consecutive commission runs for NPC prototypes', () => {
     const player = createCharacter('冒險者', 'human', 'commoner');
     const comm = SEEDED_COMMISSIONS.find(c => c.id === 'CM40001')!;
     expect(comm).toBeDefined();
@@ -25,7 +25,7 @@ describe('Dual Entity and Fixed State Integration', () => {
     const baselineHiruruAttrs = { ...initialHiruru.attributes };
     const baselineHiruruSkills = [...initialHiruru.equippedSkills];
 
-    // Run 5 consecutive expeditions
+    // Run 5 consecutive commissions
     for (let round = 1; round <= 5; round++) {
       const result = UnifiedMissionEngine.executeCommission(
         comm,
