@@ -1,0 +1,8 @@
+name = "tagaze"
+main = "src/worker.ts"
+compatibility_date = "2026-12-11"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tagaze"
+database_id = "389a2188-7ad5-4642-8df5-1e46f5a3816d"
