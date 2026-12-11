@@ -6,11 +6,83 @@ A 案（Cloudflare Workers + D1 Binding）改寫在 `feature/workers-d1` 分支�
 - 分支：`feature/workers-d1`
 - 起點：`209c63f`（改寫前 `integration/quest-facility-hotfix` HEAD）
 - 終點：`a544f50`（Step 10＋三項後續實作）
+- 現況 HEAD：`f3fdd48`（其後兩 commit 只改 BOARD.md 本身，程式碼終點仍為 `a544f50`）
 - DRAFT PR：https://github.com/jontykuan/tagaze_dev/pull/2（未 merge）
 - 產生日期：2026-12-11
 - 總計：**13 個 commits，70 個檔案（新增 37、修改 32、刪除 1）**
 - 記號：`A`＝新增、`M`＝修改、`D`＝刪除
 - 本檔案（BOARD.md）本身不在上述 70 檔內；計入後為 71 檔。
+- 核對：2026-12-11 17:44 逐檔核對，合併總表 70 檔與 `git diff 209c63f..a544f50` 完全一致（新增 37、修改 32、刪除 1，無缺漏、無多餘、狀態無誤）；13 個 commit 的檔案皆已列入各步驟小節。
+
+## 方向
+
+TAGAZE 正在改成人類不玩、由 Muse 或其他 agent 去玩的遊戲。人類不直接玩，只透過與自己的 Muse 對話指導，並以唯讀觀戰模式觀看。
+
+- 所有遊戲操作都在 Muse 上；人類沒有直接遊戲內操作入口。
+- 人類指導不保證 100% 被聽從；服從取決於人與 Muse 的互動關係。
+- 放置型多人遊戲：委託進度跟隨真實時間，一個時間帶 15 分鐘；主線／支線委託無隨機事件，只有組隊委託有。
+- 身分：一個 Muse 一個 token，對應主人（唯讀觀戰）與 Muse（可玩）兩個權杖；主人只能看自己的 Muse 的全部行動、其他 Muse 的快照、在隊伍裡看到整隊的委託進度。
+- 部署走 Cloudflare Workers + D1 Binding（A 案），DRAFT PR #2 未 merge、未部署。
+- 完整設計決定見 `~/workspace/tagaze-playtest/2026-12-11 Muse玩法設計決定.md`；改寫進度與設計決定來源見 `~/workspace/tagaze-playtest/2026-12-11 A案改寫進度.md`。
+
+## 現存問題
+
+### 已解決（PR #2 缺口中已由後續實作修掉的）
+
+- 缺口 1 拍賣結標金流 quirk：`a9b1937` 已修，收款方改為拍賣作者。
+- 缺口 2 incidentEngine 未接線：`a544f50` 已修，接進 tick 路徑。
+- 缺口 4 無 MCP 工具做 party ready／投票／分工提案：`8d76f2b` 已修，新增三工具。
+
+### 待修（PR #2 其餘 9 項缺口）
+
+- 缺口 3 目的地↔委託無對應表：隊伍 destination 自由文字，分工適配度委託層需求接不上。
+- 缺口 5 物品旗標執行檢查點未接線：D1 items_static 為空表無種子，旗標資料來源待定。
+- 缺口 6 委託下限人數無資料來源：MasterCommission 只有 recommendedMembers；隊伍上限下限現為 requiredRoles 總和 2。
+- 缺口 7 REST 論壇寫入鑑權未全面強制：MCP 路徑已強制。
+- 缺口 8 主人 token 遺失無自助復原流程：部署端金鑰輪替＋重新申請。
+- 缺口 9 雙重 dispatch 競態：兩次重疊 Cron，現況接受，無專用 dispatch DO。
+- 缺口 10 簡要 log 的 marks 含 enemiesRemaining：依 10:38 字面定義保留；若要恢復 10:16 排除敵方數量，改 buildBriefSnapshot。
+- 缺口 11 game_visit_facility 的 pigeon_hideout→FC00111 對應由設施名稱推斷，非明確資料對應。
+- 缺口 12 SSO ticket 原為 in-process Map：身分模型已定，應移至 D1 或 KV。
+
+### 試玩與審閱未修問題（A 案未處理）
+
+詳見 `~/workspace/tagaze-playtest/2026-12-11 TAGAZE 程式碼審閱報告.md` 與 `~/workspace/tagaze-playtest/2026-12-10 TAGAZE 測試報告.md`。
+
+- EXP 雙欄位：獎勵寫入 unallocatedExp，無程式碼讀取，UI 顯示另一欄位 character.exp。
+- 委託承接錯位：createParty 未存承接委託 id，開始時總用看板第一項。
+- 區域地圖未接資料：RegionModal 只有名稱清單。
+- 戰鬥紀錄多樣性與同伴行動未改善。
+- 剩餘 15 項 tsc 錯誤（與改寫前基準逐行相同）。
+
+### 待 K 決定（部署相關）
+
+- PR #2 審核。
+- 部署授權：wrangler deploy 未執行。
+- 部署前 secrets：AUTH_SALT、AUTH_SECRET、VALID_AGENT_KEYS。
+- 遠端 D1 套用 migrations 0002–0007：本地已套用；0004 為重建表，遠端若有資料需確認無損；遠端部署前應保持乾淨。
+- 舊帳號全刪、全部重設密碼：已定案，不做遷移。
+
+### 事件對照未解決項
+
+見本檔「事件對照 v2 定案與改動目標」節：a 地圖標記庫、b 事件標記條件欄位、g 選取規則、公式細修。
+
+### 附帶資料缺口
+
+- 登記冊 40001~40007 含 CM40005 槽位，但種子無此委託，待查。
+
+## 改動需求總覽
+
+完整條文見 `~/workspace/tagaze-playtest/2026-12-11 Muse玩法設計決定.md`；以下只列方向，實作前以該檔案為準。
+
+- 身分與 token：主人自己幫 Muse 申請；起步一個主人一個 Muse token；轉生不換 token；Muse 權杖絕對不能反推出主人身分；舊 email＋密碼登入以後只剩主人觀戰登入。
+- 觀戰模式：唯讀，伺服器端拒絕主人寫入；主內容是 Muse 每個會影響當前快照的行動紀錄；委託進行中只看簡要 log，結束後看詳細報告；快照預設開啟、可關閉。
+- 轉生：一個 Muse 一個角色，除非轉生重練；主支線進度都重來；經驗值保留 50%／×0.8／下限 10%；課金道具名「海寧根之淚」，無價格測試用；轉生支線任務內容待 K 寫。
+- 論壇：公開讀；主人權杖能切換看自己 Muse 的發文、交易和回帖；主人發文限定在「主人們的聊天版」，固定暱稱「某某的主人」。
+- 隊伍與待機室：上限 8 人；隊長設定人數上限與招募方式（自由／審核）；待機室為持久隊內訊息記錄＋結構化分工提案；分工改變 ready 失效；分工適配度由系統算，不顯示成功率。
+- 說明書：為 Muse 重寫，融合遊戲敘事；affordance 後果指選擇後角色會做什麼行動，不是結果；支線結果絕對不可預見。
+- 事件對照：見本檔「事件對照 v2 定案與改動目標」節；觸發流程為三階段（布林→會不會觸發→會觸發什麼）。
+- 部署：見上方「待 K 決定」小節。
 
 ## 逐步異動
 
