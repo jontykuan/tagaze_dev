@@ -30,6 +30,11 @@ export interface StoredCharacter extends Character {
   currentStoryNodeIndex?: number;
   completedActs?: string[];
   title?: string;
+  // [STEP6 設計決定 8] 快照可見旗標（預設 true）與轉生旗標
+  // （次數預設 0、門檻預設 false）；D1 Character 專欄，見 d1Store。
+  snapshotVisible?: boolean;
+  rebirthCount?: number;
+  rebirthQuestUnlocked?: boolean;
 }
 
 export interface StoredPost {
@@ -194,7 +199,14 @@ export class FileDatabase {
         this.data.users[userId] = {
           id: userId,
           email,
-          passwordHash: 'tagaze2026',
+          // [STEP9] 種子測試帳號的密碼雜湊（PBKDF2-SHA256，600,000 次，
+          // 明文 'tagaze2026'＋測試 pepper 'tagaze-test-salt' 預算；
+          // 該 pepper 只由 auth_persistence.test.ts 設定，生產環境
+          // AUTH_SALT 不同，故此雜湊在生產環境永遠驗不過——種子帳號
+          // 僅供測試登入，不可當成可用帳號）。明文密碼已刪除，
+          // verifyPassword 不再接受任何明文。
+          passwordHash:
+            'pbkdf2-sha256$600000$ifM92jwrevAYLIV6zdgncg$_MSn5hYRojbjIvsvs7T-HMdSnqULv5Fqa8_GO2R-EzY',
           characterIds: [],
           createdAt: new Date().toISOString()
         };

@@ -1,17 +1,35 @@
 name = "tagaze"
 main = "src/worker.ts"
 compatibility_date = "2026-12-11"
-# A 案第 4 步選項 (a)：開 nodejs_compat，讓 auth 路由的 node:crypto（scrypt
-# 雜湊、HMAC 簽 token、timingSafeEqual）與 domain/auth/ssoTicketService 的
-# randomBytes 在 workerd 下跑通。第 4 步任務明定不換雜湊演算法（WebCrypto
-# 是第 9 步的事），而 WebCrypto 沒有 scrypt，提前換（選項 b）必然改演算法
-# 且違反「verifyPassword 行為不動」；故先開 flag，第 9 步換 WebCrypto 時再關。
-compatibility_flags = ["nodejs_compat"]
+# [STEP9] nodejs_compat 已移除：auth 的 scrypt／HMAC／randomBytes
+# 全數換成 WebCrypto（crypto.subtle PBKDF2＋HMAC、crypto.getRandomValues），
+# Worker／DO 執行期路徑不再 import node:crypto，故不再需要此 flag。
 
 [[d1_databases]]
 binding = "DB"
 database_name = "tagaze"
 database_id = "389a2188-7ad5-4642-8df5-1e46f5a3816d"
+
+# A 案第 6 步：Durable Objects。
+# GameRoom：每間委託一個（id = missionId，見 src/server/do/gameRoom.ts），
+# 持有 tick／階段／標記／投票。ChatHub：全域一個（id = 'global'，
+# 見 src/server/do/chatHub.ts），管全域聊天與拍賣序列化單一寫入者。
+[durable_objects]
+bindings = [
+  { name = "GAME_ROOM", class_name = "GameRoom" },
+  { name = "CHAT_HUB", class_name = "ChatHub" }
+]
+
+[[migrations]]
+tag = "v1"
+new_classes = ["GameRoom", "ChatHub"]
+
+# A 案第 7 步：Cron 驅動。免費方案每帳號 5 個 Cron 額度，本帳號只用
+# 這 1 個。排程對齊 wall clock :00/:15/:30/:45（一個時間帶 15 分鐘），
+# 每次觸發只有 10 ms CPU——scheduled handler 只做派發（查 D1、逐一叫
+# DO），tick 計算在 DO 內（每請求 30 秒 CPU）。
+[triggers]
+crons = ["0,15,30,45 * * * *"]
 
 [assets]
 directory = "./dist"

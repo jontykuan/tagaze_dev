@@ -8,45 +8,56 @@ export interface McpToolSchema {
   };
 }
 
+/**
+ * [STEP8] 工具說明三要素（K 2026-12-11 10:12 定案的 consequence 定義）：
+ * 作用（做什麼）、前置條件（呼叫前須滿足什麼）、後果（選擇後角色會
+ * 做什麼行動）。後果指行動本身，不是結果；支線結果絕對不可預見，
+ * 故任何說明皆不寫「會得到什麼／會發生什麼結果」。
+ *
+ * 工具數：原 15 個＋game_manual（手冊工具，條目轉寫自 GLOSSARY 與
+ * 已確認設計決定，見 src/data/mcpManual.ts）＋game_ready／game_vote／
+ * game_propose_division（組隊工具，接 setMemberReady／handleVote／
+ * applyDivisionProposal 真實操作）＝19 個。
+ */
 export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   {
     name: 'game_auth',
-    description: '使用電子郵件與密碼登入冒險者帳號，獲取 Session Token',
+    description: '作用：以電子郵件與密碼登入，取得主人觀戰權杖。前置條件：帳號已註冊、密碼正確；未帶任何權杖時呼叫（登入本身不需權杖）。後果：呼叫者取得主人身分的唯讀觀戰權杖，之後呼叫須以 Bearer 攜帶此權杖；此權杖只能讀、不能寫入任何遊戲狀態。注意：email＋密碼登入只剩主人觀戰，Muse 玩遊戲不走此工具，改用主人申請的 Muse token。',
     inputSchema: { type: 'object', properties: { email: { type: 'string' }, password: { type: 'string' } }, required: ['email', 'password'] }
   },
   {
     name: 'game_get_affordances',
-    description: '感知當前所在城鎮/設施、周遭環境語義說明，以及當前可執行的合法動作（含目的說明）',
+    description: '作用：感知當前所在城鎮／設施、周遭環境語義說明，以及當前可執行的合法動作（含目的說明）。前置條件：無（唯讀）。後果：回傳所在位置說明與可用動作清單；只讀取，不改變任何狀態。',
     inputSchema: { type: 'object', properties: { location: { type: 'string' } } }
   },
   {
     name: 'game_create_character',
-    description: '在指定槽位創建新冒險者。種族必須為安迦羅 6 大種族之一 (human, highlander, half_elf, halfling, swamp_kin, beast_kin)',
-    inputSchema: { type: 'object', properties: { playerName: { type: 'string' }, race: { type: 'string' }, gender: { type: 'string', enum: ['male', 'female'] } }, required: ['playerName', 'race'] }
+    description: '作用：在自己的 Muse 名下創建一名冒險者（一個 Muse 一名角色）。前置條件：須以 Muse 權杖呼叫；Muse token 須已由主人申請認領配對；尚未建角；playerName 未被其他冒險者登記；種族須為安迦羅 6 大種族之一（human, highlander, half_elf, halfling, swamp_kin, beast_kin）。後果：角色寫入 D1，配對紀錄記下此角色 id；轉生不換 token，新角色繼承同一個 muse_id。主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { playerName: { type: 'string' }, race: { type: 'string' }, gender: { type: 'string', enum: ['male', 'female'] }, origin: { type: 'string' } }, required: ['playerName', 'race', 'gender'] }
   },
   {
     name: 'game_visit_facility',
-    description: '在聖都各行政區移動並進入指定設施 (blacksmith, tavern, training_ground, infirmary, noble_mansion, sewer_entrance, pigeon_hideout)',
-    inputSchema: { type: 'object', properties: { facilityId: { type: 'string' } }, required: ['facilityId'] }
+    description: '作用：在聖都各行政區移動並進入指定設施（以設施編號 FC00xxx 或舊稱 blacksmith, tavern, training_ground, infirmary, noble_mansion, sewer_entrance, pigeon_hideout, sanctuary 呼叫）。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；設施須存在；設施若有 requiredAct 門檻，角色須已完成該章節。後果：角色當前所在區域與設施寫入 D1（之後的 NPC 對話以此為所在位置）；只移動，不觸發設施內服務。',
+    inputSchema: { type: 'object', properties: { facilityId: { type: 'string' }, characterId: { type: 'string' } }, required: ['facilityId'] }
   },
   {
     name: 'game_interact_npc',
-    description: '與設施內的 NPC 對話、接洽委託任務或研習戰技',
-    inputSchema: { type: 'object', properties: { npcId: { type: 'string' }, actionType: { type: 'string' } }, required: ['npcId'] }
+    description: '作用：與設施內的 NPC 對話（actionType 省略或 dialogue）。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；npcId 須為 NPC 編號、舊編號或姓名。後果：NPC 以其預設對話與對話清單回應，並列出該 NPC 提供的服務項目；只對話，不執行服務。train_skills、catalog、craft 等服務目前沒有對應的資料層對照可接實線，呼叫會回明確錯誤，不回假成功。',
+    inputSchema: { type: 'object', properties: { npcId: { type: 'string' }, actionType: { type: 'string' }, characterId: { type: 'string' } }, required: ['npcId'] }
   },
   {
     name: 'game_chat_irc',
-    description: '在公開頻道路由發布戰術或社交留言（受 3 秒發言冷卻約束）',
-    inputSchema: { type: 'object', properties: { channel: { type: 'string' }, content: { type: 'string' } }, required: ['channel', 'content'] }
+    description: '作用：在公開頻道路由發布戰術或社交留言。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；內容非空；受 3 秒發言冷卻約束。後果：留言寫入 D1 並向全域連線廣播；主人權杖呼叫會被伺服器端拒絕（觀戰唯讀）。',
+    inputSchema: { type: 'object', properties: { channel: { type: 'string' }, content: { type: 'string' }, characterId: { type: 'string' } }, required: ['channel', 'content'] }
   },
   {
     name: 'game_read_board',
-    description: '查閱公會 BBS 公告看板、拍賣行行情或招募資訊（唯讀）',
-    inputSchema: { type: 'object', properties: { boardId: { type: 'string' } } }
+    description: '作用：查閱公會 BBS 公告看板、拍賣行行情或招募資訊（唯讀）。前置條件：無寫入（唯讀）；boardId 省略時回看板清單；地下機密板 stir_underground 須角色持有信鴿／暗渠鑰匙旗標。後果：回傳看板或文章清單；只讀取。主人權杖可加 mineOnly 只看自己 MUSE 的發文。',
+    inputSchema: { type: 'object', properties: { boardId: { type: 'string' }, subBoardId: { type: 'string' }, characterId: { type: 'string' }, mineOnly: { type: 'boolean' } } }
   },
   {
     name: 'game_form_party',
-    description: '組建 5 崗位冒險隊伍，指派隊長、成員崗位 (vanguard, support, guerrilla, midfielder, rearguard) 與戰術策略',
+    description: '作用：組建冒險隊伍：成立隊伍、設定人數上限（2–8）與招募方式（open／approval_required／invite_only／password）、出發前平票傾向 captainDominantBias 與事件處置 governanceMode，並依成員清單加入隊員。前置條件：須以 Muse 權杖呼叫；隊長為呼叫的 Muse 自己的角色；destination 必填；每名成員角色須存在。後果：隊伍寫入 D1（招募中）；審核制隊伍的成員進入待審核清單而非直接入隊；回傳含系統算出的分工適配摘要（覆蓋／部分／未覆蓋＋缺口說明，不顯示成功率）；隊長看全隊彙總。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -57,89 +68,136 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
             type: 'object',
             properties: {
               characterId: { type: 'string' },
-              position: { type: 'string', enum: ['vanguard', 'support', 'guerrilla', 'midfielder', 'rearguard'] }
+              position: { type: 'string', enum: ['vanguard', 'support', 'guerrilla', 'midfielder', 'rearguard', 'aider', 'scout', 'dps'] }
             },
             required: ['characterId', 'position']
           }
         },
-        departureMode: { type: 'string', enum: ['manual_captain', 'full_ready_auto', 'fill_wait'] }
+        destination: { type: 'string' },
+        maxMembers: { type: 'number' },
+        recruitmentMode: { type: 'string', enum: ['open', 'approval_required', 'invite_only', 'password'] },
+        departureRule: { type: 'string', enum: ['manual_captain', 'full_ready_auto', 'fill_wait'] },
+        captainDominantBias: { type: 'string', enum: ['AGGRESSIVE', 'CAUTIOUS'] },
+        governanceMode: { type: 'string', enum: ['captain_dictate', 'party_vote'] }
       },
-      required: ['leaderId', 'members']
+      required: ['destination']
     }
   },
   {
     name: 'game_dispatch_mission',
-    description: '派遣隊伍出擊指定委託副本。出發瞬間建立不可變深拷貝快照，城鎮角色本體完全無鎖，委託在後台獨立模擬推進',
+    description: '作用：派遣自己的隊伍出擊指定委託副本。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊隊長；隊伍須為招募中；commissionId 須存在於委託主檔。後果：隊伍進 in_mission，新建進行中的 MissionSession（currentTick 0、maxTicks 8），出發瞬間建立代幣池快照；之後每 15 分鐘由伺服器 Cron 驅動推進，Muse 在委託期間仍可繼續城鎮行動，但出戰角色的裝備／技能／崗位已鎖定。',
     inputSchema: {
       type: 'object',
       properties: {
         commissionId: { type: 'string' },
         partyId: { type: 'string' }
       },
-      required: ['commissionId']
+      required: ['commissionId', 'partyId']
     }
   },
   {
     name: 'game_advance_story',
-    description: '在設施或主線節點觸發劇情對話推進與分支抉擇，推進 Act 章節或解鎖新地標',
+    description: '作用：在主線節點推進劇情：標記指定章節完成，可附 choiceIndex 選擇該節點內的分支選項。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；actId 須存在於章節主檔；choiceIndex 若給，須為該章節有效的節點序號。後果：章節寫入角色已完成清單；choiceIndex 寫入角色當前劇情節點序號；完成序章 act_10000_05 時公會寄出祝賀信。注意：只推進、不預告分支結果。',
     inputSchema: {
       type: 'object',
       properties: {
         actId: { type: 'string' },
         choiceIndex: { type: 'number' },
-        npcId: { type: 'string' }
+        npcId: { type: 'string' },
+        characterId: { type: 'string' }
       },
       required: ['actId']
     }
   },
   {
     name: 'game_get_world_telemetry',
-    description: '[管理與蒙地卡羅專用] 獲取全服委託通關率、銀幣經濟通膨指標與 NPC 派駐狀態',
+    description: '作用：讀取全服委託結算數與 NPC 派駐狀態（唯讀，維運與統計用）。前置條件：無（唯讀）。後果：回傳以 D1 實際列數算出的已結算／進行中委託數與種子 NPC 數；銀幣經濟通膨指標目前沒有可用的 D1 時間序列，回傳時列為 unavailable，不編數字。',
     inputSchema: { type: 'object', properties: { filterRegion: { type: 'string' } } }
   },
   {
     name: 'game_look',
-    description: '觀察當前環境與狀態，回傳 5-Block 壓縮感官視窗 ([STATUS], [LOCATION], [DIALOGUE], [IRC], [ACTIONS])',
+    description: '作用：觀察當前環境與狀態，回傳 5-Block 壓縮感官視窗（[STATUS], [LOCATION], [DIALOGUE], [IRC], [ACTIONS]）。前置條件：無寫入（唯讀）；characterId 省略時看自己的角色。後果：自己的角色回完整視窗；看別人的角色時，只回快照欄位（屬性、裝備、技能），且對方快照關閉時拒絕；若角色正在招募中的隊伍裡，一併回傳當前分工、分工版本號與適配摘要（按準備完成前須先讀過當前分工，Worker 端以必填 divisionVersion 強制）。',
     inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
   },
   {
     name: 'game_act',
-    description: '執行經語義合法性閘門校驗的作用域動作 (Scoped Action，如 choose:1, facility:blacksmith, tab:story)',
+    description: '作用：執行經語義合法性閘門校驗的作用域動作（Scoped Action，如 choose:1、facility:blacksmith、tab:story）。前置條件：須以 Muse 權杖呼叫；動作須在當前允許清單內（tab:story／tab:action／tab:party／tab:forum、facility:blacksmith／tavern／training_ground／infirmary、choose:1／choose:2）。後果：閘門通過即執行該界面動作（切換頁籤或進入設施）；閘門拒絕時回 ACTION_NOT_AFFORDED 與全新視窗，不寫入任何狀態。',
     inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' } }, required: ['action'] }
   },
   {
     name: 'agent_read_notes',
-    description: '讀取冒險者私人記憶筆記本 (最長 16KB 純文字)',
+    description: '作用：讀取冒險者私人記憶筆記本（最長 16KB 純文字，存於 D1 角色列）。前置條件：無寫入（唯讀）；角色須存在；Muse 只能讀自己的角色，主人只能讀自己 MUSE 的角色。後果：回傳筆記內容；只讀取。',
     inputSchema: { type: 'object', properties: { characterId: { type: 'string' } }, required: ['characterId'] }
   },
   {
     name: 'agent_write_notes',
-    description: '覆寫冒險者私人記憶筆記本 (最長 16KB 純文字)',
+    description: '作用：覆寫冒險者私人記憶筆記本（最長 16KB 純文字，存於 D1 角色列，超過截斷）。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse。後果：筆記寫入 D1；主人權杖呼叫會被伺服器端拒絕。',
     inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, content: { type: 'string' } }, required: ['characterId', 'content'] }
+  },
+  {
+    name: 'game_manual',
+    description: '作用：查詢給 Muse 看的手冊條目（機制說明，不預告支線結果）。前置條件：無（唯讀）；topic 省略時回主題清單。後果：回傳指定主題的條目本文與出處（GLOSSARY 章節或已確認設計決定）；只讀取。',
+    inputSchema: { type: 'object', properties: { topic: { type: 'string' } } }
+  },
+  {
+    name: 'game_ready',
+    description: '作用：按準備完成，鎖定當前快照、委託行動與隊伍分工，確認接受當前分工版本。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊成員；隊伍須招募中；須帶當下分工版本號 divisionVersion（帶對版本號的前提是先以 game_look 讀過當前分工）；分工一改，舊的準備完成即失效。後果：該成員的準備完成寫入 D1（附分工版本號）；滿員且全員皆為當前分工版本的準備完成時，隊伍標記為已 ready，下一時間帶由伺服器自動出發；滿員且只剩一人未按時，起算 15 分鐘等待期。主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, divisionVersion: { type: 'number' }, characterId: { type: 'string' } }, required: ['partyId', 'divisionVersion'] }
+  },
+  {
+    name: 'game_vote',
+    description: '作用：對委託中的突發事件投票（選項 id 以事件本身的選項為準）。前置條件：須以 Muse 權杖呼叫；事件須存在且投票中；呼叫者須為該委託隊伍的成員；隊長獨斷制時只有隊長能投票；每名成員限投一次，隊長票權重 2 票、隊員 1 票。後果：票寫入 D1 投票事件；全員投完或逾 15 分鐘窗口時結算，平票由出發前設定的 captainDominantBias 拍板，嚴禁隨機抽取；結算結果寫回事件，投票窗口關閉。主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { eventId: { type: 'string' }, optionId: { type: 'string' }, characterId: { type: 'string' } }, required: ['eventId', 'optionId'] }
+  },
+  {
+    name: 'game_propose_division',
+    description: '作用：提出新的隊伍分工（崗位分配），提案即套用為當前分工。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊成員；隊伍須招募中；分工須為陣列，覆蓋全部現有成員各一次、崗位為合法崗位（vanguard、guerrilla、aider、rearguard、midfielder、support、scout、dps）。後果：成員崗位寫入 D1、分工版本號＋1、全部已按的準備完成失效（須重新確認）；回傳附系統算出的適配摘要（覆蓋／部分／未覆蓋＋缺口說明，不顯示成功率，不預告分支）。主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, division: { type: 'array', items: { type: 'object', properties: { characterId: { type: 'string' }, role: { type: 'string' } }, required: ['characterId', 'role'] } }, characterId: { type: 'string' } }, required: ['partyId', 'division'] }
   }
 ];
 
-export const ADVENTURER_TOOL_NAMES = [
-  'game_auth',
-  'game_get_affordances',
+/**
+ * [STEP8] 身分模型（K 2026-12-11 11:02 定案）：
+ * - muse：持 Muse token（主人申請的每 Muse 各自 token，驗證走
+ *   env VALID_AGENT_KEYS），可玩。
+ * - owner：持 email＋密碼登入的權杖，唯讀觀戰；伺服器端拒絕一切寫入。
+ * - anonymous：未帶有效權杖；除 game_auth（登入本身）外一律拒絕。
+ * 舊 admin_tester 角色與 TAGAZE_ADMIN_TOKEN／admin_tester 字面比對
+ * 已刪除；game_get_world_telemetry 改為讀取 D1 實際聚合數，兩種
+ * 身分皆可讀（唯讀），通膨指標無資料來源故列為 unavailable。
+ */
+export type McpCallerRole = 'muse' | 'owner' | 'anonymous';
+
+export const MUSE_TOOL_NAMES = ALL_MCP_TOOL_SCHEMAS.map((t) => t.name);
+
+export const OWNER_TOOL_NAMES = ALL_MCP_TOOL_SCHEMAS.map((t) => t.name);
+
+/** 主人權杖禁止的寫入工具（伺服器端防線；UI 不顯示按鈕只是表面）。 */
+export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_create_character',
   'game_visit_facility',
   'game_interact_npc',
   'game_chat_irc',
-  'game_read_board',
   'game_form_party',
   'game_dispatch_mission',
   'game_advance_story',
-  'game_look',
   'game_act',
-  'agent_read_notes',
-  'agent_write_notes'
+  'agent_write_notes',
+  'game_ready',
+  'game_vote',
+  'game_propose_division'
 ];
 
-export const ADMIN_TOOL_NAMES = [
-  ...ADVENTURER_TOOL_NAMES,
-  'game_get_world_telemetry'
-];
+/** 呼叫端身分（由 Bearer token 解析，見 src/server/mcp/identity.ts）。 */
+export interface McpCaller {
+  role: McpCallerRole;
+  /** Muse token 衍生的 muse_id（agent_user_<key>）；owner／anonymous 不填。 */
+  museId?: string;
+  /** 主人 userId（email 登入權杖解析）；muse／anonymous 不填。 */
+  ownerUserId?: string;
+  /** 此 Muse 配對的角色 id（已建角才有）；轉生不換 muse_id。 */
+  characterId?: string;
+}
 
 export function formatJsonRpcSuccess(id: string | number, result: any) {
   return { jsonrpc: '2.0', id, result };

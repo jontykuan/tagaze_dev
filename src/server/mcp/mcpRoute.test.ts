@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Fastify from 'fastify';
 import { mcpRoutes } from './mcpRoute';
 
-describe('Slice 04: Fastify MCP Route Specification', () => {
+describe('Slice 04: Fastify MCP Route Specification (Step 8, legacy path)', () => {
   const buildServer = async () => {
     const server = Fastify();
     await server.register(mcpRoutes);
@@ -29,7 +29,7 @@ describe('Slice 04: Fastify MCP Route Specification', () => {
     expect(body.result?.capabilities?.tools).toBeDefined();
   });
 
-  it('should handle tools/list via POST /mcp and filter by role', async () => {
+  it('should handle tools/list via POST /mcp and list all 19 tools', async () => {
     const server = await buildServer();
     const res = await server.inject({
       method: 'POST',
@@ -43,10 +43,10 @@ describe('Slice 04: Fastify MCP Route Specification', () => {
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
-    expect(body.result?.tools?.length).toBe(14);
+    expect(body.result?.tools?.length).toBe(19);
   });
 
-  it('should handle tools/call via POST /mcp for game_get_affordances', async () => {
+  it('should refuse tools/call on the legacy server with an explicit MCP_MOVED error (no fake success)', async () => {
     const server = await buildServer();
     const res = await server.inject({
       method: 'POST',
@@ -64,6 +64,7 @@ describe('Slice 04: Fastify MCP Route Specification', () => {
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
-    expect(body.result?.content?.[0]?.text).toContain('Ankala City');
+    expect(body.result?.isError).toBe(true);
+    expect(body.result?.content?.[0]?.text).toContain('MCP_MOVED');
   });
 });

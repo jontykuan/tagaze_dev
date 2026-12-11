@@ -9,7 +9,8 @@ import { gameDataRoutes } from './routes/gameData';
 import { agentAuthRoutes } from './routes/agentAuth';
 import { mcpRoutes } from './mcp/mcpRoute';
 import { docsRoutes } from './routes/docs';
-import { wsRoutes } from './ws/hub';
+import { wsRoutes, broadcastToMissionRoom } from './ws/hub';
+import { TickScheduler } from './engine/tickScheduler';
 import { telemetryRoutes } from './routes/telemetry';
 import { socialRoutes } from './routes/social';
 import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from '../domain/config/versionConfig';
@@ -65,6 +66,12 @@ server.register(gameDataRoutes);
 server.register(wsRoutes);
 server.register(telemetryRoutes);
 server.register(socialRoutes);
+
+// [STEP6] TickScheduler 原本以動態 require('../ws/hub') 抓廣播函式，
+// 改為啟動時注入：Fastify 版 tick 完成後仍向委託房間廣播 TICK_UPDATE。
+TickScheduler.setTickBroadcaster((missionId, payload) => {
+  broadcastToMissionRoom(missionId, payload);
+});
 
 // Health check endpoint
 server.get('/api/health', async () => {
