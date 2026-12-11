@@ -2,11 +2,13 @@ import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from '
 import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
 
 // Step 1 scaffolding: only the three static endpoints (health / version / docs).
-// No D1 access, no secrets, no SPA fallback (step 2), no Durable Objects (step 6),
-// no Cron trigger (step 7). Routing is hand-written, zero dependencies.
+// Step 2 added Static Assets routing: /api/* and /mcp keep the JSON handlers
+// below (never SPA HTML); every other GET goes to the assets binding, with an
+// explicit index.html fallback. No D1 access, no secrets, no Durable Objects
+// (step 6), no Cron trigger (step 7). Routing is hand-written, zero dependencies.
 //
 // Fidelity notes vs src/server/index.ts (Fastify):
-// - CORS headers are set on every response, including OPTIONS and 404s.
+// - CORS headers are set on every response, including OPTIONS, 404s and assets.
 // - OPTIONS returns 200 with an empty body before any other check.
 // - The version check applies to every /api path except /api/version, so
 //   /api/health and /api/docs are also gated (HARD_UPDATE -> 426, SOFT_UPDATE
@@ -14,12 +16,21 @@ import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
 // - There is no draining state in Workers (no resident process to drain), so
 //   /api/health always reports status "ok".
 // - Unknown /api and /mcp paths return the same 404 JSON shape as Fastify's
-//   setNotFoundHandler; all other paths return a plain 404 JSON (the SPA
-//   fallback lives in step 2).
+//   setNotFoundHandler; all other non-GET paths return a plain 404 JSON.
+// - /bbs and /forum both serve the bbs.html asset (copied into dist/ by the
+//   build:web copy step), matching Fastify's serveBbsHandler for both paths.
+// - wrangler.toml also sets not_found_handling = "single-page-application",
+//   so the assets binding itself falls back to index.html; the manual fallback
+//   in serveSpaAsset below is a second layer for the same behaviour.
 
 export interface Env {
   // D1 binding declared in wrangler.toml. Step 1 never queries it.
   DB: unknown;
+  // Static Assets binding declared in wrangler.toml [assets]. Structural type
+  // so no @cloudflare/workers-types dependency is needed.
+  ASSETS: {
+    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+  };
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -113,7 +124,7 @@ function handleNotFound(request: Request, url: URL): Response {
 }
 
 export default {
-  async fetch(request: Request, _env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
 
@@ -155,9 +166,43 @@ export default {
       return applyExtraHeaders(res, extraHeaders);
     }
 
+    // /bbs and /forum serve the bbs.html asset. The assets binding only
+    // matches exact paths, so /bbs would not resolve to bbs.html on its own.
+    if (request.method === 'GET' && (path === '/bbs' || path === '/forum')) {
+      return withCors(await env.ASSETS.fetch(new URL('/bbs.html', url)));
+    }
+
+    // /api/* and /mcp must NEVER return SPA HTML.
+    if (path.startsWith('/api') || path.startsWith('/mcp')) {
+      return handleNotFound(request, url);
+    }
+
+    // Every other GET goes to Static Assets, with an index.html fallback
+    // for unknown frontend routes (SPA fallback). Non-GET requests keep the
+    // plain JSON 404, matching Fastify's setNotFoundHandler.
+    if (request.method === 'GET') {
+      return withCors(await serveSpaAsset(env, url));
+    }
+
     return handleNotFound(request, url);
   }
 };
+
+async function serveSpaAsset(env: Env, url: URL): Promise<Response> {
+  const res = await env.ASSETS.fetch(url);
+  if (res.status !== 404) {
+    return res;
+  }
+  return env.ASSETS.fetch(new URL('/index.html', url));
+}
+
+function withCors(res: Response): Response {
+  const headers = new Headers(res.headers);
+  for (const [key, value] of Object.entries(CORS_HEADERS)) {
+    headers.set(key, value);
+  }
+  return new Response(res.body, { status: res.status, headers });
+}
 
 function applyExtraHeaders(res: Response, extra: Record<string, string>): Response {
   if (Object.keys(extra).length === 0) {

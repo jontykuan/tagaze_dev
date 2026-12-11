@@ -18,3 +18,5 @@ TAGAZE_Standalone/
 TAGAZE_Test_Package/
 *.zip
 *.rar
+
+.wrangler/

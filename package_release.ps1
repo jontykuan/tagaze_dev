@@ -21,7 +21,9 @@ New-Item -ItemType Directory -Path $releaseDir | Out-Null
 Copy-Item -Recurse (Join-Path $PSScriptRoot "dist") (Join-Path $releaseDir "dist")
 Copy-Item (Join-Path $PSScriptRoot "launch_game.bat") $releaseDir
 Copy-Item (Join-Path $PSScriptRoot "launch_game.ps1") $releaseDir
-Copy-Item (Join-Path $PSScriptRoot "server.js") $releaseDir
+# server.js was deleted in the Workers rewrite (step 2); the standalone
+# package now ships scripts/serve_dist.js as serve_dist.js instead.
+Copy-Item (Join-Path $PSScriptRoot "scripts\serve_dist.js") (Join-Path $releaseDir "serve_dist.js")
 
 $readmeLines = @(
     "=========================================================",

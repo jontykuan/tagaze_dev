@@ -42,7 +42,9 @@ function copyRecursiveSync(src, dest) {
 copyRecursiveSync(path.join(ROOT_DIR, 'dist'), path.join(RELEASE_DIR, 'dist'));
 fs.copyFileSync(path.join(ROOT_DIR, 'launch_game.bat'), path.join(RELEASE_DIR, 'launch_game.bat'));
 fs.copyFileSync(path.join(ROOT_DIR, 'launch_game.ps1'), path.join(RELEASE_DIR, 'launch_game.ps1'));
-fs.copyFileSync(path.join(ROOT_DIR, 'server.js'), path.join(RELEASE_DIR, 'server.js'));
+// server.js was deleted in the Workers rewrite (step 2); the standalone
+// package now ships scripts/serve_dist.js as serve_dist.js instead.
+fs.copyFileSync(path.join(ROOT_DIR, 'scripts', 'serve_dist.js'), path.join(RELEASE_DIR, 'serve_dist.js'));
 
 const readmeContent = `=========================================================
   【TAGAZE 塔迦澤】免安裝本機獨立版
