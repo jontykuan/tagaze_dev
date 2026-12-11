@@ -159,6 +159,54 @@ describe('React Component Rendering Smoke & Integration Test Suite', () => {
     expect(renderer.toJSON()).toBeDefined();
   });
 
+  it('renders NPC dialogue log after talking to Totoro without a story lock', () => {
+    terminalStore.resetAccountData();
+    terminalStore.setActiveTopTab('action');
+
+    const tavern = SEEDED_FACILITIES.find(f => f.id === 'FC00102' || f.id === 'tavern')!;
+    const npcs = terminalStore.getFacilityNpcs('FC00102');
+    const totoro = npcs.find(n => n.id === 'NP05004' || n.id === 'totoro' || n.name === '多多羅')!;
+
+    let panelRenderer: any;
+    TestRenderer.act(() => {
+      panelRenderer = TestRenderer.create(
+        <NpcInteractionPanel
+          selectedFacility={tavern}
+          selectedNpc={totoro}
+          onClose={() => {}}
+        />
+      );
+    });
+
+    const root = panelRenderer.root;
+    const allButtons = root.findAll((node: any) => typeof node.props?.onPress === 'function');
+    const talkButton = allButtons.find((b: any) => {
+      const texts = b.findAll((n: any) => {
+        const text = Array.isArray(n.props?.children) ? n.props.children.join('') : String(n.props?.children || '');
+        return text.includes('對話');
+      });
+      return texts.length > 0;
+    });
+    expect(talkButton).toBeDefined();
+
+    // Talking without a story lock sets the dialogue log; rendering it must
+    // not throw (regression: missing compileNounTemplate import).
+    expect(() => {
+      TestRenderer.act(() => {
+        talkButton.props.onPress();
+      });
+    }).not.toThrow();
+
+    const expected = terminalStore.interactWithFacilityNpc(tavern.id, totoro.id);
+    const expectedLine = (expected.dialogue || totoro.defaultDialogue || '').replace(/^「|」$/g, '');
+    const allTexts = panelRenderer.root.findAll((node: any) => typeof node.props?.children === 'string')
+      .map((node: any) => node.props.children)
+      .join(' ');
+    expect(expectedLine.length).toBeGreaterThan(0);
+    expect(allTexts).toContain('多多羅');
+    expect(allTexts).toContain(expectedLine);
+  });
+
   it('renders all Main Views: ActionView, PartyView, MenuView, RegionModal without error', () => {
     expect(() => TestRenderer.create(<ActionView />)).not.toThrow();
     expect(() => TestRenderer.create(<PartyView />)).not.toThrow();

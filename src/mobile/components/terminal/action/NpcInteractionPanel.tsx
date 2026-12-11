@@ -4,6 +4,8 @@ import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../../theme/terminal';
 import { terminalStore, NpcActionDescriptor } from '../../../store/terminalStore';
 import { MasterFacility, MasterNpcEntry, MasterItem, MasterSkill, SEEDED_ITEMS, SEEDED_SKILLS } from '../../../../server/db/gameData';
 import { HILULU_TONIC_MESSAGES } from '../../../../domain/config/gameConfig';
+import { compileNounTemplate } from '../../../../domain/text/nounCompiler';
+import { defaultNounRegistry } from '../../../../data/nounDataAggregator';
 
 interface NpcInteractionPanelProps {
   selectedFacility: MasterFacility | null;
