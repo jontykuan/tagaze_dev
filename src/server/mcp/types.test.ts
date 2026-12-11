@@ -1,33 +1,59 @@
 import { describe, it, expect } from 'vitest';
 import {
   ALL_MCP_TOOL_SCHEMAS,
-  ADVENTURER_TOOL_NAMES,
-  ADMIN_TOOL_NAMES,
+  MUSE_TOOL_NAMES,
+  OWNER_TOOL_NAMES,
+  OWNER_FORBIDDEN_WRITE_TOOLS,
   formatJsonRpcSuccess,
   formatJsonRpcError
 } from './types';
 
-describe('Slice 01: MCP Protocol Types & Tool Schemas Specification', () => {
-  it('should register exactly 14 tools for adventurer role and 15 tools for admin role', () => {
-    expect(ADVENTURER_TOOL_NAMES.length).toBe(14);
-    expect(ADMIN_TOOL_NAMES.length).toBe(15);
-    expect(ADMIN_TOOL_NAMES).toContain('game_get_world_telemetry');
-    expect(ADVENTURER_TOOL_NAMES).not.toContain('game_get_world_telemetry');
-    expect(ADVENTURER_TOOL_NAMES).toContain('game_form_party');
-    expect(ADVENTURER_TOOL_NAMES).toContain('game_dispatch_mission');
-    expect(ADVENTURER_TOOL_NAMES).toContain('game_advance_story');
-    expect(ADVENTURER_TOOL_NAMES).toContain('game_look');
-    expect(ADVENTURER_TOOL_NAMES).toContain('game_act');
-    expect(ADVENTURER_TOOL_NAMES).toContain('agent_read_notes');
-    expect(ADVENTURER_TOOL_NAMES).toContain('agent_write_notes');
+describe('Slice 01: MCP Protocol Types & Tool Schemas Specification (Step 8)', () => {
+  it('should register exactly 16 tools: original 15 plus game_manual', () => {
+    expect(ALL_MCP_TOOL_SCHEMAS.length).toBe(16);
+    const names = ALL_MCP_TOOL_SCHEMAS.map((t) => t.name);
+    expect(names).toContain('game_manual');
+    expect(names).toContain('game_auth');
+    expect(names).toContain('game_form_party');
+    expect(names).toContain('game_dispatch_mission');
+    expect(names).toContain('game_advance_story');
+    expect(names).toContain('game_look');
+    expect(names).toContain('game_act');
+    expect(names).toContain('agent_read_notes');
+    expect(names).toContain('agent_write_notes');
+  });
+
+  it('should list the same 16 tools for muse and owner roles', () => {
+    expect(MUSE_TOOL_NAMES.length).toBe(16);
+    expect(OWNER_TOOL_NAMES.length).toBe(16);
+    expect(OWNER_TOOL_NAMES).toContain('game_get_world_telemetry');
+  });
+
+  it('should mark write tools as forbidden for the owner role', () => {
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('game_create_character');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('game_chat_irc');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('game_form_party');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('game_dispatch_mission');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('agent_write_notes');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).not.toContain('game_look');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).not.toContain('game_read_board');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).not.toContain('game_manual');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).not.toContain('game_get_world_telemetry');
   });
 
   it('should validate all registered schemas have name, description, and inputSchema', () => {
-    expect(ALL_MCP_TOOL_SCHEMAS.length).toBe(15);
     for (const tool of ALL_MCP_TOOL_SCHEMAS) {
       expect(tool.name).toBeDefined();
       expect(tool.description).toBeDefined();
+      expect(tool.description.length).toBeGreaterThan(20);
       expect(tool.inputSchema.type).toBe('object');
+    }
+  });
+
+  it('should describe action, preconditions and consequences without promising outcomes', () => {
+    // 後果指「選擇後角色會做什麼行動」，不是結果；說明不得寫「會得到／將獲得」類結果承諾。
+    for (const tool of ALL_MCP_TOOL_SCHEMAS) {
+      expect(tool.description).not.toMatch(/會得到|將獲得|必定掉落|保證成功/);
     }
   });
 

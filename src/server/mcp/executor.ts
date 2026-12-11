@@ -1,136 +1,754 @@
 import { isToolAllowedForRole } from './toolRegistry';
-import type { McpCallerRole } from './toolRegistry';
-import { gameDataRepo } from '../db/repository';
-import { fileDb } from '../db/fileDb';
-import { formatCompressedViewport } from '../../domain/viewport/viewportFormatter';
+import { OWNER_FORBIDDEN_WRITE_TOOLS } from './types';
+import type { McpCaller } from './types';
+import type { D1Store } from '../db/d1Store';
+import type { StoredCharacter } from '../db/fileDb';
+import { verifyPassword, generateAuthToken } from '../utils/cryptoAuth';
+import { calculateDerivedStats, RACE_PROFILES } from '../../domain/character/character';
+import type { RaceType, Gender, BackgroundType } from '../../domain/character/types';
+import { isNicknameAvailable } from '../../domain/social/characterIdGenerator';
 import { checkActionAffordance } from '../../domain/affordance/actionPermissionGate';
-import { globalAgentScratchpad } from '../agent/agentScratchpad';
+import { formatCompressedViewport } from '../../domain/viewport/viewportFormatter';
+import { freezeCombatSnapshot } from '../../domain/social/characterCardSnapshot';
+import { createPartyHelper, applyToPartyHelper } from '../routes/mission';
+import type { Party, PartyRole } from '../../domain/mission/types';
+import { dispatchParty } from '../engine/missionDispatch';
+import { computeFit, scopeFitSummary, findCommissionForDestination } from '../party/fit';
+import { SEEDED_FACILITIES, findMasterNpc } from '../../data/facilitiesAndNpcs';
+import { SEEDED_REGIONS } from '../../data/regionsAndTowns';
+import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
+import { buildFullCharacter } from '../character/characterFactory';
+import { getManualEntry, getManualTopics } from './manual';
 
 export interface McpExecutionResult {
   content: Array<{ type: 'text'; text: string }>;
   isError: boolean;
 }
 
+export interface McpExecutorDeps {
+  store: D1Store;
+  /** 看板清單（worker 傳入 BOARDS；測試傳 fixture）。 */
+  boards: Array<{
+    id: string;
+    name: string;
+    isUnderground: boolean;
+    subBoards?: Array<{ id: string; name: string }>;
+  }>;
+  /**
+   * IRC 發言（worker 包裝 postChatMessage＋D1 寫入＋ChatHub 廣播，
+   * 與 REST POST /api/chat/messages 同一路；冷卻與內容校驗皆在內）。
+   */
+  sendChat: (args: {
+    channelId: string;
+    senderId: string;
+    senderName: string;
+    content: string;
+  }) => Promise<{ message: unknown }>;
+}
+
+/** 與 REST POST /api/game/action 相同的允許清單（見 worker.ts）。 */
+const GAME_ACT_ALLOWED_ACTIONS = [
+  'tab:story', 'tab:action', 'tab:party', 'tab:forum',
+  'facility:blacksmith', 'facility:tavern', 'facility:training_ground', 'facility:infirmary',
+  'choose:1', 'choose:2'
+];
+
+/** 舊 MCP 設施舊稱 -> 設施主檔 id（對照 src/data/facilitiesAndNpcs.ts 設施名）。 */
+const FACILITY_SLUG_MAP: Record<string, string> = {
+  blacksmith: 'FC00103',
+  tavern: 'FC00102',
+  training_ground: 'FC00104',
+  infirmary: 'FC00101',
+  noble_mansion: 'FC00107',
+  sewer_entrance: 'sewer_entrance',
+  pigeon_hideout: 'FC00111',
+  sanctuary: 'FC00108'
+};
+
+const NOTES_MAX_LENGTH = 16384;
+const AGENT_NOTES_KEY = 'agentNotes';
+
+function ok(payload: unknown): McpExecutionResult {
+  return { content: [{ type: 'text', text: JSON.stringify(payload) }], isError: false };
+}
+
+function err(code: string, message: string): McpExecutionResult {
+  return {
+    content: [{ type: 'text', text: JSON.stringify({ error: code, message }) }],
+    isError: true
+  };
+}
+
+function displayName(char: StoredCharacter): string {
+  return char.playerName || (char as { name?: string }).name || '';
+}
+
+function charFlags(char: StoredCharacter): Record<string, unknown> {
+  return ((char as unknown as { flags?: Record<string, unknown> }).flags ?? {}) as Record<string, unknown>;
+}
+
+function agentNotesOf(char: StoredCharacter): string {
+  const notes = (char as unknown as Record<string, unknown>)[AGENT_NOTES_KEY];
+  return typeof notes === 'string' ? notes : '';
+}
+
+/**
+ * 呼叫端自己的角色 id 清單：
+ * - muse：配對紀錄的角色（caller.characterId，轉生後更新為新角色）。
+ * - owner：其名下所有配對的角色 id。
+ */
+async function ownCharacterIds(caller: McpCaller, store: D1Store): Promise<string[]> {
+  if (caller.role === 'muse') {
+    return caller.characterId ? [caller.characterId] : [];
+  }
+  if (caller.role === 'owner' && caller.ownerUserId) {
+    const pairings = await store.getMusePairingsByOwner(caller.ownerUserId);
+    return pairings.map((p) => p.characterId).filter((id): id is string => Boolean(id));
+  }
+  return [];
+}
+
+/**
+ * 解析目標角色。characterId 省略時用呼叫端自己的角色（muse／owner
+ * 各一名時直接取用；owner 有多名配對角色時須明指 characterId）。
+ * 回傳的 owned 表示目標是否為呼叫端自己的角色（決定完整視窗或快照）。
+ */
+async function resolveTargetCharacter(
+  store: D1Store,
+  caller: McpCaller,
+  characterIdArg: unknown
+): Promise<{ char: StoredCharacter; owned: boolean }> {
+  const ownIds = await ownCharacterIds(caller, store);
+  let targetId: string | undefined;
+  if (typeof characterIdArg === 'string' && characterIdArg) {
+    // 明指目標時不要求呼叫端已有角色（未建角的 Muse 仍可看他人快照）。
+    targetId = characterIdArg;
+  } else if (ownIds.length === 1) {
+    targetId = ownIds[0];
+  } else if (ownIds.length === 0) {
+    throw new Error('NO_CHARACTER');
+  } else {
+    throw new Error('CHARACTER_ID_REQUIRED');
+  }
+  const char = await store.getCharacterById(targetId);
+  if (!char) throw new Error('CHARACTER_NOT_FOUND');
+  return { char, owned: ownIds.includes(char.id) };
+}
+
+/** 要求 Muse 身分（寫入工具皆須）。owner／anonymous 在此被拒。 */
+function requireMuse(caller: McpCaller): McpExecutionResult | null {
+  if (caller.role === 'muse') return null;
+  if (caller.role === 'owner') {
+    return err(
+      'PERMISSION_DENIED',
+      '[PERMISSION_DENIED] Owner token is read-only spectator; writes are rejected server-side.'
+    );
+  }
+  return err('AUTH_REQUIRED', '[AUTH_REQUIRED] A valid Muse token or owner token is required.');
+}
+
+/** 快照欄位（K 定案：屬性、裝備、技能；天賦無角色列資料來源，故不編）。 */
+function buildSnapshot(char: StoredCharacter): Record<string, unknown> {
+  const combat = freezeCombatSnapshot(char as unknown as Record<string, unknown> & { combatStats?: unknown });
+  return {
+    characterId: char.id,
+    name: displayName(char),
+    level: char.level ?? 1,
+    race: char.race ?? null,
+    attributes: (char as { attributes?: unknown }).attributes ?? null,
+    combatStats: combat.stats,
+    equippedItems: combat.equippedItems,
+    equippedSkills: combat.equippedSkills,
+    learnedSkills: (char as { learnedSkills?: unknown }).learnedSkills ?? [],
+    snapshotVisible: char.snapshotVisible !== false
+  };
+}
+
+function resolveFacility(facilityId: string) {
+  const mapped = FACILITY_SLUG_MAP[facilityId] ?? facilityId;
+  return (
+    SEEDED_FACILITIES.find((f) => f.id === mapped || f.id === facilityId) ??
+    SEEDED_FACILITIES.find((f) => f.name === facilityId)
+  );
+}
+
+function regionNameOf(regionId: string): string {
+  return SEEDED_REGIONS.find((r) => r.id === regionId)?.name ?? regionId;
+}
+
+/**
+ * [STEP8] MCP 執行器：15 個原工具＋game_manual，全部接真實操作
+ * （經 D1Store／DO，與第 4–7 步同一條路）或回明確錯誤。
+ * 絕不回假成功：沒有真實操作可接的工具回 NOT_IMPLEMENTED 並寫明缺口。
+ */
 export async function executeMcpTool(
   name: string,
   args: any,
-  role: McpCallerRole = 'adventurer'
+  caller: McpCaller,
+  deps: McpExecutorDeps
 ): Promise<McpExecutionResult> {
-  if (!isToolAllowedForRole(name, role)) {
-    return {
-      content: [{ type: 'text', text: `[PERMISSION_DENIED] Role "${role}" is not authorized to call tool "${name}".` }],
-      isError: true
-    };
+  const store = deps.store;
+  const a = (args ?? {}) as Record<string, any>;
+
+  if (!isToolAllowedForRole(name, caller.role)) {
+    if (caller.role === 'anonymous' && name === 'game_auth') {
+      // game_auth 本身就是登入，不需先有權杖；往下走。
+    } else if (caller.role === 'anonymous') {
+      return err('AUTH_REQUIRED', '[AUTH_REQUIRED] A valid Muse token or owner token is required.');
+    } else if (caller.role === 'owner' && OWNER_FORBIDDEN_WRITE_TOOLS.includes(name)) {
+      return err(
+        'PERMISSION_DENIED',
+        `[PERMISSION_DENIED] Owner token is read-only spectator; tool "${name}" writes game state and is rejected server-side.`
+      );
+    } else {
+      return err('TOOL_NOT_FOUND', `[TOOL_NOT_FOUND] Unknown tool "${name}".`);
+    }
   }
 
   try {
-    let resultPayload: any = {};
-
     switch (name) {
-      case 'game_get_affordances':
-        resultPayload = {
-          currentLocation: args.location || 'ankala_city',
-          semanticDescription: 'Current location: Ankala City. Districts: Upper District, Lower District, Suburban Canal.',
+      case 'game_auth': {
+        const email = a.email as string | undefined;
+        const password = a.password as string | undefined;
+        if (!email || !password) {
+          return err('AUTH_FAILED', 'Missing email or password.');
+        }
+        const user = await store.findUserByEmail(email);
+        if (!user) {
+          return err('AUTH_FAILED', '帳號不存在，請先進行註冊。');
+        }
+        if (!verifyPassword(password, user.passwordHash)) {
+          return err('AUTH_FAILED', '密碼錯誤。');
+        }
+        const characters = await store.getCharactersForUser(user.id);
+        const token = generateAuthToken(user.id);
+        return ok({
+          success: true,
+          token,
+          role: 'owner',
+          note: '此權杖為主人唯讀觀戰權杖，只能讀、不能寫入。Muse 玩遊戲請用主人申請的 Muse token。',
+          user: { id: user.id, email: user.email, characterIds: user.characterIds },
+          characters
+        });
+      }
+
+      case 'game_get_affordances': {
+        const location = (a.location as string | undefined) || 'ankala_city';
+        return ok({
+          success: true,
+          currentLocation: location,
+          semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
           availableActions: [
-            { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '裝備修理、重鑄強化與防具鍛造' },
-            { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '冒險者交流、組隊招募與接洽公會委託' },
-            { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '研習各職業專屬戰技' },
-            { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '解酒藥劑與生命治癒泉源' }
+            { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '由鍛造大師佛卡主持，提供裝備修理、重鑄強化與防具鍛造服事。' },
+            { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
+            { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
+            { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
+            { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
+            { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
           ]
-        };
-        break;
+        });
+      }
+
+      case 'game_create_character': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const museId = caller.museId as string;
+        const playerName = a.playerName as string | undefined;
+        const race = a.race as string | undefined;
+        const gender = a.gender as Gender | undefined;
+        if (!playerName || !race || !gender) {
+          return err('INVALID_ARGS', 'Missing required character fields (playerName, race, gender).');
+        }
+        const pairing = await store.getMusePairingByMuseId(museId);
+        if (!pairing) {
+          return err(
+            'TOKEN_NOT_PAIRED',
+            '此 Muse token 尚未由主人申請認領配對；請主人先以 POST /api/auth/muse-token/apply 認領。'
+          );
+        }
+        if (pairing.characterId) {
+          return err(
+            'CHARACTER_ALREADY_EXISTS',
+            '此 Muse 已有一名角色（一個 Muse 一名角色；轉生機制尚未建置，轉生不換 token）。'
+          );
+        }
+        if (!(race in RACE_PROFILES)) {
+          return err(
+            'INVALID_RACE',
+            `Invalid race: "${race}". Allowed races: human, highlander, half_elf, halfling, swamp_kin, beast_kin.`
+          );
+        }
+        const activeChars = await store.getAllCharacters();
+        const activeNames = Array.from(
+          new Set(activeChars.map((c) => c.playerName || (c as { name?: string }).name))
+        ).filter(Boolean);
+        if (!isNicknameAvailable(playerName, activeNames as string[])) {
+          return err('NICKNAME_COLLISION', '[系統] 該暱稱已被其他冒險者登記。');
+        }
+        const userChars = await store.getCharactersForUser(museId);
+        if (userChars.length >= 3) {
+          return err('CHARACTER_LIMIT', '[系統] 角色數量已達上限3名。');
+        }
+        await store.ensureAgentUser(museId);
+        const fullChar = buildFullCharacter({
+          playerName,
+          race: race as RaceType,
+          gender,
+          origin: (a.origin as BackgroundType | undefined) || 'commoner',
+          userId: museId
+        });
+        await store.saveCharacter({ ...fullChar, userId: museId });
+        await store.setMusePairingCharacter(museId, fullChar.id);
+        return ok({ success: true, character: fullChar, museId });
+      }
+
+      case 'game_visit_facility': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const facilityId = a.facilityId as string | undefined;
+        if (!facilityId) return err('INVALID_ARGS', 'facilityId is required.');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能移動自己的角色。');
+        }
+        const facility = resolveFacility(facilityId);
+        if (!facility) {
+          return err('FACILITY_NOT_FOUND', `找不到設施 "${facilityId}"。`);
+        }
+        if (facility.requiredAct) {
+          const completed = await store.getCompletedActs(target.id);
+          if (!completed.includes(facility.requiredAct)) {
+            return err(
+              'FACILITY_LOCKED',
+              `設施「${facility.name}」須先完成章節 ${facility.requiredAct} 才能進入。`
+            );
+          }
+        }
+        const regionName = regionNameOf(facility.regionId);
+        (target as unknown as Record<string, unknown>).currentRegion = regionName;
+        (target as unknown as Record<string, unknown>).currentFacilityId = facility.id;
+        await store.saveCharacter(target);
+        return ok({
+          success: true,
+          facility: {
+            id: facility.id,
+            name: facility.name,
+            districtId: facility.districtId,
+            regionId: facility.regionId,
+            regionName,
+            description: facility.description,
+            npcName: facility.npcName
+          },
+          npcs: (facility.npcs ?? []).map((n) => ({ id: n.id, name: n.name, role: n.role })),
+          characterLocation: { currentRegion: regionName, currentFacilityId: facility.id }
+        });
+      }
+
+      case 'game_interact_npc': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const npcId = a.npcId as string | undefined;
+        if (!npcId) return err('INVALID_ARGS', 'npcId is required.');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色與 NPC 互動。');
+        }
+        const npc = findMasterNpc(npcId);
+        if (!npc) {
+          return err('NPC_NOT_FOUND', `找不到 NPC "${npcId}"。`);
+        }
+        const actionType = (a.actionType as string | undefined) ?? 'dialogue';
+        if (actionType !== 'dialogue') {
+          return err(
+            'NOT_IMPLEMENTED',
+            `NPC 服務 "${actionType}" 尚未接實線：NPC 主檔只有服務項目（services），沒有 NPC->技能／型錄／製作的資料層對照，無法在不編造規則的前提下執行。`
+          );
+        }
+        const facility = SEEDED_FACILITIES.find((f) =>
+          (f.npcs ?? []).some((n) => n.id === npc.id || n.name === npc.name)
+        );
+        return ok({
+          success: true,
+          npc: {
+            id: npc.id,
+            name: npc.name,
+            role: npc.role,
+            facilityId: facility?.id ?? null,
+            facilityName: facility?.name ?? null
+          },
+          dialogue: npc.defaultDialogue,
+          dialogues: npc.dialogues ?? [],
+          services: (npc.services ?? []).map((s) => ({ id: s.id, label: s.label, actionType: s.actionType }))
+        });
+      }
+
+      case 'game_chat_irc': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const channel = (a.channel as string | undefined) || 'all';
+        const content = a.content as string | undefined;
+        if (!content || typeof content !== 'string' || content.trim().length === 0) {
+          return err('INVALID_ARGS', 'content is required.');
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色發言。');
+        }
+        try {
+          const { message } = await deps.sendChat({
+            channelId: channel,
+            senderId: target.id,
+            senderName: displayName(target),
+            content
+          });
+          return ok({ success: true, message });
+        } catch (e: any) {
+          return err('CHAT_FAILED', e?.message || 'Rate limit exceeded');
+        }
+      }
+
+      case 'game_read_board': {
+        const boardId = a.boardId as string | undefined;
+        const subBoardId = a.subBoardId as string | undefined;
+        if (!boardId) {
+          let hasStirKey = false;
+          if (caller.role !== 'anonymous') {
+            try {
+              const { char } = await resolveTargetCharacter(store, caller, a.characterId);
+              const flags = charFlags(char);
+              hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+            } catch {
+              hasStirKey = false;
+            }
+          }
+          const boards = deps.boards.filter((b) => !b.isUnderground || hasStirKey);
+          return ok({ boards, hint: '請使用 boardId 查看特定看板的文章列表。' });
+        }
+        const board = deps.boards.find((b) => b.id === boardId);
+        if (!board) {
+          return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
+        }
+        if (board.isUnderground) {
+          let hasStirKey = false;
+          try {
+            const { char } = await resolveTargetCharacter(store, caller, a.characterId);
+            const flags = charFlags(char);
+            hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+          } catch {
+            hasStirKey = false;
+          }
+          if (!hasStirKey) {
+            return err('BOARD_NOT_FOUND', 'Board not found');
+          }
+        }
+        let posts = await store.getPostsByBoard(boardId, subBoardId);
+        if (a.mineOnly === true) {
+          const ownIds = await ownCharacterIds(caller, store);
+          if (ownIds.length === 0) {
+            return err('NO_CHARACTER', '尚未建角，無可篩選的自己發文。');
+          }
+          posts = posts.filter((p) => ownIds.includes(p.authorId));
+        }
+        return ok({ boardId, subBoardId: subBoardId ?? null, posts });
+      }
 
       case 'game_form_party': {
-        const partyId = `party_${Date.now()}`;
-        const members = args.members || [];
-        resultPayload = {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const destination = a.destination as string | undefined;
+        if (!destination) return err('INVALID_ARGS', 'destination is required.');
+        const maxMembers = a.maxMembers === undefined ? 8 : a.maxMembers;
+        if (!Number.isInteger(maxMembers) || (maxMembers as number) < 2 || (maxMembers as number) > 8) {
+          return err('INVALID_ARGS', 'maxMembers must be an integer between 2 and 8');
+        }
+        const mode = (a.recruitmentMode as string | undefined) ?? 'open';
+        if (mode !== 'open' && mode !== 'approval_required' && mode !== 'invite_only' && mode !== 'password') {
+          return err('INVALID_ARGS', 'recruitmentMode must be one of: open, approval_required, invite_only, password');
+        }
+        const leaderId = (a.leaderId as string | undefined) ?? caller.characterId;
+        if (!leaderId) return err('NO_CHARACTER', '尚未建角，無法擔任隊長。');
+        const leaderChar = await store.getCharacterById(leaderId);
+        if (!leaderChar) return err('CHARACTER_NOT_FOUND', '隊長角色不存在。');
+        if (leaderChar.userId !== caller.museId && leaderChar.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色擔任隊長。');
+        }
+        const members = Array.isArray(a.members) ? (a.members as Array<{ characterId?: string; position?: string }>) : [];
+        const leaderEntry = members.find((m) => m.characterId === leaderId);
+        const leaderRole = (leaderEntry?.position as PartyRole | undefined) ?? 'vanguard';
+        const party = createPartyHelper(
+          leaderId,
+          displayName(leaderChar),
+          leaderRole,
+          {
+            type: mode as Party['rule']['type'],
+            departureRule: (a.departureRule as Party['rule']['departureRule'] | undefined) ?? 'manual_by_leader',
+            maxMembers: maxMembers as number,
+            minLevel: a.minLevel as number | undefined,
+            password: a.password as string | undefined,
+            allowedCharacterIds: a.allowedCharacterIds as string[] | undefined,
+            requiredRoles: { vanguard: 1, scout: 1 }
+          },
+          destination
+        );
+        await store.createParty(party, {
+          captainDominantBias: a.captainDominantBias as string | undefined,
+          governanceMode: a.governanceMode as string | undefined,
+          maxMembers: maxMembers as number,
+          recruitmentMode: mode
+        });
+        let current: Party = party;
+        const added: Array<{ characterId: string; name: string; role?: string; pending?: boolean }> = [];
+        const failed: Array<{ characterId: string; reason: string }> = [];
+        for (const m of members) {
+          if (!m.characterId || m.characterId === leaderId) continue;
+          const char = await store.getCharacterById(m.characterId);
+          if (!char) {
+            failed.push({ characterId: m.characterId, reason: 'Character not found' });
+            continue;
+          }
+          try {
+            current = applyToPartyHelper(
+              current,
+              m.characterId,
+              displayName(char),
+              (m.position as PartyRole | undefined) ?? 'vanguard',
+              char.level || 1,
+              a.password as string | undefined
+            );
+            await store.saveParty(current);
+            const pending = (current.pendingApplicants ?? []).some((p) => p.characterId === m.characterId);
+            added.push({ characterId: m.characterId, name: displayName(char), role: m.position, pending });
+          } catch (e: any) {
+            failed.push({ characterId: m.characterId, reason: e?.message || 'Apply failed' });
+          }
+        }
+        const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
+        for (const mem of current.members) {
+          const memChar = await store.getCharacterById(mem.characterId);
+          fitMembers.push({
+            characterId: mem.characterId,
+            name: mem.name,
+            role: mem.role,
+            level: memChar?.level ?? (mem as { level?: number }).level ?? 1
+          });
+        }
+        const fit = computeFit(
+          current,
+          current.members.map((mem) => ({ characterId: mem.characterId, role: mem.role })),
+          fitMembers,
+          findCommissionForDestination(current.destination)
+        );
+        return ok({
           success: true,
-          partyId,
-          leaderId: args.leaderId,
-          memberCount: members.length,
-          members,
-          message: `[PARTY_FORMED] Party "${partyId}" formed with ${members.length} members.`
-        };
-        break;
+          party: current,
+          added,
+          failed,
+          fitSummary: scopeFitSummary(fit, leaderId, current.leaderId)
+        });
       }
 
       case 'game_dispatch_mission': {
-        const commissionId = args.commissionId || 'CM40001';
-        const partyPositions = args.partyPositions || [];
-        if (commissionId === 'CM40001') {
-          const hasVanguard = partyPositions.includes('vanguard');
-          const hasSupport = partyPositions.includes('support');
-          const missingRoles: string[] = [];
-          if (!hasVanguard) missingRoles.push('vanguard');
-          if (!hasSupport) missingRoles.push('support');
-          if (missingRoles.length > 0) {
-            return {
-              content: [{
-                type: 'text',
-                text: `[PARTY_QUOTA_UNMET] Commission "${commissionId}" requires at least 1 vanguard and 1 support. Missing: ${missingRoles.join(', ')}.`
-              }],
-              isError: true
-            };
-          }
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const commissionId = a.commissionId as string | undefined;
+        const partyId = a.partyId as string | undefined;
+        if (!commissionId || !partyId) {
+          return err('INVALID_ARGS', 'commissionId and partyId are required.');
         }
-        resultPayload = {
-          success: true,
-          status: 'DISPATCHED',
-          commissionId,
-          departureSnapshotCreated: true,
-          townInventoryLockFree: true,
-          message: `[MISSION_DISPATCHED] Commission "${commissionId}" dispatched. Departure snapshot created. Town inventory lock-free. Background simulation running.`
-        };
-        break;
+        const commission = SEEDED_COMMISSIONS.find((c) => c.id === commissionId);
+        if (!commission) {
+          return err('COMMISSION_NOT_FOUND', `找不到委託 "${commissionId}"。`);
+        }
+        const party = await store.getPartyById(partyId);
+        if (!party) return err('PARTY_NOT_FOUND', 'Party not found');
+        if (party.leaderId !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只有隊長可以派遣隊伍出發。');
+        }
+        try {
+          const { missionId, session } = await dispatchParty(store, party);
+          return ok({
+            success: true,
+            missionId,
+            session,
+            commissionId,
+            note: '委託已出發（in_progress）；之後每 15 分鐘由伺服器推進一個時間帶，Muse 期間仍可進行城鎮行動。'
+          });
+        } catch (e: any) {
+          return err('DISPATCH_FAILED', e?.message || 'Party already started or disbanded');
+        }
       }
 
       case 'game_advance_story': {
-        const actId = args.actId || 'act_00';
-        const choiceIndex = args.choiceIndex ?? 0;
-        resultPayload = {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const actId = a.actId as string | undefined;
+        if (!actId) return err('INVALID_ARGS', 'actId is required.');
+        const act = SEEDED_QUEST_ACTS.find((x) => (x as { id?: string }).id === actId);
+        if (!act) {
+          return err('ACT_NOT_FOUND', `找不到章節 "${actId}"。`);
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
+        }
+        const completedActs = await store.markActCompleted(target.id, actId);
+        if (actId === 'act_10000_05') {
+          await store.sendMailToCharacter(target.id, 'ML00003');
+        }
+        let choiceIndex: number | undefined;
+        if (a.choiceIndex !== undefined) {
+          const nodes = (act as { nodes?: unknown[] }).nodes ?? [];
+          if (!Number.isInteger(a.choiceIndex) || (a.choiceIndex as number) < 0 || (a.choiceIndex as number) >= nodes.length) {
+            return err('INVALID_CHOICE', `choiceIndex 須為 0 至 ${nodes.length - 1} 的整數（章節 ${actId} 共 ${nodes.length} 個節點）。`);
+          }
+          choiceIndex = a.choiceIndex as number;
+          (target as unknown as Record<string, unknown>).currentStoryActId = actId;
+          (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceIndex;
+          await store.saveCharacter(target);
+        }
+        return ok({
           success: true,
           actId,
-          choiceIndex,
-          message: `[STORY_ADVANCED] Act "${actId}" advanced successfully. Choice index: ${choiceIndex}.`
-        };
-        break;
+          ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
+          completedActs
+        });
       }
 
-      case 'game_get_world_telemetry':
-        resultPayload = {
+      case 'game_get_world_telemetry': {
+        const completed = await store.countMissionsByStatus('completed');
+        const inProgress = await store.countMissionsByStatus('in_progress');
+        const activeNpcCount = SEEDED_FACILITIES.reduce((n, f) => n + (f.npcs?.length ?? 0), 0);
+        return ok({
           telemetry: {
             serverStatus: 'online',
-            totalCommissionCompletions: 120,
-            inflationIndex: 1.02,
-            activeNpcCount: 24
-          }
-        };
-        break;
+            totalCommissionCompletions: completed,
+            inProgressMissions: inProgress,
+            activeNpcCount
+          },
+          unavailable: [
+            { field: 'inflationIndex', reason: 'D1 沒有銀幣經濟時間序列，無法計算通膨指標；不編數字。' }
+          ],
+          filterRegion: (a.filterRegion as string | undefined) ?? null,
+          regionalBreakdown: null
+        });
+      }
 
       case 'game_look': {
-        const charId = args.characterId || 'default_char';
+        let target: StoredCharacter;
+        let owned: boolean;
+        try {
+          ({ char: target, owned } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          const code = (e as Error).message;
+          if (code === 'CHARACTER_NOT_FOUND') return err('CHARACTER_NOT_FOUND', '角色不存在。');
+          if (code === 'CHARACTER_ID_REQUIRED') return err('CHARACTER_ID_REQUIRED', '有多名配對角色，請明指 characterId。');
+          return err('NO_CHARACTER', '尚未建角。');
+        }
+        if (!owned) {
+          if (target.snapshotVisible === false) {
+            return err('SNAPSHOT_HIDDEN', '對方已關閉快照，無法查看。');
+          }
+          return ok({ view: 'snapshot', character: buildSnapshot(target) });
+        }
+        const derived = calculateDerivedStats(target);
+        const facilityId = (target as unknown as { currentFacilityId?: string }).currentFacilityId;
+        const facility = facilityId ? SEEDED_FACILITIES.find((f) => f.id === facilityId) : undefined;
+        const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
+        const recent = await store.getChatMessages();
+        const ircLines = recent.slice(-3).map((m) => `[${m.channelId}] ${m.senderName}: ${m.content}`);
         const viewport = formatCompressedViewport({
-          statusText: `冒險者: ${charId} | 等級 1 | 體力: 100/100 | 銀幣: 50`,
-          locationText: '聖都安迦羅 - 中央廣場',
+          statusText: `冒險者: ${displayName(target)} | 等級 ${target.level ?? 1} | 體力上限: ${derived.maxHp} | 魔力上限: ${derived.maxMp} | 銀幣: ${target.silver ?? 0}`,
+          locationText,
           dialogueText: '無對話',
-          ircLines: ['[公頻] 守衛: 願群星庇佑安迦羅。'],
-          actionList: ['tab:story', 'tab:action', 'tab:party', 'facility:blacksmith', 'facility:tavern']
+          ircLines,
+          actionList: GAME_ACT_ALLOWED_ACTIONS
         });
-        resultPayload = { viewport };
-        break;
+        const payload: Record<string, unknown> = { view: 'full', viewport };
+        const party = await store.findPartyForCharacter(target.id);
+        if (party) {
+          const settings = await store.getPartySettings(party.id);
+          const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
+          for (const mem of party.members) {
+            const memChar = await store.getCharacterById(mem.characterId);
+            fitMembers.push({
+              characterId: mem.characterId,
+              name: mem.name,
+              role: mem.role,
+              level: memChar?.level ?? (mem as { level?: number }).level ?? 1
+            });
+          }
+          const fit = computeFit(
+            party,
+            party.members.map((mem) => ({ characterId: mem.characterId, role: mem.role })),
+            fitMembers,
+            findCommissionForDestination(party.destination)
+          );
+          payload.party = {
+            partyId: party.id,
+            status: party.status,
+            destination: party.destination,
+            divisionVersion: settings.divisionVersion,
+            isReady: settings.isReady,
+            members: party.members.map((mem) => ({
+              characterId: mem.characterId,
+              name: mem.name,
+              role: mem.role,
+              isLeader: mem.isLeader,
+              ready: (mem as { ready?: boolean }).ready ?? false,
+              readyDivisionVersion: (mem as { readyDivisionVersion?: number }).readyDivisionVersion ?? null
+            })),
+            fitSummary: scopeFitSummary(fit, target.id, party.leaderId)
+          };
+        }
+        const active = await store.findActiveMissionForCharacter(target.id);
+        if (active) {
+          payload.mission = { missionId: active.missionId, status: 'in_progress' };
+        }
+        return ok(payload);
       }
 
       case 'game_act': {
-        const action = args.action || '';
-        const allowed = ['tab:story', 'tab:action', 'tab:party', 'facility:blacksmith', 'facility:tavern', 'choose:1', 'choose:2'];
-        const gateRes = checkActionAffordance(action, allowed);
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const action = (a.action as string | undefined) || '';
+        let target: StoredCharacter | undefined;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch {
+          target = undefined;
+        }
+        if (target && target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色執行動作。');
+        }
+        const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);
         if (!gateRes.allowed) {
           const freshViewport = formatCompressedViewport({
-            statusText: `冒險者: ${args.characterId || 'default'} | 等級 1`,
+            statusText: `冒險者: ${target ? displayName(target) : '預設'} | 等級 ${target?.level ?? 1}`,
             locationText: '聖都安迦羅 - 中央廣場',
             dialogueText: '無對話',
             ircLines: [],
-            actionList: allowed
+            actionList: GAME_ACT_ALLOWED_ACTIONS
           });
           return {
             content: [{
@@ -144,39 +762,55 @@ export async function executeMcpTool(
             isError: true
           };
         }
-        resultPayload = {
-          success: true,
-          action,
-          message: `[ACTION_EXECUTED] 動作 ${action} 執行成功。`
-        };
-        break;
+        return ok({ success: true, action, message: `[ACTION_EXECUTED] 動作 ${action} 執行成功。` });
       }
 
       case 'agent_read_notes': {
-        const notes = globalAgentScratchpad.readNotes(args.characterId || '');
-        resultPayload = { success: true, characterId: args.characterId, notes };
-        break;
+        const characterId = a.characterId as string | undefined;
+        if (!characterId) return err('INVALID_ARGS', 'characterId is required.');
+        const ownIds = await ownCharacterIds(caller, store);
+        if (caller.role === 'anonymous' || !ownIds.includes(characterId)) {
+          return err('PERMISSION_DENIED', '只能讀取自己（或自己 MUSE）的角色筆記。');
+        }
+        const char = await store.getCharacterById(characterId);
+        if (!char) return err('CHARACTER_NOT_FOUND', '角色不存在。');
+        return ok({ success: true, characterId, notes: agentNotesOf(char) });
       }
 
       case 'agent_write_notes': {
-        globalAgentScratchpad.writeNotes(args.characterId || '', args.content || '');
-        resultPayload = { success: true, characterId: args.characterId, length: (args.content || '').length };
-        break;
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const characterId = a.characterId as string | undefined;
+        const content = a.content as string | undefined;
+        if (!characterId || content === undefined) {
+          return err('INVALID_ARGS', 'characterId and content are required.');
+        }
+        const char = await store.getCharacterById(characterId);
+        if (!char) return err('CHARACTER_NOT_FOUND', '角色不存在。');
+        if (char.userId !== caller.museId && char.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能寫入自己的角色筆記。');
+        }
+        (char as unknown as Record<string, unknown>)[AGENT_NOTES_KEY] = (content || '').slice(0, NOTES_MAX_LENGTH);
+        await store.saveCharacter(char);
+        return ok({ success: true, characterId, length: (content || '').length });
+      }
+
+      case 'game_manual': {
+        const topic = a.topic as string | undefined;
+        if (!topic) {
+          return ok({ topics: getManualTopics() });
+        }
+        const entry = getManualEntry(topic);
+        if (!entry) {
+          return err('MANUAL_TOPIC_NOT_FOUND', `找不到手冊主題 "${topic}"。可用主題：${getManualTopics().map((t) => t.topic).join(', ')}。`);
+        }
+        return ok({ topic: entry.topic, title: entry.title, source: entry.source, body: entry.body });
       }
 
       default:
-        resultPayload = { success: true, tool: name, message: `Tool ${name} executed successfully.` };
-        break;
+        return err('TOOL_NOT_FOUND', `[TOOL_NOT_FOUND] Unknown tool "${name}".`);
     }
-
-    return {
-      content: [{ type: 'text', text: JSON.stringify(resultPayload) }],
-      isError: false
-    };
-  } catch (err: any) {
-    return {
-      content: [{ type: 'text', text: `[MCP SYSTEM ERROR] ${err.message || String(err)}` }],
-      isError: true
-    };
+  } catch (e: any) {
+    return err('MCP_SYSTEM_ERROR', `[MCP SYSTEM ERROR] ${e?.message || String(e)}`);
   }
 }

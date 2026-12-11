@@ -1,15 +1,20 @@
 /// <reference path="../worker-configuration.d.ts" />
 import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from './domain/config/versionConfig';
 import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
+import { handleMcpJsonRpc, mcpInfoResponse } from './server/mcp/jsonRpc';
+import type { McpExecutorDeps } from './server/mcp/executor';
+import { resolveMcpCaller, claimMuseToken, describeOwnerPairings } from './server/mcp/identity';
+import { buildMcpCallLogEntry, logMcpCall, pruneMcpCallLog } from './server/mcp/mcpLog';
+import { buildFullCharacter } from './server/character/characterFactory';
 import { D1Store } from './server/db/d1Store';
 import type { ChatMessageRecord, UserMailRow } from './server/db/d1Store';
 import { computeFit, scopeFitSummary, computeApplicantFit, findCommissionForDestination } from './server/party/fit';
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply } from './server/db/fileDb';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from './server/utils/cryptoAuth';
 import { issueSsoTicket, consumeSsoTicket } from './domain/auth/ssoTicketService';
-import { createCharacter, calculateDerivedStats, RACE_PROFILES, ORIGIN_PROFILES } from './domain/character/character';
+import { RACE_PROFILES, ORIGIN_PROFILES } from './domain/character/character';
 import type { RaceType, Gender, BackgroundType } from './domain/character/types';
-import { generateCharacterPublicId, isNicknameAvailable } from './domain/social/characterIdGenerator';
+import { isNicknameAvailable } from './domain/social/characterIdGenerator';
 // [STEP5] 靜態種子資料（src/data 純 TS，無 Node API；gameDataRepo 的
 // 靜態讀取改由 worker 直接讀種子，見 buildGameDataMaps）。
 import { SEEDED_QUEST_ACTS } from './data/storyActs';
@@ -60,7 +65,8 @@ export { ChatHub } from './server/do/chatHub';
 // Step 5 added the remaining routes (same pattern; deviations marked
 // [STEP5]): agentAuth 1, gameData 20, forum 12, chat 2 (+ events/vote 501),
 // mission 6 (+ tick 501), social 10, telemetry 1, story/status 1.
-// /mcp (step 8) is intentionally untouched. /ws is owned by step 6:
+// Step 8 added /mcp (JSON-RPC 2.0, real operations via D1Store/DO;
+// see routeMcp). /ws is owned by step 6:
 // the fetch handler routes WebSocket upgrades to the Durable Objects
 // (GameRoom per mission, ChatHub global).
 // Endpoints that depend on live shared in-memory state (mission tick,
@@ -307,6 +313,8 @@ export default {
     if (socialRes) return socialRes;
     const telemetryRes = await routeTelemetry(request, env, extraHeaders);
     if (telemetryRes) return telemetryRes;
+    const mcpRes = await routeMcp(request, env, extraHeaders);
+    if (mcpRes) return mcpRes;
 
     // /bbs and /forum serve the bbs.html asset. The assets binding only
     // matches exact paths, so /bbs would not resolve to bbs.html on its own.
@@ -354,6 +362,7 @@ async function runCronDispatch(env: Env, cron: string, slotTime: Date): Promise<
     ticked: [] as Array<{ missionId: string; tick: number }>,
     skipped: [] as Array<{ missionId: string; reason: string }>,
     waitRemoved: [] as Array<{ partyId: string; removedCharacterId?: string }>,
+    mcpLogPruned: 0,
     errors: [] as string[]
   };
 
@@ -425,6 +434,14 @@ async function runCronDispatch(env: Env, cron: string, slotTime: Date): Promise<
     } catch (err) {
       summary.errors.push(`wait party=${party.id}: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  // [STEP8] MCP 呼叫紀錄 90 天滾動刪除（設計決定 8 第 9 點；由第 7 步
+  // Cron 順帶執行）。best-effort：失敗只記 errors，不影響派發本身。
+  try {
+    summary.mcpLogPruned = await pruneMcpCallLog(store, slotTime);
+  } catch (err) {
+    summary.errors.push(`mcp-log prune: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   console.log(`[CRON] ${JSON.stringify(summary)}`);
@@ -782,6 +799,70 @@ async function routeAuth(
     );
   }
 
+  // 10. [STEP8] 主人申請 Muse token（認領 env VALID_AGENT_KEYS 其中一把
+  // key；K 定案：Token 由主人自己申請，起步一主人一 Muse token）。
+  // token 明文只在此時回傳一次，主人轉交給自己的 Muse；表內只存雜湊。
+  if (method === 'POST' && path === '/api/auth/muse-token/apply') {
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return jsonResponse({ error: 'Unauthorized', message: '未提供有效認證憑證。' }, 401, extraHeaders);
+    }
+    const verified = verifyAuthToken(authHeader.replace('Bearer ', '').trim());
+    if (!verified) {
+      return jsonResponse({ error: 'Unauthorized', message: '憑證無效或已過期。' }, 401, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const token = (body as { token?: string }).token;
+    if (!token) {
+      return jsonResponse({ error: 'token is required', message: '請提供要認領的 Muse token。' }, 400, extraHeaders);
+    }
+    const validKeys = (env.VALID_AGENT_KEYS ?? '')
+      .split(',')
+      .map((k) => k.trim())
+      .filter(Boolean);
+    try {
+      const { museId } = await claimMuseToken(store, verified.userId, token, validKeys);
+      logAudit('AUTH', verified.userId, 'MUSE_TOKEN_CLAIMED', { museId });
+      return jsonResponse(
+        {
+          success: true,
+          museId,
+          token,
+          note: '此 token 只在此時顯示一次，請主人妥善轉交給自己的 Muse；遺失須由部署端更換 key 後重新申請。'
+        },
+        200,
+        extraHeaders
+      );
+    } catch (e: any) {
+      const code = (e as Error).message;
+      if (code === 'TOKEN_NOT_IN_POOL') {
+        return jsonResponse({ error: code, message: '此 token 不在可認領的 Muse token 池內。' }, 400, extraHeaders);
+      }
+      if (code === 'TOKEN_ALREADY_CLAIMED') {
+        return jsonResponse({ error: code, message: '此 token 已被其他主人認領。' }, 409, extraHeaders);
+      }
+      if (code === 'MUSE_TOKEN_LIMIT_REACHED') {
+        return jsonResponse({ error: code, message: '每主人最多一個 Muse token（配對 policy）。' }, 403, extraHeaders);
+      }
+      throw e;
+    }
+  }
+
+  // 11. [STEP8] 主人查詢自己的 Muse 配對（只回 museId 與角色 id，
+  // 絕不回 token 明文或雜湊）。
+  if (method === 'GET' && path === '/api/auth/muse-token/status') {
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return jsonResponse({ error: 'Unauthorized', message: '未提供有效認證憑證。' }, 401, extraHeaders);
+    }
+    const verified = verifyAuthToken(authHeader.replace('Bearer ', '').trim());
+    if (!verified) {
+      return jsonResponse({ error: 'Unauthorized', message: '憑證無效或已過期。' }, 401, extraHeaders);
+    }
+    const pairings = await describeOwnerPairings(store, verified.userId);
+    return jsonResponse({ success: true, pairings }, 200, extraHeaders);
+  }
+
   return null;
 }
 
@@ -854,48 +935,21 @@ async function routeCharacter(
 
     const validRace: RaceType = race as RaceType;
     const origin = ((body as { origin?: string }).origin || 'commoner') as BackgroundType;
-    const char = createCharacter(playerName, validRace, origin);
-    const derived = calculateDerivedStats(char);
-
-    const createdAt = Date.now();
-    const hashId = generateCharacterPublicId(userId || 'default_user', createdAt);
-
-    const fullChar = {
-      ...char,
-      combatStats: derived,
-      gender: gender || 'male',
-      hashId,
-      createdAt,
-      bio: '',
-      peakReputation: char.reputation || 0,
-      friends: [],
-      mailbox: [],
-      skillThresholdMode: 'simple' as const,
-      skillThresholds: {},
-      formulaSlots: [null, null, null],
-      skills: {
-        SK10102: 1,
-        SK30102: 1,
-        SK40103: 1,
-        SK50101: 1
-      },
-      inventory: [],
-      equippedItems: [],
-      learnedSkills: [],
-      equippedSkills: [],
-      currentRegion: '聖都安迦羅',
-      currentTownId: 1001,
-      currentStoryActId: 'act_10000_00',
-      currentStoryNodeIndex: 0,
-      completedActs: [],
-      title: ''
-    };
+    // [STEP8] 建角構造抽至 server/character/characterFactory（與 MCP
+    // game_create_character 共用同一份；欄位逐字相同）。
+    const fullChar = buildFullCharacter({
+      playerName,
+      race: validRace,
+      gender: gender as Gender,
+      origin,
+      userId
+    });
 
     // [STEP4] Worker 沒有跨請求共用記憶體，不寫 inMemoryDb（db.characters）；
     // 執行期角色快取是第 6 步 Durable Objects 的範圍。
     await store.saveCharacter({ ...fullChar, userId } as unknown as StoredCharacter);
 
-    logAudit('CHAR', char.id, 'CREATE_CHARACTER', { name: char.playerName, userId });
+    logAudit('CHAR', fullChar.id, 'CREATE_CHARACTER', { name: fullChar.playerName, userId });
     return jsonResponse({ success: true, character: fullChar }, 200, extraHeaders);
   }
 
@@ -1045,6 +1099,9 @@ const BOARDS: Array<{
   },
   { id: 'clan_recruit', name: '氏族招募', isUnderground: false },
   { id: 'auction_bids', name: '拍賣競標', isUnderground: false },
+  // [STEP8] 主人們的聊天版（K 定案：主人權杖發文限定在此版，固定暱稱
+  // 「某某的主人」；MCP 無發文工具，REST 發文的權杖強制見 routeForum）。
+  { id: 'owners_chat', name: '主人們的聊天版', isUnderground: false },
   { id: 'stir_underground', name: '斯提爾', isUnderground: true }
 ];
 
@@ -1215,6 +1272,77 @@ async function routeTelemetry(
   const body = (await readJsonBody(request)) ?? {};
   console.log(`[TELEMETRY] ${JSON.stringify({ timestamp: new Date().toISOString(), ...body })}`);
   return jsonResponse({ success: true }, 200, extraHeaders);
+}
+
+// --- mcp: POST /mcp + GET /mcp (src/server/mcp/) ---
+//
+// [STEP8] MCP 接實線：JSON-RPC 2.0 搬進 Worker（沿用現有傳輸格式——
+// POST JSON-RPC，無真實 SSE）。身分由 Bearer token 解析（見
+// server/mcp/identity.ts）：env VALID_AGENT_KEYS 內的 key＝Muse token
+//（可玩）；email 登入權杖＝主人（唯讀觀戰）；其餘／無權杖＝anonymous，
+// 除 game_auth 外一律拒絕。舊 TAGAZE_ADMIN_TOKEN／admin_tester 字面
+// 比對已刪除。
+// tools/call 執行後寫 MCP 呼叫紀錄（維運專用，90 天滾動，見 mcpLog.ts）；
+// 紀錄寫入失敗不影響工具回應。
+
+async function routeMcp(
+  request: Request,
+  env: Env,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname !== '/mcp') return null;
+  if (request.method === 'GET') {
+    return jsonResponse(mcpInfoResponse(), 200, extraHeaders);
+  }
+  if (request.method !== 'POST') return null;
+  const store = new D1Store(env.DB);
+  const body = await readJsonBody(request);
+  const validKeys = (env.VALID_AGENT_KEYS ?? '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const caller = await resolveMcpCaller(request.headers.get('Authorization'), {
+    validAgentKeys: validKeys,
+    store,
+    verifyOwnerToken: verifyAuthToken
+  });
+  const deps: McpExecutorDeps = {
+    store,
+    boards: BOARDS,
+    sendChat: async ({ channelId, senderId, senderName, content }) => {
+      const result = postChatMessage(
+        channelId as any,
+        senderId,
+        senderName,
+        content,
+        chatRateTracker
+      );
+      chatRateTracker = result.updatedTracker;
+      const record: ChatMessageRecord = {
+        id: result.message.id,
+        channelId: result.message.channelId,
+        senderId: result.message.senderId,
+        senderName: result.message.senderName,
+        content: result.message.content,
+        timestamp: result.message.timestamp
+      };
+      await store.addChatMessage(record);
+      await notifyChatHubBroadcast(env, record);
+      return { message: result.message };
+    }
+  };
+  const { status, body: resBody } = await handleMcpJsonRpc(body, caller, deps);
+  const rpcBody = body as { method?: string; params?: { name?: string; arguments?: unknown } } | null;
+  if (rpcBody?.method === 'tools/call' && rpcBody.params?.name) {
+    const result = (resBody as { result?: { content?: Array<{ text?: string }>; isError?: boolean } }).result;
+    const text = result?.content?.[0]?.text ?? JSON.stringify(result ?? {});
+    await logMcpCall(
+      store,
+      buildMcpCallLogEntry(rpcBody.params.name, rpcBody.params.arguments ?? {}, caller, text, Boolean(result?.isError))
+    );
+  }
+  return jsonResponse(resBody, status, extraHeaders);
 }
 
 // --- gameData: 20 endpoints (src/server/routes/gameData.ts) ---
@@ -1709,6 +1837,22 @@ async function routeForum(
         return jsonResponse({ error: 'Forbidden', message: '無權在此地下機密板發文。' }, 403, extraHeaders);
       }
     }
+    // [STEP8] 主人權杖發文限定在「主人們的聊天版」，固定暱稱「某某的主人」
+    //（K 定案）。只有請求攜帶有效的 email 登入權杖時才強制（此時作者身分
+    // 改為主人，不可冒用 Muse 角色 id）；未帶權杖的舊行為不變（REST 發文
+    // 的全面鑑權屬第 9 步範圍）。
+    let effectiveAuthorId = authorId;
+    let effectiveAuthorName = authorName;
+    const forumAuthHeader = request.headers.get('authorization');
+    const forumOwnerToken = forumAuthHeader?.startsWith('Bearer ') ? forumAuthHeader.slice(7).trim() : null;
+    const forumOwner = forumOwnerToken ? verifyAuthToken(forumOwnerToken) : null;
+    if (forumOwner) {
+      if (boardId !== 'owners_chat') {
+        return jsonResponse({ error: 'Forbidden', message: '主人權杖發文限定在「主人們的聊天版」。' }, 403, extraHeaders);
+      }
+      effectiveAuthorId = `owner_${forumOwner.userId}`;
+      effectiveAuthorName = '某某的主人';
+    }
     const postType = ((body as { postType?: StoredPost['postType'] }).postType || 'general') as StoredPost['postType'];
     if (postType === 'auction') {
       const seller = authorId ? await store.getCharacterById(authorId) : undefined;
@@ -1728,8 +1872,8 @@ async function routeForum(
       id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       boardId,
       subBoardId,
-      authorId: authorId as string,
-      authorName: authorName as string,
+      authorId: effectiveAuthorId as string,
+      authorName: effectiveAuthorName as string,
       title: title as string,
       content: content as string,
       postType,

@@ -1,33 +1,43 @@
 import { describe, it, expect } from 'vitest';
 import { getMcpToolsForRole, isToolAllowedForRole } from './toolRegistry';
 
-describe('Slice 02: MCP RBAC Tool Registry Specification', () => {
-  it('should return exactly 14 tools for adventurer role and hide telemetry', () => {
-    const tools = getMcpToolsForRole('adventurer');
-    expect(tools.length).toBe(14);
-    const names = tools.map(t => t.name);
-    expect(names).toContain('game_get_affordances');
-    expect(names).toContain('game_create_character');
-    expect(names).toContain('game_form_party');
-    expect(names).toContain('game_dispatch_mission');
-    expect(names).toContain('game_advance_story');
-    expect(names).toContain('game_look');
-    expect(names).toContain('game_act');
-    expect(names).toContain('agent_read_notes');
-    expect(names).toContain('agent_write_notes');
-    expect(names).not.toContain('game_get_world_telemetry');
-  });
-
-  it('should return all 15 tools for admin_tester role including telemetry', () => {
-    const tools = getMcpToolsForRole('admin_tester');
-    expect(tools.length).toBe(15);
-    const names = tools.map(t => t.name);
+describe('Slice 02: MCP RBAC Tool Registry Specification (Step 8)', () => {
+  it('should return all 16 tools for muse and owner roles (list is not filtered)', () => {
+    expect(getMcpToolsForRole('muse').length).toBe(16);
+    expect(getMcpToolsForRole('owner').length).toBe(16);
+    const names = getMcpToolsForRole('muse').map((t) => t.name);
     expect(names).toContain('game_get_world_telemetry');
+    expect(names).toContain('game_manual');
   });
 
-  it('should correctly evaluate isToolAllowedForRole for both roles', () => {
-    expect(isToolAllowedForRole('game_visit_facility', 'adventurer')).toBe(true);
-    expect(isToolAllowedForRole('game_get_world_telemetry', 'adventurer')).toBe(false);
-    expect(isToolAllowedForRole('game_get_world_telemetry', 'admin_tester')).toBe(true);
+  it('should allow only game_auth for the anonymous role', () => {
+    expect(isToolAllowedForRole('game_auth', 'anonymous')).toBe(true);
+    expect(isToolAllowedForRole('game_get_affordances', 'anonymous')).toBe(false);
+    expect(isToolAllowedForRole('game_look', 'anonymous')).toBe(false);
+    expect(isToolAllowedForRole('game_manual', 'anonymous')).toBe(false);
+  });
+
+  it('should deny write tools for the owner role and allow reads', () => {
+    expect(isToolAllowedForRole('game_create_character', 'owner')).toBe(false);
+    expect(isToolAllowedForRole('game_chat_irc', 'owner')).toBe(false);
+    expect(isToolAllowedForRole('game_dispatch_mission', 'owner')).toBe(false);
+    expect(isToolAllowedForRole('agent_write_notes', 'owner')).toBe(false);
+    expect(isToolAllowedForRole('game_look', 'owner')).toBe(true);
+    expect(isToolAllowedForRole('game_read_board', 'owner')).toBe(true);
+    expect(isToolAllowedForRole('game_manual', 'owner')).toBe(true);
+    expect(isToolAllowedForRole('game_get_world_telemetry', 'owner')).toBe(true);
+    expect(isToolAllowedForRole('agent_read_notes', 'owner')).toBe(true);
+  });
+
+  it('should allow every tool for the muse role', () => {
+    expect(isToolAllowedForRole('game_create_character', 'muse')).toBe(true);
+    expect(isToolAllowedForRole('game_dispatch_mission', 'muse')).toBe(true);
+    expect(isToolAllowedForRole('game_get_world_telemetry', 'muse')).toBe(true);
+  });
+
+  it('should reject unknown tools for every role', () => {
+    expect(isToolAllowedForRole('game_nope', 'muse')).toBe(false);
+    expect(isToolAllowedForRole('game_nope', 'owner')).toBe(false);
+    expect(isToolAllowedForRole('game_nope', 'anonymous')).toBe(false);
   });
 });

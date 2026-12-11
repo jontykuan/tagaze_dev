@@ -897,3 +897,42 @@ model CommissionReport {
 
   @@index([partyId])
 }
+
+// [STEP8] Muse 配對表（K 2026-12-11 11:02 定案的身分模型）：主人申請
+// 認領 env VALID_AGENT_KEYS 其中一把 key 後的配對紀錄。token 明文只在
+// 申請當下回傳一次，表內只存 SHA-256 雜湊；characterId 為配對角色，
+// 轉生時更新為新角色，muse_id 不變。FK-less（與 Party.leaderId 同例，
+// 應用層查表）。
+model MusePairing {
+  id          String   @id // muse_id：agent_user_<key 正規化>
+  ownerUserId String   // 主人 User.id
+  tokenHash   String   @unique // Muse token 的 SHA-256 hex
+  characterId String?  // 配對角色 id（已建角才有）
+  createdAt   DateTime @default(now())
+
+  @@index([ownerUserId])
+}
+
+// [STEP8] 配對 policy 數字：每主人最多幾個 Muse token（預設 1）。
+// 以後放寬只改此列，不用改程式碼。
+model MusePairingPolicy {
+  id               String @id // 'default'
+  maxTokensPerOwner Int   @default(1)
+}
+
+// [STEP8] MCP 呼叫紀錄（維運專用，保留 90 天滾動；設計決定 8 第 9 點）。
+// 完整呼叫粒度（工具、參數、結果、時間戳）；參數內的密碼／權杖由
+// mcpLog.redactMcpArgs 遮罩後才寫入。主人看不到此表。
+model McpCallLog {
+  id         String   @id // mcplog_<millis>_<rand>
+  toolName   String
+  callerRef  String   // muse：muse_id；owner：owner:<userId>
+  callerRole String   // muse | owner | anonymous
+  argsJson   String   // 參數 JSON（已遮罩）
+  resultJson String   // 結果 JSON（截斷至 16KB）
+  isError    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([toolName])
+}

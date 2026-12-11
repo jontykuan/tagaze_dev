@@ -1129,6 +1129,123 @@ export class D1Store {
       .run();
   }
 
+  // --- MCP 身分模型與呼叫紀錄（第 8 步；表見 migrations/0006_step8.sql）---
+  //
+  // MusePairing：主人申請認領 env VALID_AGENT_KEYS 其中一把 key 後的
+  // 配對紀錄（ownerUserId <-> muse_id <-> tokenHash）；token 明文只在申請
+  // 當下回傳一次，表內只存 SHA-256 雜湊。characterId 為配對角色，
+  // 轉生時更新為新角色，muse_id 不變。
+  // MusePairingPolicy：配對 policy 數字（maxTokensPerOwner，預設 1）。
+  // McpCallLog：維運專用完整呼叫紀錄（工具、參數、結果、時間戳），
+  // 保留 90 天滾動（prune 由第 7 步 Cron 順帶執行）。
+
+  public async getMusePairingByMuseId(museId: string): Promise<MusePairingRow | undefined> {
+    const row = await this.db
+      .prepare('SELECT * FROM "MusePairing" WHERE "id" = ?')
+      .bind(museId)
+      .first<MusePairingRowDb>();
+    return row ? toMusePairingRow(row) : undefined;
+  }
+
+  public async getMusePairingsByOwner(ownerUserId: string): Promise<MusePairingRow[]> {
+    const res = await this.db
+      .prepare('SELECT * FROM "MusePairing" WHERE "ownerUserId" = ? ORDER BY "createdAt" ASC')
+      .bind(ownerUserId)
+      .all<MusePairingRowDb>();
+    return (res.results ?? []).map((row) => toMusePairingRow(row));
+  }
+
+  public async getMusePairingByTokenHash(tokenHash: string): Promise<MusePairingRow | undefined> {
+    const row = await this.db
+      .prepare('SELECT * FROM "MusePairing" WHERE "tokenHash" = ?')
+      .bind(tokenHash)
+      .first<MusePairingRowDb>();
+    return row ? toMusePairingRow(row) : undefined;
+  }
+
+  public async createMusePairing(row: MusePairingRow): Promise<void> {
+    await this.db
+      .prepare('INSERT INTO "MusePairing" ("id", "ownerUserId", "tokenHash", "characterId", "createdAt") VALUES (?, ?, ?, ?, ?)')
+      .bind(row.id, row.ownerUserId, row.tokenHash, row.characterId, row.createdAt)
+      .run();
+  }
+
+  public async setMusePairingCharacter(museId: string, characterId: string): Promise<void> {
+    await this.db
+      .prepare('UPDATE "MusePairing" SET "characterId" = ? WHERE "id" = ?')
+      .bind(characterId, museId)
+      .run();
+  }
+
+  /** 配對 policy 數字：每主人最多幾個 Muse token；無 policy 列時預設 1。 */
+  public async getMaxMuseTokensPerOwner(): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT "maxTokensPerOwner" FROM "MusePairingPolicy" WHERE "id" = ?')
+      .bind('default')
+      .first<{ maxTokensPerOwner: number }>();
+    const n = row?.maxTokensPerOwner;
+    return typeof n === 'number' && n >= 1 ? n : 1;
+  }
+
+  /**
+   * Muse 名下的 agent User 列（id＝muse_id，email 為合成標記，不可
+   * email 登入）。建角時 userId 須存在（第 4 步收緊：D1 不接受孤兒
+   * 角色），故首次建角前以 INSERT OR IGNORE 備妥。
+   */
+  public async ensureAgentUser(museId: string): Promise<UserAccount> {
+    await this.db
+      .prepare('INSERT OR IGNORE INTO "User" ("id", "email", "passwordHash", "createdAt") VALUES (?, ?, ?, ?)')
+      .bind(museId, `${museId}@muse.local`, '', new Date().toISOString())
+      .run();
+    const existing = await this.getUserById(museId);
+    if (!existing) throw new Error(`Failed to ensure agent user ${museId}`);
+    return existing;
+  }
+
+  public async insertMcpCallLog(entry: McpCallLogRow): Promise<void> {
+    await this.db
+      .prepare(
+        'INSERT INTO "McpCallLog" ("id", "toolName", "callerRef", "callerRole", "argsJson", "resultJson", "isError", "createdAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind(
+        entry.id, entry.toolName, entry.callerRef, entry.callerRole,
+        entry.argsJson, entry.resultJson, entry.isError ? 1 : 0, entry.createdAt
+      )
+      .run();
+  }
+
+  /** 90 天滾動刪除：刪掉早於 cutoff 的列，回傳刪除列數。 */
+  public async deleteMcpCallLogsBefore(cutoffIso: string): Promise<number> {
+    const res = await this.db
+      .prepare('DELETE FROM "McpCallLog" WHERE "createdAt" < ?')
+      .bind(cutoffIso)
+      .run();
+    return res.meta?.changes ?? 0;
+  }
+
+  /** 呼叫紀錄總列數（維運查核用）。 */
+  public async countMcpCallLogs(): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) as "count" FROM "McpCallLog"')
+      .first<{ count: number }>();
+    return row?.count ?? 0;
+  }
+
+  /** 遙測聚合：指定狀態的委託數（game_get_world_telemetry 用）。 */
+  public async countMissionsByStatus(status: string): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) as "count" FROM "MissionSession" WHERE "status" = ?')
+      .bind(status)
+      .first<{ count: number }>();
+    return row?.count ?? 0;
+  }
+
+  /** 招募中且包含該角色的隊伍（game_look 回傳當前分工與適配摘要用）。 */
+  public async findPartyForCharacter(characterId: string): Promise<Party | undefined> {
+    const parties = await this.listRecruitingParties();
+    return parties.find((p) => p.members.some((m) => m.characterId === characterId));
+  }
+
   // --- Row mapping ---
 
   private async toUserAccount(row: UserRow): Promise<UserAccount> {
@@ -1610,6 +1727,50 @@ interface UserMailRowDb {
   isRead: number;
   isClaimed: number;
   claimedAt: string | null;
+}
+
+/** [STEP8] Muse 配對列（MusePairing 表；見 migrations/0006_step8.sql）。 */
+export interface MusePairingRow {
+  /** muse_id：agent_user_<key 正規化>，與 agent-login 衍生規則一致。 */
+  id: string;
+  ownerUserId: string;
+  /** token 的 SHA-256 hex（只存雜湊，不存明文）。 */
+  tokenHash: string;
+  /** 配對角色 id（已建角才有；轉生時更新為新角色，muse_id 不變）。 */
+  characterId: string | null;
+  createdAt: string;
+}
+
+interface MusePairingRowDb {
+  id: string;
+  ownerUserId: string;
+  tokenHash: string;
+  characterId: string | null;
+  createdAt: string;
+}
+
+function toMusePairingRow(row: MusePairingRowDb): MusePairingRow {
+  return {
+    id: row.id,
+    ownerUserId: row.ownerUserId,
+    tokenHash: row.tokenHash,
+    characterId: row.characterId,
+    createdAt: row.createdAt
+  };
+}
+
+/** [STEP8] MCP 呼叫紀錄列（McpCallLog 表；維運專用，保留 90 天滾動）。 */
+export interface McpCallLogRow {
+  id: string;
+  toolName: string;
+  callerRef: string;
+  callerRole: string;
+  /** 參數 JSON（密碼／權杖已遮罩，見 mcpLog.redactMcpArgs）。 */
+  argsJson: string;
+  /** 結果 JSON（截斷至 16KB）。 */
+  resultJson: string;
+  isError: boolean;
+  createdAt: string;
 }
 
 /**

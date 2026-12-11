@@ -1,9 +1,17 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getMcpToolsForRole } from './toolRegistry';
-import type { McpCallerRole } from './toolRegistry';
-import { executeMcpTool } from './executor';
 import { formatJsonRpcSuccess, formatJsonRpcError } from './types';
+import { mcpInfoResponse } from './jsonRpc';
 
+/**
+ * [STEP8] Fastify 舊版 /mcp（過渡期保留，第 10 步隨 Fastify 伺服器
+ * 一併移除）。
+ *
+ * - initialize／tools/list 與 Worker 共用同一份工具清單。
+ * - tools/call 不再執行：舊伺服器沒有 D1／DO，任何工具都接不到
+ *   真實操作；直接回明確錯誤，絕不回假成功（第 8 步禁令）。
+ *   真正的執行在 Worker（src/worker.ts routeMcp -> jsonRpc.ts）。
+ */
 export const mcpRoutes: FastifyPluginAsync = async (server) => {
   server.post<{
     Body: {
@@ -14,11 +22,6 @@ export const mcpRoutes: FastifyPluginAsync = async (server) => {
     };
   }>('/mcp', async (request, reply) => {
     const { jsonrpc, id, method, params } = request.body || {};
-    const authHeader = request.headers.authorization || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
-    const role: McpCallerRole = (token === (process.env.TAGAZE_ADMIN_TOKEN || 'tagaze_admin_secret_token_2026') || token === 'admin_tester')
-      ? 'admin_tester'
-      : 'adventurer';
 
     if (jsonrpc !== '2.0' || !id || !method) {
       return reply.status(400).send(formatJsonRpcError(id || 0, -32600, 'Invalid Request'));
@@ -34,16 +37,24 @@ export const mcpRoutes: FastifyPluginAsync = async (server) => {
 
       case 'tools/list':
         return formatJsonRpcSuccess(id, {
-          tools: getMcpToolsForRole(role)
+          tools: getMcpToolsForRole('anonymous')
         });
 
       case 'tools/call': {
-        const { name, arguments: args } = params || {};
+        const { name } = params || {};
         if (!name) {
           return formatJsonRpcError(id, -32602, 'Missing tool name in params');
         }
-        const result = await executeMcpTool(name, args || {}, role);
-        return formatJsonRpcSuccess(id, result);
+        return formatJsonRpcSuccess(id, {
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              error: 'MCP_MOVED',
+              message: '[MCP_MOVED] MCP tool execution runs on the Cloudflare Worker (POST /mcp); the legacy Fastify server no longer executes tools.'
+            })
+          }],
+          isError: true
+        });
       }
 
       default:
@@ -52,10 +63,5 @@ export const mcpRoutes: FastifyPluginAsync = async (server) => {
   });
 
   // GET /mcp for basic health & info
-  server.get('/mcp', async () => ({
-    status: 'ok',
-    protocol: 'Model Context Protocol (MCP)',
-    endpoint: '/mcp',
-    transport: 'POST JSON-RPC 2.0 / SSE'
-  }));
+  server.get('/mcp', async () => mcpInfoResponse());
 };
