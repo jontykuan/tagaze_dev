@@ -6,7 +6,7 @@ A 案（Cloudflare Workers + D1 Binding）改寫在 `feature/workers-d1` 分支�
 - 分支：`feature/workers-d1`
 - 起點：`209c63f`（改寫前 `integration/quest-facility-hotfix` HEAD）
 - 終點：`a544f50`（Step 10＋三項後續實作）
-- 現況 HEAD：`f3fdd48`（其後兩 commit 只改 BOARD.md 本身，程式碼終點仍為 `a544f50`）
+- 現況 HEAD：`0c66df2`（自 `a544f50` 起的 commit 只改 BOARD.md 本身，程式碼終點仍為 `a544f50`）
 - DRAFT PR：https://github.com/jontykuan/tagaze_dev/pull/2（未 merge）
 - 產生日期：2026-12-11
 - 總計：**13 個 commits，70 個檔案（新增 37、修改 32、刪除 1）**
