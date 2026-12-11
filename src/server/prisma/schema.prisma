@@ -88,12 +88,7 @@ model Character {
   spr           Int                    @default(5)
 
   items         InventoryItem[]
-  skills        CharacterSkill[]
   gambitRules   GambitRule[]
-  completedActs CharacterActProgress[]
-  userMails     UserMail[]
-  forumPosts    ForumPost[]
-  forumReplies  ForumReply[]
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
 
@@ -128,7 +123,6 @@ model QuestAct {
   title       String
   description String?
   nodes       DialogueNode[]
-  progresses  CharacterActProgress[]
 }
 
 model DialogueNode {
@@ -156,8 +150,8 @@ model CharacterActProgress {
   actId       String
   isCompleted Boolean   @default(false)
   completedAt DateTime?
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  act         QuestAct  @relation(fields: [actId], references: [id], onDelete: Cascade)
+  // A 案第 5 步（0004）：characterId／actId 改為應用層參照，不設 FK。
+  // QuestAct 主表從未灌入 D1；Fastify／repo 亦無 FK 語意。
 
   @@unique([characterId, actId])
 }
@@ -248,9 +242,9 @@ model InventoryItem {
 model CharacterSkill {
   id          String    @id @default(uuid())
   characterId String
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
   skillId     String
   level       Int       @default(1)
+  // A 案第 5 步（0004）：characterId 改為應用層參照，不設 FK。
 }
 
 model GambitRule {
@@ -274,7 +268,6 @@ model MailMessage {
   rewardSilver Int        @default(0)
   rewardItemId String?
   createdAt    DateTime   @default(now())
-  userMails    UserMail[]
 }
 
 model UserMail {
@@ -284,8 +277,8 @@ model UserMail {
   isRead      Boolean     @default(false)
   isClaimed   Boolean     @default(false)
   claimedAt   DateTime?
-  character   Character   @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  mail        MailMessage @relation(fields: [mailId], references: [id], onDelete: Cascade)
+  // A 案第 5 步（0004）：characterId／mailId 改為應用層參照，不設 FK。
+  // mailId 是 MasterMail id（ML00001 等），不在 MailMessage 表內。
 }
 
 // ====================================================
@@ -295,7 +288,9 @@ model UserMail {
 model ForumPost {
   id               String       @id @default(uuid())
   authorId         String
-  author           Character    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  // A 案第 5 步（0004）：authorId 改為應用層參照，不設 FK。
+  // NPC 與系統作者（char_foca、NP05004、system）不是 Character 列。
+  authorName       String       @default("")
   mainBoard        String
   subBoard         String
   title            String
@@ -303,6 +298,15 @@ model ForumPost {
   postType         String
   reputationMin    Int          @default(0)
   reputationBounty Int          @default(0)
+  pushCount        Int          @default(0)
+  booCount         Int          @default(0)
+  auctionItemId    String?
+  auctionItemName  String?
+  startingBid      Int?
+  buyoutPrice      Int?
+  currentHighestBid Int?
+  highestBidderId  String?
+  highestBidderName String?
   isLocked         Boolean      @default(false)
   createdAt        DateTime     @default(now())
   replies          ForumReply[]
@@ -313,7 +317,8 @@ model ForumReply {
   postId       String
   post         ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
   authorId     String
-  author       Character @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  // A 案第 5 步（0004）：authorId 改為應用層參照，不設 FK（同 ForumPost）。
+  authorName   String    @default("")
   content      String
   bidAmount    Int?
   escrowLocked Boolean   @default(false)
@@ -321,11 +326,29 @@ model ForumReply {
 }
 
 model ChatMessage {
-  id       String   @id @default(uuid())
-  channel  String
-  senderId String
-  text     String
-  sentAt   DateTime @default(now())
+  id         String   @id @default(uuid())
+  channel    String
+  senderId   String
+  senderName String   @default("")
+  text       String
+  sentAt     DateTime @default(now())
+}
+
+// fileDb 的信件（拍賣退款／得標憑證）：characterId 直掛的獨立信件，
+// 與 MailMessage / UserMail（種子系統信）不同系統，不共用表。
+model StoredMail {
+  id          String   @id @default(uuid())
+  characterId String
+  title       String
+  content     String
+  rewardSilver Int     @default(0)
+  rewardItemId String?
+  rewardItemQty Int?
+  isRead      Boolean  @default(false)
+  isClaimed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([characterId])
 }
 
 // ====================================================

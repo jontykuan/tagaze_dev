@@ -88,7 +88,109 @@ const MIGRATIONS = [
   `ALTER TABLE "User" ADD COLUMN "passwordHash" TEXT NOT NULL DEFAULT '';
   ALTER TABLE "Character" ADD COLUMN "extraJson" TEXT NOT NULL DEFAULT '{}';
   DROP INDEX "Character_userId_key";
-  CREATE INDEX "Character_userId_idx" ON "Character"("userId");`
+  CREATE INDEX "Character_userId_idx" ON "Character"("userId");`,
+  // 0003 精簡版：只建第 5 步用到的表／欄位（欄位與 0001 + 0003 一致）。
+  `CREATE TABLE "ForumPost" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "authorId" TEXT NOT NULL,
+    "authorName" TEXT NOT NULL DEFAULT '',
+    "mainBoard" TEXT NOT NULL,
+    "subBoard" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "content" TEXT NOT NULL,
+    "postType" TEXT NOT NULL,
+    "reputationMin" INTEGER NOT NULL DEFAULT 0,
+    "reputationBounty" INTEGER NOT NULL DEFAULT 0,
+    "pushCount" INTEGER NOT NULL DEFAULT 0,
+    "booCount" INTEGER NOT NULL DEFAULT 0,
+    "auctionItemId" TEXT,
+    "auctionItemName" TEXT,
+    "startingBid" INTEGER,
+    "buyoutPrice" INTEGER,
+    "currentHighestBid" INTEGER,
+    "highestBidderId" TEXT,
+    "highestBidderName" TEXT,
+    "isLocked" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE "ForumReply" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "postId" TEXT NOT NULL,
+    "authorId" TEXT NOT NULL,
+    "authorName" TEXT NOT NULL DEFAULT '',
+    "content" TEXT NOT NULL,
+    "bidAmount" INTEGER,
+    "escrowLocked" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE "ChatMessage" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "channel" TEXT NOT NULL,
+    "senderId" TEXT NOT NULL,
+    "senderName" TEXT NOT NULL DEFAULT '',
+    "text" TEXT NOT NULL,
+    "sentAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE "StoredMail" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "characterId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "content" TEXT NOT NULL,
+    "rewardSilver" INTEGER NOT NULL DEFAULT 0,
+    "rewardItemId" TEXT,
+    "rewardItemQty" INTEGER,
+    "isRead" BOOLEAN NOT NULL DEFAULT false,
+    "isClaimed" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE "Party" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "leaderId" TEXT NOT NULL,
+    "destination" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'recruiting',
+    "captainDominantBias" TEXT NOT NULL DEFAULT 'CAUTIOUS',
+    "ruleJson" TEXT NOT NULL,
+    "membersJson" TEXT NOT NULL,
+    "pendingApplicantsJson" TEXT NOT NULL DEFAULT '[]',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
+  );
+  CREATE TABLE "MissionSession" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "partyId" TEXT NOT NULL,
+    "destination" TEXT NOT NULL,
+    "currentTick" INTEGER NOT NULL DEFAULT 0,
+    "maxTicks" INTEGER NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'in_progress',
+    "poolTokensJson" TEXT NOT NULL DEFAULT '[]',
+    "logsJson" TEXT NOT NULL DEFAULT '[]',
+    "settlementMarkersJson" TEXT,
+    "restUntil" DATETIME,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastTickAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE "CharacterActProgress" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "characterId" TEXT NOT NULL,
+    "actId" TEXT NOT NULL,
+    "isCompleted" BOOLEAN NOT NULL DEFAULT false,
+    "completedAt" DATETIME
+  );
+  CREATE UNIQUE INDEX "CharacterActProgress_characterId_actId_key" ON "CharacterActProgress"("characterId", "actId");
+  CREATE TABLE "CharacterSkill" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "characterId" TEXT NOT NULL,
+    "skillId" TEXT NOT NULL,
+    "level" INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE TABLE "UserMail" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "characterId" TEXT NOT NULL,
+    "mailId" TEXT NOT NULL,
+    "isRead" BOOLEAN NOT NULL DEFAULT false,
+    "isClaimed" BOOLEAN NOT NULL DEFAULT false,
+    "claimedAt" DATETIME
+  );`
 ];
 
 describe('D1Store', () => {
@@ -236,9 +338,133 @@ describe('D1Store', () => {
     expect(await store.getCharacterById('char_del_1')).toBeUndefined();
   });
 
-  it('forum and mail methods reject instead of returning fake success', async () => {
-    await expect(store.getPostsByBoard('all')).rejects.toThrow('not implemented');
-    await expect(store.getMailsForCharacter('char_x')).rejects.toThrow('not implemented');
-    await expect(store.sendMail({} as never)).rejects.toThrow('not implemented');
+  it('forum: seeds NPC posts on first read, round-trips posts and replies', async () => {
+    const all = await store.getPostsByBoard('all');
+    // 5 篇 NPC 歷史貼文 + 3 篇教學文；'all' 排除地下板（post_stir_1）。
+    expect(all).toHaveLength(7);
+    expect(all.some((p) => p.id === 'post_stir_1')).toBe(false);
+    const stir = await store.getPostsByBoard('stir_underground');
+    expect(stir.map((p) => p.id)).toEqual(['post_stir_1']);
+    const auction = await store.getPostById('post_auction_1');
+    expect(auction?.postType).toBe('auction');
+    expect(auction?.currentHighestBid).toBe(300);
+    expect(auction?.auctionItemId).toBe('WP01101');
+
+    await store.createPost({
+      id: 'post_test_1',
+      boardId: 'announcements',
+      authorId: 'char_x',
+      authorName: '測試者',
+      title: '測試標題',
+      content: '測試內容',
+      postType: 'general',
+      pushCount: 0,
+      booCount: 0,
+      reputationRequired: 0,
+      isLocked: false,
+      createdAt: new Date().toISOString()
+    } as never);
+    const created = await store.getPostById('post_test_1');
+    expect(created?.title).toBe('測試標題');
+    await store.addReply({
+      id: 'rep_test_1',
+      postId: 'post_test_1',
+      authorId: 'char_y',
+      authorName: '回覆者',
+      content: '回覆內容',
+      escrowLocked: false,
+      createdAt: new Date().toISOString()
+    } as never);
+    expect(await store.getReplies('post_test_1')).toHaveLength(1);
+    expect((await store.getReplies('post_guide_1')).map((r) => r.id)).toEqual(['reply_1']);
+
+    const voted = { ...(created as any), pushCount: 3 } as never;
+    await store.savePost(voted);
+    expect((await store.getPostById('post_test_1'))?.pushCount).toBe(3);
+  });
+
+  it('mail: sendMail newest-first, updateMail marks claimed', async () => {
+    await store.sendMail({
+      id: 'mail_1', characterId: 'char_m1', title: '第一封', content: 'a',
+      rewardSilver: 100, isRead: false, isClaimed: false, createdAt: '2026-01-01T00:00:00.000Z'
+    } as never);
+    await store.sendMail({
+      id: 'mail_2', characterId: 'char_m1', title: '第二封', content: 'b',
+      rewardSilver: 0, isRead: false, isClaimed: false, createdAt: '2026-01-02T00:00:00.000Z'
+    } as never);
+    const mails = await store.getMailsForCharacter('char_m1');
+    expect(mails.map((m) => m.id)).toEqual(['mail_2', 'mail_1']);
+    await store.updateMail({ ...mails[0], isRead: true, isClaimed: true });
+    const after = await store.getMailsForCharacter('char_m1');
+    expect(after[0].isClaimed).toBe(true);
+    expect(after[0].isRead).toBe(true);
+  });
+
+  it('chat: seeds the welcome message, round-trips posted messages', async () => {
+    const seeded = await store.getChatMessages();
+    expect(seeded).toHaveLength(1);
+    expect(seeded[0].id).toBe('msg_init_1');
+    await store.addChatMessage({
+      id: 'msg_test_1', channelId: 'tavern_hall', senderId: 'char_c1',
+      senderName: '測試者', content: '大家好', timestamp: new Date().toISOString()
+    });
+    const messages = await store.getChatMessages();
+    expect(messages).toHaveLength(2);
+    expect(messages[1].content).toBe('大家好');
+    expect(messages[1].channelId).toBe('tavern_hall');
+  });
+
+  it('party and mission: round-trip through D1 rows', async () => {
+    const party = {
+      id: 'party_test_1',
+      leaderId: 'char_p1',
+      destination: '綠洲外圍',
+      status: 'recruiting',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 8, requiredRoles: { vanguard: 1, scout: 1 } },
+      members: [{ characterId: 'char_p1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: new Date().toISOString() }],
+      pendingApplicants: [],
+      createdAt: new Date().toISOString()
+    } as never;
+    await store.createParty(party);
+    expect((await store.getPartyById('party_test_1'))?.destination).toBe('綠洲外圍');
+    expect(await store.listRecruitingParties()).toHaveLength(1);
+    await store.saveParty({ ...(party as any), status: 'in_mission' } as never);
+    expect(await store.listRecruitingParties()).toHaveLength(0);
+
+    await store.createMissionSession({
+      id: 'mission_test_1', partyId: 'party_test_1', destination: '綠洲外圍',
+      currentTick: 0, maxTicks: 8, status: 'in_progress',
+      poolTokensJson: '[]', logsJson: '["[開始冒險]"]',
+      createdAt: new Date().toISOString(), lastTickAt: new Date().toISOString()
+    });
+    const session = await store.getMissionSessionById('mission_test_1');
+    expect(session?.status).toBe('in_progress');
+    expect(session?.maxTicks).toBe(8);
+    await store.saveMissionSession({ ...(session as any), currentTick: 1 } as never);
+    expect((await store.getMissionSessionById('mission_test_1'))?.currentTick).toBe(1);
+  });
+
+  it('game-data state: act progress, learned skills, seed-mail state', async () => {
+    expect(await store.getCompletedActs('char_g1')).toEqual([]);
+    const completed = await store.markActCompleted('char_g1', 'act_10000_00');
+    expect(completed).toEqual(['act_10000_00']);
+    expect(await store.markActCompleted('char_g1', 'act_10000_00')).toEqual(['act_10000_00']);
+
+    await store.addLearnedSkill('char_g1', 'SK10102');
+    await store.addLearnedSkill('char_g1', 'SK10102');
+    expect(await store.getLearnedSkills('char_g1')).toEqual(['SK10102']);
+
+    const sent = await store.sendMailToCharacter('char_g1', 'ML00003');
+    expect(sent?.mailId).toBe('ML00003');
+    const again = await store.sendMailToCharacter('char_g1', 'ML00003');
+    expect(again?.id).toBe(sent?.id);
+    await store.markUserMailClaimed('char_g1', 'ML00003');
+    expect((await store.getUserMails('char_g1'))[0].isClaimed).toBe(true);
+
+    // 預設信首次領取時尚無 UserMail 列：markUserMailClaimed 須 upsert，
+    // 否則 UPDATE 命中 0 列、重複領取仍會成功。
+    await store.markUserMailClaimed('char_g1', 'ML00001');
+    const ml00001 = (await store.getUserMails('char_g1')).find((m) => m.mailId === 'ML00001');
+    expect(ml00001?.isClaimed).toBe(true);
   });
 });

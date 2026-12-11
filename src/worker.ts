@@ -2,12 +2,36 @@
 import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from './domain/config/versionConfig';
 import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
 import { D1Store } from './server/db/d1Store';
-import type { StoredCharacter } from './server/db/fileDb';
+import type { MissionSessionRow, ChatMessageRecord, UserMailRow } from './server/db/d1Store';
+import type { StoredCharacter, StoredMail, StoredPost, StoredReply } from './server/db/fileDb';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from './server/utils/cryptoAuth';
 import { issueSsoTicket, consumeSsoTicket } from './domain/auth/ssoTicketService';
-import { createCharacter, calculateDerivedStats, RACE_PROFILES } from './domain/character/character';
+import { createCharacter, calculateDerivedStats, RACE_PROFILES, ORIGIN_PROFILES } from './domain/character/character';
 import type { RaceType, Gender, BackgroundType } from './domain/character/types';
 import { generateCharacterPublicId, isNicknameAvailable } from './domain/social/characterIdGenerator';
+// [STEP5] 靜態種子資料（src/data 純 TS，無 Node API；gameDataRepo 的
+// 靜態讀取改由 worker 直接讀種子，見 buildGameDataMaps）。
+import { SEEDED_QUEST_ACTS } from './data/storyActs';
+import { SEEDED_REGIONS } from './data/regionsAndTowns';
+import { SEEDED_FACILITIES } from './data/facilitiesAndNpcs';
+import { SEEDED_COMMISSIONS } from './data/commissions';
+import { SEEDED_ITEMS } from './data/items';
+import { SEEDED_SKILLS } from './data/skills';
+import { SEEDED_MAILS, findMasterMail } from './data/mails';
+import type { MasterMail } from './data/mails';
+import { checkActionAffordance } from './domain/affordance/actionPermissionGate';
+import { formatCompressedViewport } from './domain/viewport/viewportFormatter';
+import { postChatMessage, createRateLimitTracker } from './domain/chat/chat';
+import type { RateLimitTracker } from './domain/chat/chat';
+import { PhaseTokenPool } from './domain/pool/tokenPool';
+import type { PoolToken } from './domain/pool/types';
+import { createPartyHelper, applyToPartyHelper } from './server/routes/mission';
+import type { Party, PartyRole } from './domain/mission/types';
+import { calculateFriendCapacity, canAddFriend } from './domain/social/friendCapacityEvaluator';
+import { removeFriend, acceptFriendInvite } from './domain/social/friendshipEngine';
+import { serializeCharacterCard, freezeCombatSnapshot } from './domain/social/characterCardSnapshot';
+import { deliverMail } from './domain/social/mailboxEngine';
+import type { MailItem } from './domain/social/mailboxEngine';
 
 // Step 1 scaffolding: only the three static endpoints (health / version / docs).
 // Step 2 added Static Assets routing: /api/* and /mcp keep the JSON handlers
@@ -24,6 +48,14 @@ import { generateCharacterPublicId, isNicknameAvailable } from './domain/social/
 // Handler logic mirrors src/server/routes/auth.ts and character.ts; only the
 // transport (Request/Response) and the store (fileDb/inMemoryDb -> D1Store)
 // changed. Deviations from the Fastify originals are marked [STEP4] below.
+//
+// Step 5 added the remaining routes (same pattern; deviations marked
+// [STEP5]): agentAuth 1, gameData 20, forum 12, chat 2 (+ events/vote 501),
+// mission 6 (+ tick 501), social 10, telemetry 1, story/status 1.
+// /mcp (step 8) and /ws (step 6) are intentionally untouched.
+// Endpoints that depend on live shared in-memory state (mission tick,
+// incident voting) return 501 with an explicit message instead of fake
+// success; the Durable Objects step owns them.
 //
 // Fidelity notes vs src/server/index.ts (Fastify):
 // - CORS headers are set on every response, including OPTIONS, 404s and assets.
@@ -49,6 +81,10 @@ export interface Env {
   ASSETS: {
     fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
   };
+  // [STEP5] Agent 開發者金鑰（逗號分隔），對應 Fastify 的
+  // process.env.VALID_AGENT_KEYS。Worker 沒有 NODE_ENV=test 的示範金鑰
+  // 預設值；未設定時 agent-login 一律 401（見 routeAgentAuth）。
+  VALID_AGENT_KEYS?: string;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -190,6 +226,26 @@ export default {
     if (authRes) return authRes;
     const charRes = await routeCharacter(request, env, url, extraHeaders);
     if (charRes) return charRes;
+
+    // Step 5: remaining routes (D1-backed). Same null convention.
+    if (request.method === 'GET' && path === '/api/story/status') {
+      const res = jsonResponse({ act: 1, location: '聖都醫務室', npc: ['希魯魯', '貝加', '巴尼'] }, 200, extraHeaders);
+      return res;
+    }
+    const agentAuthRes = await routeAgentAuth(request, env, extraHeaders);
+    if (agentAuthRes) return agentAuthRes;
+    const gameRes = await routeGameData(request, env, url, extraHeaders);
+    if (gameRes) return gameRes;
+    const forumRes = await routeForum(request, env, url, extraHeaders);
+    if (forumRes) return forumRes;
+    const chatRes = await routeChat(request, env, url, extraHeaders);
+    if (chatRes) return chatRes;
+    const missionRes = await routeMission(request, env, url, extraHeaders);
+    if (missionRes) return missionRes;
+    const socialRes = await routeSocial(request, env, url, extraHeaders);
+    if (socialRes) return socialRes;
+    const telemetryRes = await routeTelemetry(request, env, extraHeaders);
+    if (telemetryRes) return telemetryRes;
 
     // /bbs and /forum serve the bbs.html asset. The assets binding only
     // matches exact paths, so /bbs would not resolve to bbs.html on its own.
@@ -701,6 +757,1626 @@ async function routeCharacter(
         extraHeaders
       );
     }
+  }
+
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: remaining routes (D1-backed)
+// Ported from src/server/routes/agentAuth.ts, gameData.ts, forum.ts,
+// chat.ts, mission.ts, social.ts, telemetry.ts and src/server/index.ts
+// (GET /api/story/status). Handler logic mirrors the Fastify originals;
+// only the transport (Request/Response) and the store changed
+// (fileDb/inMemoryDb/gameDataRepo -> D1Store + SEEDED_* static data).
+// Deviations are marked [STEP5].
+// ---------------------------------------------------------------------------
+
+// [STEP5] BOARDS 逐字複製自 src/server/routes/forum.ts。不能直接 import
+// 該檔：它在執行期 import fileDb（fs），會拖進 workerd bundle。
+const BOARDS: Array<{
+  id: string;
+  name: string;
+  isUnderground: boolean;
+  subBoards?: Array<{ id: string; name: string }>;
+}> = [
+  {
+    id: 'announcements',
+    name: '官方公告',
+    isUnderground: false,
+    subBoards: [
+      { id: 'sys_announcement', name: '系統公告' },
+      { id: 'bug_report', name: '異常回報' },
+      { id: 'wish_pool', name: '許願池' }
+    ]
+  },
+  { id: 'main_story', name: '任務劇情', isUnderground: false },
+  { id: 'skill_analysis', name: '技能解析', isUnderground: false },
+  { id: 'commission_config', name: '委託配置', isUnderground: false },
+  {
+    id: 'base_commissions',
+    name: '據點委託',
+    isUnderground: false,
+    subBoards: [
+      { id: 'ankala_city', name: '聖都安迦羅' },
+      { id: 'sios_oasis', name: '希歐司綠洲' },
+      { id: 'qiluya_fortress', name: '森之城寨祈魯雅' }
+    ]
+  },
+  { id: 'gear_items', name: '裝備道具', isUnderground: false },
+  { id: 'character_lore', name: '人物角色', isUnderground: false },
+  {
+    id: 'party_commissions',
+    name: '組隊委託',
+    isUnderground: false,
+    subBoards: [
+      { id: 'recruit', name: '隊伍招募' },
+      { id: 'incidents', name: '隨機事件' }
+    ]
+  },
+  { id: 'clan_recruit', name: '氏族招募', isUnderground: false },
+  { id: 'auction_bids', name: '拍賣競標', isUnderground: false },
+  { id: 'stir_underground', name: '斯提爾', isUnderground: true }
+];
+
+// --- Shared helpers ---
+
+function charDisplayName(char: StoredCharacter): string {
+  return char.playerName || (char as { name?: string }).name || '';
+}
+
+function charFlags(char: StoredCharacter): Record<string, unknown> {
+  return ((char as unknown as { flags?: Record<string, unknown> }).flags ?? {}) as Record<string, unknown>;
+}
+
+/** social.ts findCharByIdOrHash：先按 id 查，否則掃全部角色比對 hashId。 */
+async function findCharByIdOrHash(store: D1Store, idOrHash: string): Promise<StoredCharacter | undefined> {
+  if (!idOrHash) return undefined;
+  const byId = await store.getCharacterById(idOrHash);
+  if (byId) return byId;
+  const all = await store.getAllCharacters();
+  return all.find((c) => (c as { hashId?: string }).hashId === idOrHash || c.id === idOrHash);
+}
+
+/** gameDataRepo 的靜態 Map 語意：id 與 canonicalId／legacyId／slug 皆為鍵，getAll* 回傳 values（含別名重複項）。 */
+interface GameDataMaps {
+  acts: Map<string, any>;
+  regions: Map<string, any>;
+  facilities: Map<string, any>;
+  commissions: Map<string, any>;
+  items: Map<string, any>;
+  skills: Map<string, any>;
+  mails: Map<string, any>;
+}
+
+let gameDataMaps: GameDataMaps | null = null;
+
+function buildGameDataMaps(): GameDataMaps {
+  if (gameDataMaps) return gameDataMaps;
+  const acts = new Map<string, any>();
+  for (const a of SEEDED_QUEST_ACTS as any[]) acts.set(a.id, a);
+  const regions = new Map<string, any>();
+  for (const r of SEEDED_REGIONS as any[]) regions.set(r.id, r);
+  const facilities = new Map<string, any>();
+  for (const f of SEEDED_FACILITIES as any[]) facilities.set(f.id, f);
+  const commissions = new Map<string, any>();
+  for (const c of SEEDED_COMMISSIONS as any[]) commissions.set(c.id, c);
+  const items = new Map<string, any>();
+  for (const i of SEEDED_ITEMS as any[]) {
+    items.set(i.id, i);
+    if (i.canonicalId) items.set(i.canonicalId, i);
+  }
+  const skills = new Map<string, any>();
+  for (const s of SEEDED_SKILLS as any[]) {
+    skills.set(s.id, s);
+    if (s.legacyId) skills.set(s.legacyId, s);
+  }
+  const mails = new Map<string, any>();
+  for (const m of SEEDED_MAILS as any[]) {
+    mails.set(m.id, m);
+    if (m.canonicalId) mails.set(m.canonicalId, m);
+    if (m.slug) mails.set(m.slug, m);
+  }
+  gameDataMaps = { acts, regions, facilities, commissions, items, skills, mails };
+  return gameDataMaps;
+}
+
+/** Character.extraJson 內的背包（InventoryItemRecord 形狀，見 repository.ts）。 */
+interface InventoryItemRecord {
+  id: string;
+  characterId: string;
+  itemId: string;
+  quantity: number;
+  isEquipped: boolean;
+  equippedSlot: string | null;
+  item: any;
+}
+
+function getCharacterInventory(char: StoredCharacter): InventoryItemRecord[] {
+  const inv = (char as { inventory?: unknown }).inventory;
+  return Array.isArray(inv) ? (inv as InventoryItemRecord[]) : [];
+}
+
+/** repository.addItemToInventory：同 itemId 且未裝備者合併數量，否則新增一筆；寫回角色 extraJson。 */
+async function addItemToCharacterInventory(
+  store: D1Store,
+  char: StoredCharacter,
+  itemId: string,
+  quantity: number
+): Promise<InventoryItemRecord> {
+  const maps = buildGameDataMaps();
+  const itemDef = maps.items.get(itemId);
+  if (!itemDef) throw new Error(`Item ${itemId} not found`);
+  const inv = getCharacterInventory(char);
+  const existing = inv.find((i) => (i.itemId === itemId || i.itemId === itemDef.id) && !i.isEquipped);
+  if (existing) {
+    existing.quantity += quantity;
+    await store.saveCharacter(char);
+    return existing;
+  }
+  const record: InventoryItemRecord = {
+    id: `inv_${itemId}_${Date.now()}`,
+    characterId: char.id,
+    itemId,
+    quantity,
+    isEquipped: false,
+    equippedSlot: null,
+    item: itemDef
+  };
+  inv.push(record);
+  (char as { inventory?: unknown }).inventory = inv;
+  await store.saveCharacter(char);
+  return record;
+}
+
+// --- agentAuth: POST /api/auth/agent-login ---
+
+async function routeAgentAuth(
+  request: Request,
+  env: Env,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (request.method !== 'POST' || url.pathname !== '/api/auth/agent-login') return null;
+  const body = await readJsonBody(request);
+  const apiKey = body?.apiKey as string | undefined;
+  const modelName = body?.modelName as string | undefined;
+  // [STEP5] Fastify 版在 NODE_ENV=test 時預設三把示範金鑰；Worker 沒有
+  // test 模式，金鑰只吃 env.VALID_AGENT_KEYS（部署時以 secret 設定）。
+  // 未設定時任何金鑰皆 401；示範金鑰絕不寫死進程式碼。
+  const validKeys = new Set(
+    (env.VALID_AGENT_KEYS ?? '')
+      .split(',')
+      .map((k) => k.trim())
+      .filter(Boolean)
+  );
+  if (!apiKey || !validKeys.has(apiKey)) {
+    return jsonResponse({ error: '無效的 Agent 開發者金鑰 (AGENT_KEY)' }, 401, extraHeaders);
+  }
+  const agentUserId = `agent_user_${apiKey.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  const token = `agent_jwt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  return jsonResponse(
+    {
+      success: true,
+      token,
+      user: {
+        id: agentUserId,
+        isAgent: true,
+        modelName: modelName || 'Autonomous-Agent',
+        characterIds: []
+      }
+    },
+    200,
+    extraHeaders
+  );
+}
+
+// --- telemetry: POST /api/telemetry/error ---
+
+async function routeTelemetry(
+  request: Request,
+  env: Env,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (request.method !== 'POST' || url.pathname !== '/api/telemetry/error') return null;
+  // [STEP5] Fastify 版以 fs.appendFileSync 寫 data/logs/client_errors.log；
+  // Worker 無檔案系統，改以 console.log 保留同等內容（Workers Logs 可查），
+  // 是否寫入 D1 telemetry 表由第 5／6 步決定（同 auditLogger 的處理）。
+  const body = (await readJsonBody(request)) ?? {};
+  console.log(`[TELEMETRY] ${JSON.stringify({ timestamp: new Date().toISOString(), ...body })}`);
+  return jsonResponse({ success: true }, 200, extraHeaders);
+}
+
+// --- gameData: 20 endpoints (src/server/routes/gameData.ts) ---
+//
+// 靜態讀取走 SEEDED_*（buildGameDataMaps，含別名鍵）；每角色可變狀態
+// 走 D1：完成章節／習得技能／種子信狀態用既有表（見 D1Store），背包與
+// 支線進度走 Character.extraJson（inventory／sideQuests 鍵）。
+
+async function routeGameData(
+  request: Request,
+  env: Env,
+  url: URL,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const path = url.pathname;
+  const method = request.method;
+  if (!path.startsWith('/api/game/')) return null;
+  const store = new D1Store(env.DB);
+  const maps = buildGameDataMaps();
+  const segments = path.split('/').filter(Boolean); // ['api','game',...]
+
+  // GET /api/game/races
+  if (method === 'GET' && path === '/api/game/races') {
+    return jsonResponse(
+      {
+        success: true,
+        count: Object.keys(RACE_PROFILES).length,
+        races: Object.entries(RACE_PROFILES).map(([key, profile]) => ({
+          id: key,
+          name: profile.name,
+          description: profile.description,
+          baseAttributes: profile.baseAttributes,
+          proficiencyBonus: profile.proficiencyBonus,
+          proficiencyCategory: profile.proficiencyCategory,
+          chapter3SkillDirection: profile.chapter3SkillDirection
+        }))
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // GET /api/game/origins
+  if (method === 'GET' && path === '/api/game/origins') {
+    return jsonResponse(
+      {
+        success: true,
+        count: Object.keys(ORIGIN_PROFILES).length,
+        origins: Object.entries(ORIGIN_PROFILES).map(([key, profile]) => ({
+          id: key,
+          name: profile.name,
+          openingNarrative: profile.openingNarrative
+        }))
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // GET /api/game/affordances?location=&actId=
+  if (method === 'GET' && path === '/api/game/affordances') {
+    const location = url.searchParams.get('location') || 'ankala_city';
+    return jsonResponse(
+      {
+        success: true,
+        currentLocation: location,
+        semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
+        availableActions: [
+          { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '由鍛造大師佛卡主持，提供裝備修理、重鑄強化與防具鍛造服事。' },
+          { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
+          { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
+          { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
+          { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
+          { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
+        ]
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // POST /api/game/action (semantic scoped action gate)
+  if (method === 'POST' && path === '/api/game/action') {
+    const body = (await readJsonBody(request)) ?? {};
+    const action = (body.action as string | undefined) ?? '';
+    const allowedActions = [
+      'tab:story', 'tab:action', 'tab:party', 'tab:forum',
+      'facility:blacksmith', 'facility:tavern', 'facility:training_ground', 'facility:infirmary',
+      'choose:1', 'choose:2'
+    ];
+    // [STEP5] Fastify 版以 createActionGateMiddleware 作 preHandler；Worker
+    // 無 Fastify reply，直接呼叫同一 domain 函式 checkActionAffordance，
+    // 拒絕時回同一 403 payload（含 formatCompressedViewport 的 viewport）。
+    const gateRes = checkActionAffordance(action, allowedActions);
+    if (!gateRes.allowed) {
+      return jsonResponse(
+        {
+          error: 'ACTION_NOT_AFFORDED',
+          message: '[拒絕] 當前狀態無法執行該操作。',
+          viewport: formatCompressedViewport({
+            statusText: `冒險者: ${(body.characterId as string | undefined) || '預設'} | 狀態正常`,
+            locationText: '聖都安迦羅 - 中央廣場',
+            dialogueText: '無對話',
+            ircLines: [],
+            actionList: allowedActions
+          })
+        },
+        403,
+        extraHeaders
+      );
+    }
+    return jsonResponse(
+      { success: true, action, message: `[ACTION_EXECUTED] 動作 ${action} 執行完成。` },
+      200,
+      extraHeaders
+    );
+  }
+
+  // GET /api/game/acts
+  if (method === 'GET' && path === '/api/game/acts') {
+    const acts = Array.from(maps.acts.values());
+    return jsonResponse({ success: true, count: acts.length, acts }, 200, extraHeaders);
+  }
+
+  // GET /api/game/acts/:actId
+  if (method === 'GET' && segments.length === 4 && segments[2] === 'acts') {
+    const act = maps.acts.get(decodeURIComponent(segments[3]));
+    if (!act) return jsonResponse({ success: false, message: 'Act not found' }, 404, extraHeaders);
+    return jsonResponse({ success: true, act }, 200, extraHeaders);
+  }
+
+  // POST /api/game/acts/complete
+  if (method === 'POST' && path === '/api/game/acts/complete') {
+    const body = await readJsonBody(request);
+    const characterId = body?.characterId as string | undefined;
+    const actId = body?.actId as string | undefined;
+    if (!characterId || !actId) {
+      return jsonResponse({ success: false, message: 'Missing characterId or actId' }, 400, extraHeaders);
+    }
+    const completed = await store.markActCompleted(characterId, actId);
+    // repository.markActCompleted：完成序章（act_10000_05）時寄公會祝賀信 ML00003。
+    if (actId === 'act_10000_05') {
+      await store.sendMailToCharacter(characterId, 'ML00003');
+    }
+    return jsonResponse({ success: true, completedActs: completed }, 200, extraHeaders);
+  }
+
+  // GET /api/game/regions
+  if (method === 'GET' && path === '/api/game/regions') {
+    const regions = Array.from(maps.regions.values());
+    return jsonResponse({ success: true, count: regions.length, regions }, 200, extraHeaders);
+  }
+
+  // GET /api/game/regions/:regionId
+  if (method === 'GET' && segments.length === 4 && segments[2] === 'regions') {
+    const region = maps.regions.get(decodeURIComponent(segments[3]));
+    if (!region) return jsonResponse({ success: false, message: 'Region not found' }, 404, extraHeaders);
+    return jsonResponse({ success: true, region }, 200, extraHeaders);
+  }
+
+  // GET /api/game/facilities?regionId=
+  if (method === 'GET' && path === '/api/game/facilities') {
+    const regionId = url.searchParams.get('regionId') || undefined;
+    const all = Array.from(maps.facilities.values());
+    const facilities = regionId ? all.filter((f) => f.regionId === regionId) : all;
+    return jsonResponse({ success: true, count: facilities.length, facilities }, 200, extraHeaders);
+  }
+
+  // GET /api/game/commissions?regionId=
+  if (method === 'GET' && path === '/api/game/commissions') {
+    const regionId = url.searchParams.get('regionId') || undefined;
+    const all = Array.from(maps.commissions.values());
+    const commissions = regionId ? all.filter((c) => c.regionId === regionId) : all;
+    return jsonResponse({ success: true, count: commissions.length, commissions }, 200, extraHeaders);
+  }
+
+  // GET /api/game/items
+  if (method === 'GET' && path === '/api/game/items') {
+    const items = Array.from(maps.items.values());
+    return jsonResponse({ success: true, count: items.length, items }, 200, extraHeaders);
+  }
+
+  // GET /api/game/inventory/:characterId
+  if (method === 'GET' && segments.length === 4 && segments[2] === 'inventory') {
+    const char = await store.getCharacterById(decodeURIComponent(segments[3]));
+    // [STEP5] Fastify 版 repo 對任何 characterId 都回空背包（不查角色存在）；
+    // Worker 的背包存在角色 extraJson，角色不存在時同樣回空陣列。
+    const inventory = char ? getCharacterInventory(char) : [];
+    return jsonResponse({ success: true, count: inventory.length, inventory }, 200, extraHeaders);
+  }
+
+  // POST /api/game/shop/buy
+  if (method === 'POST' && path === '/api/game/shop/buy') {
+    const body = await readJsonBody(request);
+    const characterId = body?.characterId as string | undefined;
+    const itemId = body?.itemId as string | undefined;
+    const quantity = (body?.quantity as number | undefined) ?? 1;
+    if (!characterId || !itemId) {
+      return jsonResponse({ success: false, message: 'Missing parameters' }, 400, extraHeaders);
+    }
+    const item = maps.items.get(itemId);
+    if (!item) return jsonResponse({ success: false, message: `[系統] 找不到 [${itemId}]。` }, 404, extraHeaders);
+    const char = await store.getCharacterById(characterId);
+    // [STEP5] Fastify 版 repo 不查角色存在；Worker 的背包存在角色列上，
+    // 角色不存在無法持久化，故 404（偏差，見回報）。
+    if (!char) return jsonResponse({ success: false, message: '角色不存在。' }, 404, extraHeaders);
+    // [STEP5] 注意：Fastify 版買物不扣銀幣、不檢查餘額，只回 totalPrice；
+    // 此處忠實移植，不扣款。
+    const record = await addItemToCharacterInventory(store, char, itemId, quantity);
+    return jsonResponse({ success: true, boughtItem: record, totalPrice: item.priceSilver * quantity }, 200, extraHeaders);
+  }
+
+  // GET /api/game/skills
+  if (method === 'GET' && path === '/api/game/skills') {
+    const skills = Array.from(maps.skills.values());
+    return jsonResponse({ success: true, count: skills.length, skills }, 200, extraHeaders);
+  }
+
+  // POST /api/game/skills/train
+  if (method === 'POST' && path === '/api/game/skills/train') {
+    const body = await readJsonBody(request);
+    const characterId = body?.characterId as string | undefined;
+    const skillId = body?.skillId as string | undefined;
+    if (!characterId || !skillId) {
+      return jsonResponse({ success: false, message: 'Missing parameters' }, 400, extraHeaders);
+    }
+    const skill = maps.skills.get(skillId);
+    if (!skill) return jsonResponse({ success: false, message: '技能不存在' }, 200, extraHeaders);
+    await store.addLearnedSkill(characterId, skillId);
+    return jsonResponse({ success: true, message: `成功習得【${skill.name}】！` }, 200, extraHeaders);
+  }
+
+  // GET /api/game/sidequests/:characterId/:questId
+  if (method === 'GET' && segments.length === 5 && segments[2] === 'sidequests') {
+    const char = await store.getCharacterById(decodeURIComponent(segments[3]));
+    const questId = decodeURIComponent(segments[4]);
+    const sideQuests = ((char as unknown as { sideQuests?: Record<string, any> } | null)?.sideQuests ?? {}) as Record<string, any>;
+    return jsonResponse({ success: true, progress: sideQuests[questId] ?? null }, 200, extraHeaders);
+  }
+
+  // POST /api/game/sidequests/advance
+  if (method === 'POST' && path === '/api/game/sidequests/advance') {
+    const body = await readJsonBody(request);
+    const characterId = body?.characterId as string | undefined;
+    const questId = body?.questId as string | undefined;
+    const nextStage = body?.nextStage as number | undefined;
+    const variables = (body?.variables as Record<string, any> | undefined) ?? {};
+    if (!characterId || !questId) {
+      return jsonResponse({ success: false, message: 'Missing parameters' }, 400, extraHeaders);
+    }
+    const char = await store.getCharacterById(characterId);
+    // [STEP5] Fastify 版 repo 不查角色存在；Worker 的支線進度存在角色
+    // extraJson，角色不存在無法持久化，故 404（偏差，見回報）。
+    if (!char) return jsonResponse({ success: false, message: '角色不存在。' }, 404, extraHeaders);
+    const sideQuests = (((char as unknown as { sideQuests?: Record<string, any> }).sideQuests ?? {}) as Record<string, any>);
+    const currentProg = sideQuests[questId] || {
+      characterId,
+      questId,
+      currentStage: 0,
+      isCompleted: false,
+      isPaused: false,
+      status: 'ACTIVE',
+      completedMilestones: [],
+      variables: {},
+      updatedAt: Date.now()
+    };
+    currentProg.currentStage = nextStage;
+    currentProg.variables = { ...currentProg.variables, ...variables };
+    currentProg.updatedAt = Date.now();
+    sideQuests[questId] = currentProg;
+    (char as unknown as { sideQuests?: Record<string, any> }).sideQuests = sideQuests;
+    await store.saveCharacter(char);
+    return jsonResponse({ success: true, progress: currentProg }, 200, extraHeaders);
+  }
+
+  // GET /api/game/mails/:characterId
+  if (method === 'GET' && segments.length === 4 && segments[2] === 'mails') {
+    const characterId = decodeURIComponent(segments[3]);
+    const mails = await buildGameMailList(store, characterId);
+    return jsonResponse({ success: true, count: mails.length, mails }, 200, extraHeaders);
+  }
+
+  // POST /api/game/mails/claim
+  if (method === 'POST' && path === '/api/game/mails/claim') {
+    const body = await readJsonBody(request);
+    const characterId = body?.characterId as string | undefined;
+    const mailId = body?.mailId as string | undefined;
+    if (!characterId || !mailId) {
+      return jsonResponse({ success: false, message: 'Missing characterId or mailId' }, 400, extraHeaders);
+    }
+    const mails = await buildGameMailList(store, characterId);
+    const target = mails.find(
+      (m) => m.mailId === mailId || (m.mail as any)?.slug === mailId || m.mail?.canonicalId === mailId || m.id === mailId
+    );
+    if (!target || target.isClaimed) {
+      return jsonResponse({ success: false, message: '[信箱] 信件不存在或附件已領取。' }, 400, extraHeaders);
+    }
+    // 標記已領：StoredMail 走 StoredMail 表；種子系統信走 UserMail 表。
+    const storedMails = await store.getMailsForCharacter(characterId);
+    const stored = storedMails.find((m) => m.id === target.id);
+    if (stored) {
+      stored.isClaimed = true;
+      stored.isRead = true;
+      await store.updateMail(stored);
+    } else {
+      await store.markUserMailClaimed(characterId, target.mailId);
+    }
+    // [STEP5] Fastify 版只把附件物品加入背包，不把 rewardSilver 記入角色
+    // 銀幣；此處忠實移植，不加銀幣。
+    const items: string[] = [];
+    const char = await store.getCharacterById(characterId);
+    for (const itemId of target.mail.rewardItemIds ?? []) {
+      if (char) {
+        try {
+          await addItemToCharacterInventory(store, char, itemId, 1);
+        } catch {
+          // repository.claimMailReward 在物品不存在時會 throw；此處沿用
+          // Fastify 行為的反向寬容：未知附件物品跳過，不讓領取失敗。
+        }
+      }
+      items.push(itemId);
+    }
+    return jsonResponse({ success: true, rewardSilver: target.mail.rewardSilver, rewardItems: items }, 200, extraHeaders);
+  }
+
+  return null;
+}
+
+/**
+ * repository.getMailsForCharacter 的合併語意：
+ * - 種子系統信（UserMail 列；ML00001 新人信為預設，尚無列時現場合成）；
+ * - fileDb 信件（StoredMail 列）以 unshift 逐一插到列表前端——
+ *   迭代順序為新到舊、逐一 unshift 的結果是最舊的在最前，故此處
+ *   反轉 StoredMail 的新到舊排序後接在種子信之前。
+ * 回傳的 UserMailRecord 形狀與 repository.ts 一致。
+ */
+async function buildGameMailList(
+  store: D1Store,
+  characterId: string
+): Promise<Array<{ id: string; characterId: string; mailId: string; isRead: boolean; isClaimed: boolean; claimedAt: string | null; mail: MasterMail }>> {
+  const userMails: UserMailRow[] = await store.getUserMails(characterId);
+  const list: Array<{ id: string; characterId: string; mailId: string; isRead: boolean; isClaimed: boolean; claimedAt: string | null; mail: MasterMail }> = [];
+  const ml00001 = findMasterMail('ML00001');
+  const hasDefault = userMails.some((m) => m.mailId === 'ML00001');
+  if (!hasDefault && ml00001) {
+    list.push({
+      id: `umail_01_${characterId}`,
+      characterId,
+      mailId: 'ML00001',
+      isRead: false,
+      isClaimed: false,
+      claimedAt: null,
+      mail: ml00001
+    });
+  }
+  for (const um of userMails) {
+    const def = findMasterMail(um.mailId);
+    if (!def) continue;
+    list.push({
+      id: um.id,
+      characterId: um.characterId,
+      mailId: um.mailId,
+      isRead: um.isRead,
+      isClaimed: um.isClaimed,
+      claimedAt: um.claimedAt,
+      mail: def
+    });
+  }
+  const storedMails = await store.getMailsForCharacter(characterId);
+  const storedMapped = storedMails.map((fm) => ({
+    id: fm.id,
+    characterId: fm.characterId,
+    mailId: fm.id,
+    isRead: fm.isRead,
+    isClaimed: fm.isClaimed,
+    claimedAt: fm.isClaimed ? fm.createdAt : null,
+    mail: {
+      id: fm.id,
+      canonicalId: fm.id,
+      slug: fm.id,
+      title: fm.title,
+      subject: fm.title,
+      sender: '公會拍賣所',
+      recipient: '冒險者',
+      category: 'SYSTEM',
+      content: fm.content,
+      attachedItemId: fm.rewardItemId,
+      rewardItemIds: fm.rewardItemId ? [fm.rewardItemId] : [],
+      rewardSilver: fm.rewardSilver || 0,
+      isClaimable: Boolean(fm.rewardSilver || fm.rewardItemId)
+    } as unknown as MasterMail
+  }));
+  // 見上方註解：逐一 unshift 的結果是 StoredMail 最舊者在最前。
+  return [...storedMapped.reverse(), ...list];
+}
+
+// --- forum: 12 endpoints (src/server/routes/forum.ts) ---
+//
+// 論壇與冒險走同一個 D1 binding（K 已確認；「同步運作」指共用同一個
+// store 和角色身份，不是冒險自動發文到論壇——本步不加任何自動發文邏輯）。
+// [STEP5] 注意：拍賣出價→鎖定銀幣→結算在 Fastify 是單一行程內的循序
+// 寫入；Worker 多 isolate 下併發出價可能交錯（見範圍調查第 7 節不確定
+// 點 2）。本步忠實移植循序邏輯，不回假成功；序列化需第 6 步 DO 或
+// D1 batch 處理，見回報。
+
+async function routeForum(
+  request: Request,
+  env: Env,
+  url: URL,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const path = url.pathname;
+  const method = request.method;
+  if (!path.startsWith('/api/forum/') && !path.startsWith('/api/bbs')) return null;
+  const store = new D1Store(env.DB);
+  const segments = path.split('/').filter(Boolean); // ['api','forum',...] 或 ['api','bbs',...]
+
+  const hasStirKeyFor = async (characterId?: string): Promise<boolean> => {
+    const stirToken = request.headers.get('x-stir-token');
+    if (stirToken) return true;
+    if (!characterId) return false;
+    const char = await store.getCharacterById(characterId);
+    const flags = char ? charFlags(char) : {};
+    return Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+  };
+
+  // 1. GET /api/forum/boards, /api/forum/topics, /api/bbs, /api/bbs/topics
+  if (
+    method === 'GET' &&
+    ((segments.length === 3 && segments[0] === 'api' && segments[1] === 'forum' && (segments[2] === 'boards' || segments[2] === 'topics')) ||
+      (segments.length === 3 && segments[0] === 'api' && segments[1] === 'bbs' && (segments[2] === 'topics')) ||
+      (segments.length === 2 && segments[0] === 'api' && segments[1] === 'bbs'))
+  ) {
+    const charId = url.searchParams.get('characterId') || undefined;
+    const hasStirKey = await hasStirKeyFor(charId);
+    const availableBoards = BOARDS.filter((b) => !b.isUnderground || (b.isUnderground && hasStirKey));
+    return jsonResponse(
+      {
+        boards: availableBoards,
+        hint: '請使用 GET /api/forum/boards/:boardId/posts 查看特定看板的文章列表。'
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // 2. GET /api/forum/boards/:boardId/posts
+  if (method === 'GET' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'boards' && segments[4] === 'posts') {
+    const boardId = decodeURIComponent(segments[3]);
+    const characterId = url.searchParams.get('characterId') || undefined;
+    const subBoardId = url.searchParams.get('subBoardId') || undefined;
+    if (boardId === 'stir_underground') {
+      const hasStirKey = await hasStirKeyFor(characterId);
+      if (!hasStirKey) {
+        return jsonResponse({ error: 'Not Found', message: 'Board not found' }, 404, extraHeaders);
+      }
+    }
+    const posts = await store.getPostsByBoard(boardId, subBoardId);
+    return jsonResponse({ posts }, 200, extraHeaders);
+  }
+
+  // 3. GET /api/forum/posts/:postId
+  if (method === 'GET' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts') {
+    const postId = decodeURIComponent(segments[3]);
+    const post = await store.getPostById(postId);
+    if (!post) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    const replies = await store.getReplies(postId);
+    return jsonResponse({ post, replies }, 200, extraHeaders);
+  }
+
+  // 4. POST /api/forum/posts
+  if (method === 'POST' && path === '/api/forum/posts') {
+    const body = (await readJsonBody(request)) ?? {};
+    const { boardId, subBoardId, authorId, authorName, title, content } = body as {
+      boardId?: string;
+      subBoardId?: string;
+      authorId?: string;
+      authorName?: string;
+      title?: string;
+      content?: string;
+    };
+    if (!title || !content || !boardId) {
+      return jsonResponse({ error: 'Bad Request', message: '標題、內容與板塊不可為空。' }, 400, extraHeaders);
+    }
+    if (boardId === 'stir_underground') {
+      const char = authorId ? await store.getCharacterById(authorId) : undefined;
+      const flags = char ? charFlags(char) : {};
+      const hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+      if (!hasStirKey) {
+        return jsonResponse({ error: 'Forbidden', message: '無權在此地下機密板發文。' }, 403, extraHeaders);
+      }
+    }
+    const postType = ((body as { postType?: StoredPost['postType'] }).postType || 'general') as StoredPost['postType'];
+    if (postType === 'auction') {
+      const seller = authorId ? await store.getCharacterById(authorId) : undefined;
+      const auctionItemId = (body as { auctionItemId?: string }).auctionItemId;
+      if (seller && Array.isArray(seller.inventory) && seller.inventory.length > 0 && auctionItemId) {
+        const itemIdx = seller.inventory.findIndex((it: any) =>
+          typeof it === 'string' ? it === auctionItemId : (it?.id === auctionItemId || it?.itemId === auctionItemId)
+        );
+        if (itemIdx === -1) {
+          return jsonResponse({ error: 'Bad Request', message: '賣家未持有該拍賣物品，無法發起拍賣標單。' }, 400, extraHeaders);
+        }
+        seller.inventory.splice(itemIdx, 1);
+        await store.saveCharacter(seller);
+      }
+    }
+    const newPost: StoredPost = {
+      id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      boardId,
+      subBoardId,
+      authorId: authorId as string,
+      authorName: authorName as string,
+      title: title as string,
+      content: content as string,
+      postType,
+      pushCount: 0,
+      booCount: 0,
+      reputationRequired: (body as { reputationRequired?: number }).reputationRequired || 0,
+      auctionItemId: (body as { auctionItemId?: string }).auctionItemId,
+      auctionItemName: (body as { auctionItemName?: string }).auctionItemName,
+      startingBid: (body as { startingBid?: number }).startingBid,
+      buyoutPrice: (body as { buyoutPrice?: number }).buyoutPrice
+        ? Number((body as { buyoutPrice?: number }).buyoutPrice)
+        : undefined,
+      currentHighestBid: (body as { startingBid?: number }).startingBid,
+      highestBidderId: undefined,
+      highestBidderName: undefined,
+      isLocked: false,
+      createdAt: new Date().toISOString()
+    };
+    await store.createPost(newPost);
+    return jsonResponse({ success: true, post: newPost }, 200, extraHeaders);
+  }
+
+  // 5. POST /api/forum/posts/:postId/reply
+  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'reply') {
+    const postId = decodeURIComponent(segments[3]);
+    const body = (await readJsonBody(request)) ?? {};
+    const { authorId, authorName, content } = body as { authorId?: string; authorName?: string; content?: string };
+    const post = await store.getPostById(postId);
+    if (!post) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    if (post.isLocked) {
+      return jsonResponse({ error: 'Bad Request', message: '文章已被結案鎖定，無法回覆。' }, 400, extraHeaders);
+    }
+    const newReply: StoredReply = {
+      id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      postId,
+      authorId: authorId as string,
+      authorName: authorName as string,
+      content: content as string,
+      escrowLocked: false,
+      createdAt: new Date().toISOString()
+    };
+    await store.addReply(newReply);
+    return jsonResponse({ success: true, reply: newReply }, 200, extraHeaders);
+  }
+
+  // 6. POST /api/forum/posts/:postId/bid (Auction Escrow)
+  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'bid') {
+    const postId = decodeURIComponent(segments[3]);
+    const body = (await readJsonBody(request)) ?? {};
+    const { bidderId, bidderName, bidAmount } = body as { bidderId?: string; bidderName?: string; bidAmount?: number };
+    const post = await store.getPostById(postId);
+    if (!post || post.postType !== 'auction') {
+      return jsonResponse({ error: 'Bad Request', message: '非有效的拍賣標單。' }, 400, extraHeaders);
+    }
+    if (post.isLocked) {
+      return jsonResponse({ error: 'Bad Request', message: '此拍賣已結標或已鎖定。' }, 400, extraHeaders);
+    }
+    if (post.authorId === bidderId) {
+      return jsonResponse({ error: 'Bad Request', message: '賣家不能競標自己的物品。' }, 400, extraHeaders);
+    }
+    const currentBid = post.currentHighestBid || post.startingBid || 0;
+    if ((bidAmount ?? 0) <= currentBid) {
+      return jsonResponse({ error: 'Bad Request', message: `出價必須嚴格大於目前最高標價 (${currentBid} 銀幣)。` }, 400, extraHeaders);
+    }
+    const bidder = bidderId ? await store.getCharacterById(bidderId) : undefined;
+    if (!bidder) {
+      return jsonResponse({ error: 'Not Found', message: '競標角色不存在。' }, 404, extraHeaders);
+    }
+    const amount = bidAmount as number;
+    const currentSilver = bidder.silver || 0;
+    if (currentSilver < amount) {
+      return jsonResponse({ error: 'Insufficient Funds', message: `銀幣不足！身上僅有 ${currentSilver} 銀幣，無法出價 ${amount} 銀幣。` }, 400, extraHeaders);
+    }
+    if (post.highestBidderId) {
+      if (post.highestBidderId !== bidderId) {
+        const prevBidder = await store.getCharacterById(post.highestBidderId);
+        const refundAmount = post.currentHighestBid || 0;
+        if (prevBidder && refundAmount > 0) {
+          prevBidder.escrowSilver = Math.max(0, (prevBidder.escrowSilver || 0) - refundAmount);
+          await store.saveCharacter(prevBidder);
+          await store.sendMail({
+            id: `mail_refund_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            characterId: prevBidder.id,
+            title: '[拍賣所退款] 競標出價已退還',
+            content: `您在拍賣標單 [${post.auctionItemName || post.title}] 的出價已被更高標價超越。${refundAmount} 銀幣已隨信退還，請查收。`,
+            rewardSilver: refundAmount,
+            isRead: false,
+            isClaimed: false,
+            createdAt: new Date().toISOString()
+          });
+        }
+        bidder.silver = currentSilver - amount;
+        bidder.escrowSilver = (bidder.escrowSilver || 0) + amount;
+        await store.saveCharacter(bidder);
+      } else {
+        const prevBid = post.currentHighestBid || 0;
+        const additionalSilver = amount - prevBid;
+        if ((bidder.silver || 0) < additionalSilver) {
+          return jsonResponse({ error: 'Insufficient Funds', message: `銀幣不足！加標需追加 ${additionalSilver} 銀幣，身上僅有 ${bidder.silver || 0} 銀幣。` }, 400, extraHeaders);
+        }
+        bidder.silver = (bidder.silver || 0) - additionalSilver;
+        bidder.escrowSilver = (bidder.escrowSilver || 0) + additionalSilver;
+        await store.saveCharacter(bidder);
+      }
+    } else {
+      bidder.silver = currentSilver - amount;
+      bidder.escrowSilver = (bidder.escrowSilver || 0) + amount;
+      await store.saveCharacter(bidder);
+    }
+    post.currentHighestBid = amount;
+    post.highestBidderId = bidderId;
+    post.highestBidderName = bidderName;
+    const newReply: StoredReply = {
+      id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      postId,
+      authorId: bidderId as string,
+      authorName: bidderName as string,
+      content: `[競標出價] 出價 ${amount} 銀幣 (銀幣已託管鎖定)`,
+      bidAmount: amount,
+      escrowLocked: true,
+      createdAt: new Date().toISOString()
+    };
+    await store.addReply(newReply);
+    await store.savePost(post);
+    return jsonResponse(
+      { success: true, currentHighestBid: amount, highestBidderName: bidderName, reply: newReply },
+      200,
+      extraHeaders
+    );
+  }
+
+  // 7. POST /api/forum/posts/:postId/settle (Conclude Auction & Send In-Game Mail)
+  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'settle') {
+    const postId = decodeURIComponent(segments[3]);
+    const body = (await readJsonBody(request)) ?? {};
+    const sellerId = (body as { sellerId?: string }).sellerId;
+    const post = await store.getPostById(postId);
+    if (!post || post.postType !== 'auction') {
+      return jsonResponse({ error: 'Bad Request', message: '無效的拍賣標單。' }, 400, extraHeaders);
+    }
+    const authorChar = await store.getCharacterById(post.authorId);
+    const isNpcSeller = !authorChar || post.authorId === 'char_foca' || post.authorId.startsWith('NP');
+    const isSeller = post.authorId === sellerId;
+    const isWinner = Boolean(post.highestBidderId && post.highestBidderId === sellerId);
+    if (!isSeller && !(isNpcSeller && isWinner)) {
+      return jsonResponse({ error: 'Forbidden', message: '只有賣家本人或得標者(NPC拍賣)可以執行結標。' }, 403, extraHeaders);
+    }
+    if (post.isLocked) {
+      return jsonResponse({ error: 'Bad Request', message: '該拍賣已結標。' }, 400, extraHeaders);
+    }
+    if (!post.highestBidderId) {
+      post.isLocked = true;
+      await store.savePost(post);
+      return jsonResponse({ success: true, message: '[拍賣所] 標單過期，本件流標。' }, 200, extraHeaders);
+    }
+    const finalAmount = post.currentHighestBid || post.startingBid || 0;
+    const winnerId = post.highestBidderId;
+    const winnerName = post.highestBidderName || '得標玩家';
+    const seller = sellerId ? await store.getCharacterById(sellerId) : undefined;
+    if (seller) {
+      seller.silver = (seller.silver || 0) + finalAmount;
+      await store.saveCharacter(seller);
+    }
+    const winner = await store.getCharacterById(winnerId);
+    if (winner) {
+      winner.escrowSilver = Math.max(0, (winner.escrowSilver || 0) - finalAmount);
+      await store.saveCharacter(winner);
+    }
+    await store.sendMail({
+      id: `mail_auction_${Date.now()}`,
+      characterId: winnerId,
+      title: '[拍賣所] 拍賣得標憑證',
+      content: `恭喜您在拍賣所以 ${finalAmount} 銀幣贏得競標！${post.auctionItemName || post.title} 隨信寄達，請查收。`,
+      rewardSilver: 0,
+      rewardItemId: post.auctionItemId || 'WP01101',
+      rewardItemQty: 1,
+      isRead: false,
+      isClaimed: false,
+      createdAt: new Date().toISOString()
+    });
+    post.isLocked = true;
+    const settleReply: StoredReply = {
+      id: `rep_settle_${Date.now()}`,
+      postId,
+      authorId: 'system',
+      authorName: '[公會拍賣所]',
+      content: `[拍賣所] 本次競標由 [${winnerName}] 以 ${finalAmount} 銀幣得標！`,
+      escrowLocked: false,
+      createdAt: new Date().toISOString()
+    };
+    await store.addReply(settleReply);
+    await store.savePost(post);
+    return jsonResponse(
+      {
+        success: true,
+        winnerId,
+        winnerName,
+        finalAmount,
+        isNpcSeller,
+        message: isNpcSeller
+          ? `[拍賣所] 結標成功！恭喜以 ${finalAmount} 銀幣得標，物品已寄達您的信箱。`
+          : `結標成功！已將 ${finalAmount} 銀幣轉入賣家錢包，物品已寄達得標者信箱。`
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // 7.5 POST /api/forum/posts/:postId/buyout (Instant Buyout)
+  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'buyout') {
+    const postId = decodeURIComponent(segments[3]);
+    const body = (await readJsonBody(request)) ?? {};
+    const buyerId = (body as { buyerId?: string }).buyerId;
+    const buyerName = (body as { buyerName?: string }).buyerName || '神秘買家';
+    const post = await store.getPostById(postId);
+    if (!post) {
+      return jsonResponse({ error: 'Not Found', message: '拍賣標單不存在。' }, 404, extraHeaders);
+    }
+    if (post.isLocked) {
+      return jsonResponse({ error: 'Bad Request', message: '該拍賣已結標或已直購。' }, 400, extraHeaders);
+    }
+    if (!post.buyoutPrice || post.buyoutPrice <= 0) {
+      return jsonResponse({ error: 'Bad Request', message: '此拍賣未設置一口價，請參與一般競標。' }, 400, extraHeaders);
+    }
+    const buyoutAmount = post.buyoutPrice;
+    const buyer = buyerId ? await store.getCharacterById(buyerId) : undefined;
+    if (!buyer || (buyer.silver || 0) < buyoutAmount) {
+      return jsonResponse({ error: 'Insufficient Funds', message: `銀幣不足以支付一口價 ${buyoutAmount} 銀幣。` }, 400, extraHeaders);
+    }
+    if (post.highestBidderId) {
+      const prevBidder = await store.getCharacterById(post.highestBidderId);
+      const refund = post.currentHighestBid || 0;
+      if (prevBidder && refund > 0) {
+        prevBidder.escrowSilver = Math.max(0, (prevBidder.escrowSilver || 0) - refund);
+        await store.saveCharacter(prevBidder);
+        await store.sendMail({
+          id: `mail_refund_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          characterId: prevBidder.id,
+          title: '[拍賣所退款] 拍賣已直購結標',
+          content: `拍賣標單 [${post.auctionItemName || post.title}] 已被買家一口價直購。您的出價 ${refund} 銀幣已隨信退還，請查收。`,
+          rewardSilver: refund,
+          isRead: false,
+          isClaimed: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+    buyer.silver = (buyer.silver || 0) - buyoutAmount;
+    await store.saveCharacter(buyer);
+    const seller = await store.getCharacterById(post.authorId);
+    if (seller) {
+      seller.silver = (seller.silver || 0) + buyoutAmount;
+      await store.saveCharacter(seller);
+    }
+    await store.sendMail({
+      id: `mail_buyout_${Date.now()}`,
+      characterId: buyerId as string,
+      title: '[拍賣所] 拍賣得標憑證',
+      content: `恭喜您在拍賣所以 ${buyoutAmount} 銀幣直購成功！${post.auctionItemName || post.title} 隨信寄達，請查收。`,
+      rewardSilver: 0,
+      rewardItemId: post.auctionItemId || 'WP01101',
+      rewardItemQty: 1,
+      isRead: false,
+      isClaimed: false,
+      createdAt: new Date().toISOString()
+    });
+    post.isLocked = true;
+    post.currentHighestBid = buyoutAmount;
+    post.highestBidderId = buyerId;
+    post.highestBidderName = buyerName;
+    const buyoutReply: StoredReply = {
+      id: `rep_buyout_${Date.now()}`,
+      postId,
+      authorId: 'system',
+      authorName: '[公會拍賣所]',
+      content: `[拍賣所] [${buyerName}] 以 ${buyoutAmount} 銀幣直購！`,
+      escrowLocked: false,
+      createdAt: new Date().toISOString()
+    };
+    await store.addReply(buyoutReply);
+    await store.savePost(post);
+    return jsonResponse(
+      {
+        success: true,
+        buyoutAmount,
+        winnerId: buyerId,
+        winnerName: buyerName,
+        message: `[拍賣所] 一口價直購成功，扣除 ${buyoutAmount} 銀幣，物品已隨信寄達。`
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // 8. POST /api/forum/posts/:postId/vote (Push / Boo)
+  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'vote') {
+    const postId = decodeURIComponent(segments[3]);
+    const body = (await readJsonBody(request)) ?? {};
+    const type = (body as { type?: 'push' | 'boo' }).type;
+    const post = await store.getPostById(postId);
+    if (!post) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    if (type === 'push') {
+      post.pushCount = (post.pushCount || 0) + 1;
+    } else if (type === 'boo') {
+      post.booCount = (post.booCount || 0) + 1;
+    }
+    await store.savePost(post);
+    return jsonResponse({ success: true, pushCount: post.pushCount, booCount: post.booCount }, 200, extraHeaders);
+  }
+
+  return null;
+}
+
+// --- chat: 3 endpoints (src/server/routes/chat.ts) ---
+
+// [STEP5] 速率限制器是行程內狀態；Worker 每個 isolate 各有一份，
+// 跨 isolate 不共享（正式環境限流較 Fastify 單一行程寬鬆），行為本身不變。
+let chatRateTracker: RateLimitTracker = createRateLimitTracker();
+
+async function routeChat(
+  request: Request,
+  env: Env,
+  url: URL,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const path = url.pathname;
+  const method = request.method;
+  const store = new D1Store(env.DB);
+  const segments = path.split('/').filter(Boolean);
+
+  // GET /api/chat/messages?channel=
+  if (method === 'GET' && path === '/api/chat/messages') {
+    const channel = url.searchParams.get('channel') || 'all';
+    const all = await store.getChatMessages();
+    const messages = channel === 'all' ? all : all.filter((m) => m.channelId === 'all' || m.channelId === channel);
+    return jsonResponse({ messages }, 200, extraHeaders);
+  }
+
+  // POST /api/chat/messages
+  if (method === 'POST' && path === '/api/chat/messages') {
+    const body = (await readJsonBody(request)) ?? {};
+    const { channelId, senderId, senderName, content } = body as {
+      channelId?: string;
+      senderId?: string;
+      senderName?: string;
+      content?: string;
+    };
+    try {
+      const result = postChatMessage(
+        channelId as any,
+        senderId as string,
+        senderName as string,
+        content as string,
+        chatRateTracker
+      );
+      chatRateTracker = result.updatedTracker;
+      // [STEP5] Fastify 版寫入行程內陣列後立即向全部 WS 客戶端廣播；
+      // Worker 版寫入 D1（跨 isolate 可讀），即時廣播是第 6 步 ChatHub
+      // DO 的範圍，本步不假裝廣播。
+      const record: ChatMessageRecord = {
+        id: result.message.id,
+        channelId: result.message.channelId,
+        senderId: result.message.senderId,
+        senderName: result.message.senderName,
+        content: result.message.content,
+        timestamp: result.message.timestamp
+      };
+      await store.addChatMessage(record);
+      return jsonResponse({ success: true, message: result.message }, 200, extraHeaders);
+    } catch (err: any) {
+      // Fastify 版任何 throw（含量表、空內容）皆回 429；此處忠實移植。
+      return jsonResponse({ error: err.message || 'Rate limit exceeded' }, 429, extraHeaders);
+    }
+  }
+
+  // POST /api/events/:eventId/vote
+  // [STEP5] 投票事件狀態在 Fastify 是行程內 activeEvents（僅 evt_sandstorm
+  // 一筆種子），屬即時共享狀態；依任務指示不硬搬，第 6 步 DO 處理。
+  // D1 VotingEvent 表已備妥（第 3 步），供第 6 步使用。此處回 501 明確錯誤。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'events' && segments[3] === 'vote') {
+    return jsonResponse(
+      {
+        error: 'VOTING_NOT_IMPLEMENTED',
+        message: '事件投票由第 6 步 Durable Objects 處理（即時共享狀態），本 Worker 不直接執行。'
+      },
+      501,
+      extraHeaders
+    );
+  }
+
+  return null;
+}
+
+// --- mission: 7 endpoints (src/server/routes/mission.ts) ---
+//
+// 隊伍建立／列表／申請／審核、出發（建 MissionSession）與委託查詢走 D1
+//（Party／MissionSession 表，第 3 步）；tick 推進回 501（見下）。
+
+async function routeMission(
+  request: Request,
+  env: Env,
+  url: URL,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const path = url.pathname;
+  const method = request.method;
+  if (!path.startsWith('/api/parties') && !path.startsWith('/api/missions/')) return null;
+  const store = new D1Store(env.DB);
+  const segments = path.split('/').filter(Boolean); // ['api','parties',...] / ['api','missions',...]
+
+  // POST /api/parties - Create Party
+  if (method === 'POST' && path === '/api/parties') {
+    const body = (await readJsonBody(request)) ?? {};
+    const {
+      leaderId,
+      leaderRole,
+      destination,
+      recruitmentType = 'open',
+      departureRule = 'manual_by_leader',
+      maxMembers = 8,
+      minLevel,
+      password,
+      allowedCharacterIds
+    } = body as {
+      leaderId?: string;
+      leaderRole?: PartyRole;
+      destination?: string;
+      recruitmentType?: 'open' | 'approval_required' | 'invite_only' | 'password';
+      departureRule?: 'immediate_when_full' | 'timed_departure' | 'manual_by_leader';
+      maxMembers?: number;
+      minLevel?: number;
+      password?: string;
+      allowedCharacterIds?: string[];
+    };
+    const leaderChar = leaderId ? await store.getCharacterById(leaderId) : undefined;
+    if (!leaderChar) {
+      return jsonResponse({ error: 'Leader character not found' }, 404, extraHeaders);
+    }
+    const party = createPartyHelper(
+      leaderId as string,
+      charDisplayName(leaderChar),
+      leaderRole as PartyRole,
+      {
+        type: recruitmentType,
+        departureRule,
+        maxMembers,
+        minLevel,
+        password,
+        allowedCharacterIds,
+        requiredRoles: { vanguard: 1, scout: 1 }
+      },
+      destination as string
+    );
+    await store.createParty(party);
+    return jsonResponse({ success: true, party }, 200, extraHeaders);
+  }
+
+  // GET /api/parties?characterId= - List Open Parties with Visibility Scoping
+  if (method === 'GET' && path === '/api/parties') {
+    const characterId = url.searchParams.get('characterId') || undefined;
+    const openParties = (await store.listRecruitingParties()).filter((p) => {
+      if (p.rule.type === 'invite_only') {
+        if (!characterId) return false;
+        return (
+          p.leaderId === characterId ||
+          p.rule.allowedCharacterIds?.includes(characterId) ||
+          p.members.some((m) => m.characterId === characterId)
+        );
+      }
+      return true;
+    });
+    return jsonResponse({ parties: openParties }, 200, extraHeaders);
+  }
+
+  // POST /api/parties/:id/apply - Apply/Join Party
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'apply') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const char = (body as { characterId?: string }).characterId
+      ? await store.getCharacterById((body as { characterId: string }).characterId)
+      : undefined;
+    if (!char) {
+      return jsonResponse({ error: 'Character not found' }, 404, extraHeaders);
+    }
+    try {
+      const updatedParty = applyToPartyHelper(
+        party,
+        (body as { characterId: string }).characterId,
+        charDisplayName(char),
+        (body as { role: PartyRole }).role,
+        char.level || 1,
+        (body as { password?: string }).password
+      );
+      await store.saveParty(updatedParty);
+      return jsonResponse({ success: true, party: updatedParty }, 200, extraHeaders);
+    } catch (err: any) {
+      return jsonResponse({ error: err.message }, 400, extraHeaders);
+    }
+  }
+
+  // POST /api/parties/:id/review - Captain Review Applicant
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'review') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const { leaderId, applicantId, approve } = body as { leaderId?: string; applicantId?: string; approve?: boolean };
+    if (party.leaderId !== leaderId) {
+      return jsonResponse({ error: 'Only party leader can review applicants' }, 403, extraHeaders);
+    }
+    const pending = party.pendingApplicants || [];
+    const applicant = pending.find((a) => a.characterId === applicantId);
+    if (!applicant) {
+      return jsonResponse({ error: 'Applicant not found in pending list' }, 404, extraHeaders);
+    }
+    const remainingApplicants = pending.filter((a) => a.characterId !== applicantId);
+    if (approve) {
+      if (party.members.length >= (party.rule.maxMembers || 8)) {
+        return jsonResponse({ error: 'Party is already full' }, 400, extraHeaders);
+      }
+      party.members.push({
+        characterId: applicant.characterId,
+        name: applicant.name,
+        role: applicant.role,
+        isLeader: false,
+        joinedAt: new Date().toISOString()
+      });
+    }
+    party.pendingApplicants = remainingApplicants;
+    await store.saveParty(party);
+    return jsonResponse({ success: true, party, approved: approve }, 200, extraHeaders);
+  }
+
+  // POST /api/parties/:id/start - Start Mission
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'parties' && segments[3] === 'start') {
+    const party = await store.getPartyById(decodeURIComponent(segments[2]));
+    if (!party) {
+      return jsonResponse({ error: 'Party not found' }, 404, extraHeaders);
+    }
+    if (party.status !== 'recruiting') {
+      return jsonResponse({ error: `Party already started or disbanded (status: ${party.status})` }, 400, extraHeaders);
+    }
+    party.status = 'in_mission';
+    await store.saveParty(party);
+    // [STEP5] 代幣池種子逐字對照 TickScheduler.createMissionSession；
+    // 不直接呼叫它（它讀寫全域 db.missions／db.parties，Worker 沒有）。
+    const pool = new PhaseTokenPool();
+    for (let i = 1; i <= 3; i++) {
+      pool.addToken({
+        id: `enemy_sandworm_${i}`,
+        category: 'entity',
+        subType: 'enemy_normal',
+        name: `普通沙蟲 #${i}`,
+        damage: 10,
+        hp: 20
+      } as unknown as PoolToken);
+    }
+    pool.addToken({
+      id: 'enemy_lizard_init_1',
+      category: 'entity',
+      subType: 'enemy_initiative',
+      name: '狂暴沙漠蜥蜴 (搶攻)',
+      damage: 15,
+      hp: 30
+    } as unknown as PoolToken);
+    for (let i = 1; i <= 2; i++) {
+      pool.addToken({
+        id: `env_heat_${i}`,
+        category: 'environment',
+        subType: 'env_negative',
+        name: `高溫熱浪 #${i}`,
+        intensity: 2
+      } as unknown as PoolToken);
+    }
+    pool.addToken({
+      id: 'env_whiteboard_1',
+      category: 'environment',
+      subType: 'whiteboard',
+      name: '未探索遺跡深處'
+    } as unknown as PoolToken);
+    const sessionId = `mission_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const now = new Date().toISOString();
+    const sessionRow: MissionSessionRow = {
+      id: sessionId,
+      partyId: party.id,
+      destination: party.destination,
+      currentTick: 0,
+      maxTicks: 8,
+      status: 'in_progress',
+      poolTokensJson: JSON.stringify(pool.getAllTokens()),
+      logsJson: JSON.stringify([`[開始冒險] 隊伍出發前往「${party.destination}」，初始探索代幣池已生成。`]),
+      createdAt: now,
+      lastTickAt: now
+    };
+    await store.createMissionSession(sessionRow);
+    // [STEP5] Fastify 回傳的 session 含 PhaseTokenPool 實例（Map 序列化後
+    // 為空物件）；Worker 回傳同一欄位加 poolSnapshot（getCounts），資訊
+    // 較完整，其餘欄位形狀一致。
+    const session = {
+      id: sessionRow.id,
+      partyId: sessionRow.partyId,
+      destination: sessionRow.destination,
+      currentTick: 0,
+      maxTicks: 8,
+      status: 'in_progress',
+      pool: {},
+      logs: JSON.parse(sessionRow.logsJson) as string[],
+      createdAt: now,
+      lastTickAt: now,
+      poolSnapshot: pool.getCounts()
+    };
+    return jsonResponse({ success: true, missionId: sessionId, session }, 200, extraHeaders);
+  }
+
+  // GET /api/missions/:id - Query Mission Status
+  if (method === 'GET' && segments.length === 3 && segments[0] === 'api' && segments[1] === 'missions') {
+    const row = await store.getMissionSessionById(decodeURIComponent(segments[2]));
+    if (!row) {
+      return jsonResponse({ error: 'Mission session not found' }, 404, extraHeaders);
+    }
+    const pool = new PhaseTokenPool(JSON.parse(row.poolTokensJson) as PoolToken[]);
+    const settlementMarkers = row.settlementMarkersJson
+      ? (JSON.parse(row.settlementMarkersJson) as Record<string, number>)
+      : pool.getCounts().settlement;
+    return jsonResponse(
+      {
+        mission: {
+          id: row.id,
+          partyId: row.partyId,
+          destination: row.destination,
+          currentTick: row.currentTick,
+          maxTicks: row.maxTicks,
+          status: row.status,
+          logs: JSON.parse(row.logsJson) as string[],
+          settlementMarkers,
+          poolSnapshot: pool.getCounts()
+        }
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // POST /api/missions/:id/tick - Trigger Single Tick
+  // [STEP5] advanceTick 讀全域 db（隊伍、角色熟練度）並向 WS 房間廣播，
+  // 屬進行中委託的即時共享狀態；依任務指示不硬搬，第 6 步 DO 處理。
+  // 此處回 501 明確錯誤，絕不回假成功。
+  if (method === 'POST' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'missions' && segments[3] === 'tick') {
+    return jsonResponse(
+      {
+        error: 'MISSION_TICK_NOT_IMPLEMENTED',
+        message: '委託 tick 推進由第 6 步 Durable Objects 處理（進行中委託的即時共享狀態），本 Worker 不直接執行。'
+      },
+      501,
+      extraHeaders
+    );
+  }
+
+  return null;
+}
+
+// --- social: 10 endpoints (src/server/routes/social.ts) ---
+//
+// 角色查表與持久化走 D1（findCharByIdOrHash／saveCharacter）；好友、名片、
+// 信箱皆存在角色 extraJson（friends／mailbox／title／bio），與 Fastify
+// 的 fileDb 角色形狀一致。
+
+async function routeSocial(
+  request: Request,
+  env: Env,
+  url: URL,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const path = url.pathname;
+  const method = request.method;
+  if (!path.startsWith('/api/social/')) return null;
+  const store = new D1Store(env.DB);
+  const segments = path.split('/').filter(Boolean); // ['api','social',...]
+
+  // GET /api/social/card/:hashId
+  if (method === 'GET' && segments.length === 4 && segments[2] === 'card') {
+    const char = await findCharByIdOrHash(store, decodeURIComponent(segments[3]));
+    if (!char) return jsonResponse({ error: 'CHARACTER_NOT_FOUND', message: '[錯誤] 找不到該角色名片。' }, 404, extraHeaders);
+    const card = serializeCharacterCard(char, char.title, char.bio);
+    const snapshot = freezeCombatSnapshot(char);
+    return jsonResponse({ success: true, card, snapshot }, 200, extraHeaders);
+  }
+
+  // POST /api/social/card/update
+  if (method === 'POST' && path === '/api/social/card/update') {
+    const body = (await readJsonBody(request)) ?? {};
+    const { characterId, title, bio } = body as { characterId?: string; title?: string; bio?: string };
+    const char = characterId ? await findCharByIdOrHash(store, characterId) : undefined;
+    if (!char) return jsonResponse({ error: 'CHARACTER_NOT_FOUND', message: '[錯誤] 角色不存在。' }, 404, extraHeaders);
+    if (typeof title === 'string') char.title = title.slice(0, 30);
+    if (typeof bio === 'string') char.bio = bio.slice(0, 100);
+    await store.saveCharacter(char);
+    return jsonResponse({ success: true, card: serializeCharacterCard(char, char.title, char.bio) }, 200, extraHeaders);
+  }
+
+  // GET /api/social/friends/:characterId
+  if (method === 'GET' && segments.length === 4 && segments[2] === 'friends') {
+    const char = await findCharByIdOrHash(store, decodeURIComponent(segments[3]));
+    if (!char) return jsonResponse({ error: 'CHARACTER_NOT_FOUND', message: '[錯誤] 角色不存在。' }, 404, extraHeaders);
+    const populated: Array<Record<string, any>> = [];
+    for (const f of char.friends || []) {
+      const target = await findCharByIdOrHash(store, (f as { targetId: string }).targetId);
+      const card = target ? serializeCharacterCard(target, target.title, target.bio) : null;
+      populated.push({ ...(f as Record<string, any>), card });
+    }
+    const maxCapacity = calculateFriendCapacity(char.peakReputation || 0);
+    return jsonResponse({ success: true, count: populated.length, maxCapacity, friends: populated }, 200, extraHeaders);
+  }
+
+  // POST /api/social/friends/invite
+  if (method === 'POST' && path === '/api/social/friends/invite') {
+    const body = (await readJsonBody(request)) ?? {};
+    const { characterId, targetHashId } = body as { characterId?: string; targetHashId?: string };
+    const sender = characterId ? await findCharByIdOrHash(store, characterId) : undefined;
+    const target = targetHashId ? await findCharByIdOrHash(store, targetHashId) : undefined;
+    if (!sender || !target) return jsonResponse({ error: 'NOT_FOUND', message: '[錯誤] 找不到指定角色。' }, 404, extraHeaders);
+    if (sender.id === target.id) return jsonResponse({ error: 'CANNOT_INVITE_SELF', message: '[拒絕] 無法加自己為好友。' }, 400, extraHeaders);
+    sender.friends = sender.friends || [];
+    target.friends = target.friends || [];
+    target.mailbox = target.mailbox || [];
+    if (!canAddFriend(sender.friends.length, sender.peakReputation || 0)) {
+      return jsonResponse({ error: 'FRIEND_CAPACITY_REACHED', message: '[錯誤] 您的好友數量已達上限。' }, 400, extraHeaders);
+    }
+    if (sender.friends.some((f: any) => f.targetId === target.id)) {
+      return jsonResponse({ error: 'ALREADY_EXISTS', message: '[拒絕] 已在好友清單中或邀請待處理中。' }, 400, extraHeaders);
+    }
+    sender.friends.push({ targetId: target.id, status: 'pending_acceptance' });
+    const inviteMail: MailItem = {
+      id: `mail_inv_${Date.now()}`,
+      category: 'strangers',
+      title: `[好友邀請] 來自 ${charDisplayName(sender)}`,
+      content: `${charDisplayName(sender)} 請求加您為好友。`,
+      isRead: false,
+      isLocked: false,
+      createdAt: Date.now(),
+      inviteSenderId: sender.id,
+      inviteSenderHashId: (sender as { hashId?: string }).hashId
+    } as unknown as MailItem;
+    const mailRes = deliverMail(target.mailbox, inviteMail);
+    if ('bounced' in mailRes) {
+      sender.friends = sender.friends.filter((f: any) => f.targetId !== target.id);
+      return jsonResponse({ error: 'MAILBOX_BOUNCED', message: '[退件] 對方信箱已滿，無法接收邀請。' }, 400, extraHeaders);
+    }
+    target.mailbox = mailRes.inbox;
+    await store.saveCharacter(sender);
+    await store.saveCharacter(target);
+    return jsonResponse({ success: true, message: `[邀請送出] 已向 ${charDisplayName(target)} 發送好友申請。` }, 200, extraHeaders);
+  }
+
+  // POST /api/social/friends/respond
+  if (method === 'POST' && path === '/api/social/friends/respond') {
+    const body = (await readJsonBody(request)) ?? {};
+    const { characterId, inviteSenderId, action, mailId } = body as {
+      characterId?: string;
+      inviteSenderId?: string;
+      action?: 'accept' | 'reject';
+      mailId?: string;
+    };
+    const responder = characterId ? await findCharByIdOrHash(store, characterId) : undefined;
+    const sender = inviteSenderId ? await findCharByIdOrHash(store, inviteSenderId) : undefined;
+    if (!responder || !sender) return jsonResponse({ error: 'NOT_FOUND', message: '[錯誤] 角色不存在。' }, 404, extraHeaders);
+    responder.mailbox = responder.mailbox || [];
+    if (mailId) responder.mailbox = responder.mailbox.filter((m: any) => m.id !== mailId);
+    if (action === 'reject') {
+      sender.friends = (sender.friends || []).filter((f: any) => f.targetId !== responder.id);
+      await store.saveCharacter(sender);
+      await store.saveCharacter(responder);
+      return jsonResponse({ success: true, action: 'rejected', message: '[已拒絕] 好友邀請已駁回。' }, 200, extraHeaders);
+    }
+    if (!canAddFriend((sender.friends || []).length, sender.peakReputation || 0)) {
+      await store.saveCharacter(responder);
+      return jsonResponse({ error: 'SENDER_FRIEND_CAPACITY_FULL', message: '[錯誤] 對方好友數量已達上限。' }, 400, extraHeaders);
+    }
+    if (!canAddFriend((responder.friends || []).length, responder.peakReputation || 0)) {
+      return jsonResponse({ error: 'SELF_FRIEND_CAPACITY_FULL', message: '[錯誤] 您的好友數量已達上限。' }, 400, extraHeaders);
+    }
+    const { listA, listB } = acceptFriendInvite(sender.friends || [], responder.friends || [], sender.id, responder.id);
+    sender.friends = listA;
+    responder.friends = listB;
+    await store.saveCharacter(sender);
+    await store.saveCharacter(responder);
+    return jsonResponse({ success: true, action: 'accepted', message: '[已接受] 雙方已成為好友。' }, 200, extraHeaders);
+  }
+
+  // DELETE /api/social/friends/:characterId/:targetId
+  if (method === 'DELETE' && segments.length === 5 && segments[2] === 'friends') {
+    const charA = await findCharByIdOrHash(store, decodeURIComponent(segments[3]));
+    const charB = await findCharByIdOrHash(store, decodeURIComponent(segments[4]));
+    if (!charA || !charB) return jsonResponse({ error: 'NOT_FOUND', message: '[錯誤] 角色不存在。' }, 404, extraHeaders);
+    const res = removeFriend(charA.friends || [], charB.friends || [], charA.id, charB.id);
+    if ('error' in res) {
+      return jsonResponse({ error: res.error, message: '[拒絕] 該邀請尚在等待對方接受，無法刪除。' }, 400, extraHeaders);
+    }
+    charA.friends = res.listA;
+    charB.friends = res.listB;
+    await store.saveCharacter(charA);
+    await store.saveCharacter(charB);
+    return jsonResponse({ success: true, message: '[雙向失聯] 已解除雙方好友關係。' }, 200, extraHeaders);
+  }
+
+  // GET /api/social/mail/:characterId
+  if (method === 'GET' && segments.length === 4 && segments[2] === 'mail') {
+    const char = await findCharByIdOrHash(store, decodeURIComponent(segments[3]));
+    if (!char) return jsonResponse({ error: 'NOT_FOUND', message: '[錯誤] 角色不存在。' }, 404, extraHeaders);
+    return jsonResponse({ success: true, mailbox: char.mailbox || [] }, 200, extraHeaders);
+  }
+
+  // POST /api/social/mail/send
+  if (method === 'POST' && path === '/api/social/mail/send') {
+    const body = (await readJsonBody(request)) ?? {};
+    const { characterId, targetHashId, title, content } = body as {
+      characterId?: string;
+      targetHashId?: string;
+      title?: string;
+      content?: string;
+    };
+    const sender = characterId ? await findCharByIdOrHash(store, characterId) : undefined;
+    const target = targetHashId ? await findCharByIdOrHash(store, targetHashId) : undefined;
+    if (!sender || !target) return jsonResponse({ error: 'NOT_FOUND', message: '[錯誤] 找不到目標角色。' }, 404, extraHeaders);
+    const isFriend = (sender.friends || []).some((f: any) => f.targetId === target.id && f.status === 'accepted');
+    const category = isFriend ? 'friends' : 'strangers';
+    const newMail: MailItem = {
+      id: `mail_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      category,
+      title: title || '(無主旨)',
+      content: content || '',
+      isRead: false,
+      isLocked: false,
+      createdAt: Date.now()
+    };
+    target.mailbox = target.mailbox || [];
+    const res = deliverMail(target.mailbox, newMail);
+    if ('bounced' in res) {
+      return jsonResponse({ error: 'MAILBOX_BOUNCED', message: '[退件] 對方信箱已滿且無法自動清理，信件已被退回。' }, 400, extraHeaders);
+    }
+    target.mailbox = res.inbox;
+    await store.saveCharacter(target);
+    return jsonResponse({ success: true, mailId: newMail.id, message: '[信件已送達] 寄件成功。' }, 200, extraHeaders);
+  }
+
+  // POST /api/social/mail/lock
+  if (method === 'POST' && path === '/api/social/mail/lock') {
+    const body = (await readJsonBody(request)) ?? {};
+    const { characterId, mailId, isLocked } = body as { characterId?: string; mailId?: string; isLocked?: boolean };
+    const char = characterId ? await findCharByIdOrHash(store, characterId) : undefined;
+    if (!char) return jsonResponse({ error: 'NOT_FOUND', message: '[錯誤] 角色不存在。' }, 404, extraHeaders);
+    char.mailbox = (char.mailbox || []).map((m: any) => (m.id === mailId ? { ...m, isLocked: Boolean(isLocked) } : m));
+    await store.saveCharacter(char);
+    return jsonResponse({ success: true, mailId, isLocked: Boolean(isLocked) }, 200, extraHeaders);
+  }
+
+  // DELETE /api/social/mail/:characterId/:mailId
+  if (method === 'DELETE' && segments.length === 5 && segments[2] === 'mail') {
+    const char = await findCharByIdOrHash(store, decodeURIComponent(segments[3]));
+    if (!char) return jsonResponse({ error: 'NOT_FOUND', message: '[錯誤] 角色不存在。' }, 404, extraHeaders);
+    const mailId = decodeURIComponent(segments[4]);
+    const targetMail = (char.mailbox || []).find((m: any) => m.id === mailId);
+    if (targetMail?.category === 'important') {
+      return jsonResponse({ error: 'CANNOT_DELETE_IMPORTANT', message: '[拒絕] 重要信件無法刪除。' }, 400, extraHeaders);
+    }
+    char.mailbox = (char.mailbox || []).filter((m: any) => m.id !== mailId);
+    await store.saveCharacter(char);
+    return jsonResponse({ success: true, message: '[刪除成功] 信件已自收件匣移除。' }, 200, extraHeaders);
   }
 
   return null;
