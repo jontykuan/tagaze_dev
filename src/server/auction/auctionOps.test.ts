@@ -188,6 +188,34 @@ describe('auctionOps (ChatHub DO single-writer logic)', () => {
     expect((await store.getPostById('post_auction_test'))?.isLocked).toBe(true);
   });
 
+  it('settleAuction: NPC auction settled by winner does NOT pay the winner (400→450)', async () => {
+    // NPC 賣家（作者 char_foca，無角色列）：出價 400→450 後由得標者結標。
+    // 得標者 escrow 扣 450、銀幣不加回（1000-450=550）；NPC 無角色列，
+    // 銀幣銷毀不入帳，與 buyoutAuction 的 NPC 語義一致。
+    await seedAuctionPost(store, { id: 'post_npc_auction', authorId: 'char_foca', authorName: '佛卡' } as never);
+    await placeBid(store, 'post_npc_auction', { bidderId: 'char_bidder1', bidderName: '一', bidAmount: 400 });
+    await placeBid(store, 'post_npc_auction', { bidderId: 'char_bidder2', bidderName: '二', bidAmount: 450 });
+    const res = await settleAuction(store, 'post_npc_auction', { sellerId: 'char_bidder2' });
+    expect(res.status).toBe(200);
+    expect(res.body.finalAmount).toBe(450);
+    expect(res.body.isNpcSeller).toBe(true);
+    const winner = await store.getCharacterById('char_bidder2');
+    expect(winner?.silver).toBe(550);
+    expect(winner?.escrowSilver).toBe(0);
+    expect((await store.getPostById('post_npc_auction'))?.isLocked).toBe(true);
+  });
+
+  it('settleAuction: player seller still paid at the higher final amount (400→450)', async () => {
+    await placeBid(store, 'post_auction_test', { bidderId: 'char_bidder1', bidderName: '一', bidAmount: 400 });
+    await placeBid(store, 'post_auction_test', { bidderId: 'char_bidder2', bidderName: '二', bidAmount: 450 });
+    const res = await settleAuction(store, 'post_auction_test', { sellerId: 'char_seller' });
+    expect(res.status).toBe(200);
+    expect(res.body.finalAmount).toBe(450);
+    expect((await store.getCharacterById('char_seller'))?.silver).toBe(1450);
+    expect((await store.getCharacterById('char_bidder2'))?.silver).toBe(550);
+    expect((await store.getCharacterById('char_bidder2'))?.escrowSilver).toBe(0);
+  });
+
   it('buyoutAuction: charges buyer, pays seller, locks post; second buyout fails', async () => {
     await seedAuctionPost(store, { id: 'post_buyout_test', buyoutPrice: 800 } as never);
     // createPost 寫入第二篇需先確保種子不干擾：直接用新 postId

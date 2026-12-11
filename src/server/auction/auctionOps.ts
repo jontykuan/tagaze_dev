@@ -9,6 +9,9 @@ import type { StoredReply } from '../db/fileDb';
  * 完全一致，唯一差別是回傳 {status, body} 而非直接回 Response，
  * 讓 ChatHub DO（序列化寫入）與單元測試都能呼叫同一份邏輯。
  * Worker 不再直接執行這三段，改把請求轉給 ChatHub DO（見 worker.ts）。
+ * 例外：settleAuction 的收款方已修正為拍賣作者（post.authorId），
+ * 不再是呼叫結標的 sellerId——NPC 拍賣由得標者結標時，舊寫法等於
+ * 免費得標（見該函式內 [FIX 拍賣結標金流] 註解）。
  */
 
 export interface AuctionResult {
@@ -136,7 +139,12 @@ export async function settleAuction(
   const finalAmount = post.currentHighestBid || post.startingBid || 0;
   const winnerId = post.highestBidderId;
   const winnerName = post.highestBidderName || '得標玩家';
-  const seller = sellerId ? await store.getCharacterById(sellerId) : undefined;
+  // [FIX 拍賣結標金流] 收款方是拍賣作者（post.authorId），不是呼叫結標
+  // 的 sellerId。NPC 拍賣由得標者結標時 sellerId 就是得標者本人，舊寫
+  // 法會把 finalAmount 加回得標者自己銀幣（同時 escrow 扣同額），等於
+  // 免費得標。玩家賣家結標時 authorId 即賣家本人，行為不變；NPC 賣家
+  // 無角色列，不入帳（銀幣銷毀），與 buyoutAuction 的 NPC 語義一致。
+  const seller = await store.getCharacterById(post.authorId);
   if (seller) {
     seller.silver = (seller.silver || 0) + finalAmount;
     await store.saveCharacter(seller);
