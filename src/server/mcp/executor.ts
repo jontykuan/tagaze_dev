@@ -28,6 +28,13 @@ export interface McpExecutionResult {
 
 export interface McpExecutorDeps {
   store: D1Store;
+  /**
+   * [STEP9] 密碼雜湊 pepper（AUTH_SALT）與權杖 HMAC 密鑰（AUTH_SECRET）。
+   * Worker 由 env 傳入；測試由 makeTestDeps 傳入測試專用值。
+   * 程式碼內沒有任何寫死值。
+   */
+  authSalt: string;
+  authSecret: string;
   /** 看板清單（worker 傳入 BOARDS；測試傳 fixture）。 */
   boards: Array<{
     id: string;
@@ -218,11 +225,11 @@ export async function executeMcpTool(
         if (!user) {
           return err('AUTH_FAILED', '帳號不存在，請先進行註冊。');
         }
-        if (!verifyPassword(password, user.passwordHash)) {
+        if (!(await verifyPassword(password, user.passwordHash, deps.authSalt))) {
           return err('AUTH_FAILED', '密碼錯誤。');
         }
         const characters = await store.getCharactersForUser(user.id);
-        const token = generateAuthToken(user.id);
+        const token = await generateAuthToken(user.id, deps.authSecret);
         return ok({
           success: true,
           token,

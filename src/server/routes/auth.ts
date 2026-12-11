@@ -4,6 +4,21 @@ import { logAuditEvent } from '../utils/auditLogger';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from '../utils/cryptoAuth';
 import { issueSsoTicket, consumeSsoTicket } from '../../domain/auth/ssoTicketService';
 
+// [STEP9] Legacy Fastify 路由的密鑰來源：process.env.AUTH_SALT／
+// AUTH_SECRET（與 Worker env 同名、部署時同一組 secrets）。未設定
+// 直接拋錯，不補預設值、不 fallback；測試由測試檔自行設定
+// process.env（測試專用值，只在測試行程內有效）。
+function authSalt(): string {
+  if (!process.env.AUTH_SALT) throw new Error('AUTH_SALT is not configured');
+  return process.env.AUTH_SALT;
+}
+
+function authSecret(): string {
+  if (!process.env.AUTH_SECRET) throw new Error('AUTH_SECRET is not configured');
+  return process.env.AUTH_SECRET;
+}
+
+
 export async function authRoutes(server: FastifyInstance) {
   // 1. Email + Password Login
   server.post('/api/auth/login', async (request, reply) => {
@@ -23,7 +38,7 @@ export async function authRoutes(server: FastifyInstance) {
         error: 'Unauthorized',
         message: '帳號不存在，請先進行註冊。'
       });
-    } else if (!verifyPassword(password, user.passwordHash)) {
+    } else if (!(await verifyPassword(password, user.passwordHash, authSalt()))) {
       logAuditEvent('AUTH', user.id, 'LOGIN_FAILED', { reason: 'wrong_pwd' });
       return reply.status(401).send({
         error: 'Unauthorized',
@@ -33,7 +48,7 @@ export async function authRoutes(server: FastifyInstance) {
 
     logAuditEvent('AUTH', user.id, 'LOGIN_SUCCESS', { email: user.email });
     const characters = fileDb.getCharactersForUser(user.id);
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, authSecret());
 
     return reply.status(200).send({
       success: true,
@@ -66,9 +81,9 @@ export async function authRoutes(server: FastifyInstance) {
       });
     }
 
-    const user = fileDb.createUser(email, hashPassword(password));
+    const user = fileDb.createUser(email, await hashPassword(password, authSalt()));
     logAuditEvent('AUTH', user.id, 'REGISTER', { email: user.email });
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, authSecret());
 
     return reply.status(200).send({
       success: true,
@@ -233,7 +248,7 @@ export async function authRoutes(server: FastifyInstance) {
       });
     }
     const token = authHeader.replace('Bearer ', '').trim();
-    const verified = verifyAuthToken(token);
+    const verified = await verifyAuthToken(token, authSecret());
     if (!verified) {
       return reply.status(401).send({
         error: 'Unauthorized',
@@ -291,7 +306,7 @@ export async function authRoutes(server: FastifyInstance) {
     }
 
     const character = fileDb.getCharacterById(result.characterId) || null;
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, authSecret());
 
     logAuditEvent('AUTH', user.id, 'CONSUME_SSO_TICKET', { characterId: result.characterId });
 

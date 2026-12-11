@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { executeMcpTool } from './executor';
 import type { McpCaller } from './types';
-import { createTestStore, makeTestDeps, parseResult } from './testUtils';
+import { createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from './testUtils';
 import { hashPassword } from '../utils/cryptoAuth';
 import { claimMuseToken, museIdForAgentKey } from './identity';
 import { D1Store } from '../db/d1Store';
@@ -28,7 +28,7 @@ interface Setup {
 async function setupMuse(charName = '測試冒險者'): Promise<Setup> {
   const store = createTestStore();
   const deps = makeTestDeps(store);
-  const owner = await store.createUser('owner@example.com', hashPassword('pw123456'));
+  const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
   const { museId } = await claimMuseToken(store, owner.id, KEY_1, ALL_KEYS);
   const museCaller: McpCaller = { role: 'muse', museId };
   const res = await executeMcpTool(
@@ -55,7 +55,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
   it('should log in with email+password and return an owner token', async () => {
     const store = createTestStore();
     const deps = makeTestDeps(store);
-    await store.createUser('owner@example.com', hashPassword('pw123456'));
+    await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const res = await executeMcpTool('game_auth', { email: 'owner@example.com', password: 'pw123456' }, ANON, deps);
     expect(res.isError).toBe(false);
     const parsed = parseResult(res);
@@ -67,7 +67,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
   it('should reject game_auth with a wrong password or unknown user (no fake success)', async () => {
     const store = createTestStore();
     const deps = makeTestDeps(store);
-    await store.createUser('owner@example.com', hashPassword('pw123456'));
+    await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const wrong = await executeMcpTool('game_auth', { email: 'owner@example.com', password: 'nope' }, ANON, deps);
     expect(wrong.isError).toBe(true);
     expect(parseResult(wrong).error).toBe('AUTH_FAILED');
@@ -119,7 +119,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
   it('should reject invalid race and duplicate nicknames on create', async () => {
     const store = createTestStore();
     const deps = makeTestDeps(store);
-    const owner = await store.createUser('owner@example.com', hashPassword('pw123456'));
+    const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId } = await claimMuseToken(store, owner.id, KEY_1, ALL_KEYS);
     const museCaller: McpCaller = { role: 'muse', museId };
     const badRace = await executeMcpTool(
@@ -137,7 +137,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
       deps
     );
     expect(first.isError).toBe(false);
-    const owner2 = await store.createUser('owner2@example.com', hashPassword('pw123456'));
+    const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
     const dup = await executeMcpTool(
       'game_create_character',
@@ -267,7 +267,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
 
   it('should form a real party with a fit summary and dispatch it', async () => {
     const { store, deps, museCaller, charId } = await setupMuse('隊長');
-    const owner2 = await store.createUser('owner2@example.com', hashPassword('pw123456'));
+    const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
     const member = await executeMcpTool(
       'game_create_character',
@@ -335,7 +335,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
 
   it('should refuse dispatch by a non-leader', async () => {
     const { store, deps, museCaller } = await setupMuse('非隊長');
-    const owner2 = await store.createUser('owner2@example.com', hashPassword('pw123456'));
+    const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
     const leader = await executeMcpTool(
       'game_create_character',
@@ -398,7 +398,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
 
   it('should return a 5-block viewport for the own character and a snapshot for others', async () => {
     const { store, deps, museCaller, charId, charName } = await setupMuse('觀察者');
-    const owner2 = await store.createUser('owner2@example.com', hashPassword('pw123456'));
+    const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
     const other = await executeMcpTool(
       'game_create_character',

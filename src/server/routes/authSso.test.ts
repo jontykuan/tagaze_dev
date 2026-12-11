@@ -4,6 +4,11 @@ import { fileDb } from '../db/fileDb';
 import { generateAuthToken } from '../utils/cryptoAuth';
 import { resetSsoTicketStore } from '../../domain/auth/ssoTicketService';
 
+// [STEP9] Legacy Fastify 路由讀 process.env.AUTH_SALT／AUTH_SECRET；
+// 測試專用值（只在測試行程內有效，與 testUtils.TEST_AUTH_* 同值）。
+process.env.AUTH_SALT = 'tagaze-test-salt';
+process.env.AUTH_SECRET = 'tagaze-test-secret';
+
 describe('SSO Ticket API Routes', () => {
   beforeEach(() => {
     fileDb.reset();
@@ -28,7 +33,7 @@ describe('SSO Ticket API Routes', () => {
       pouchSlots: ['', ''] as [string, string]
     };
     fileDb.saveCharacter(char as any);
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, 'tagaze-test-secret');
 
     const res = await server.inject({
       method: 'POST',
@@ -65,7 +70,7 @@ describe('SSO Ticket API Routes', () => {
       pouchSlots: ['', ''] as [string, string]
     };
     fileDb.saveCharacter(char as any);
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, 'tagaze-test-secret');
 
     // 1. Issue
     const issueRes = await server.inject({

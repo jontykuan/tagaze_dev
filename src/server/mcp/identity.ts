@@ -18,8 +18,8 @@ import type { McpCaller } from './types';
  *   ownerUserId、主人 email、其他 Muse 的存在；配對表只供伺服器
  *   端內部查（觀戰範圍判定），不回傳給 Muse。
  *
- * Token 雜湊用 WebCrypto subtle（SHA-256）；第 9 步再統一處理
- * cryptoAuth 的 node:crypto 遷移，本檔不碰舊雜湊。
+ * Token 雜湊用 WebCrypto subtle（SHA-256）；cryptoAuth 的 node:crypto
+ * 已於第 9 步換成 WebCrypto（PBKDF2＋HMAC），本檔沿用。
  */
 
 /** agent-login 同款衍生：key -> agent_user_<小寫英數底線>。 */
@@ -44,8 +44,8 @@ export function parseBearerToken(authHeader: string | null | undefined): string 
 export interface ResolveCallerDeps {
   validAgentKeys: string[];
   store: D1Store;
-  /** 主人登入權杖驗證（worker 傳入 cryptoAuth.verifyAuthToken）。 */
-  verifyOwnerToken: (token: string) => { userId: string } | null;
+  /** 主人登入權杖驗證（worker 傳入 cryptoAuth.verifyAuthToken 的 async 閉包）。 */
+  verifyOwnerToken: (token: string) => Promise<{ userId: string } | null>;
 }
 
 /**
@@ -69,7 +69,7 @@ export async function resolveMcpCaller(
       ...(pairing?.characterId ? { characterId: pairing.characterId } : {})
     };
   }
-  const owner = deps.verifyOwnerToken(token);
+  const owner = await deps.verifyOwnerToken(token);
   if (owner) {
     return { role: 'owner', ownerUserId: owner.userId };
   }

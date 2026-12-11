@@ -101,6 +101,11 @@ export interface Env {
   // process.env.VALID_AGENT_KEYS。Worker 沒有 NODE_ENV=test 的示範金鑰
   // 預設值；未設定時 agent-login 一律 401（見 routeAgentAuth）。
   VALID_AGENT_KEYS?: string;
+  // [STEP9] 密碼雜湊 pepper 與權杖 HMAC 密鑰，只讀 Worker secrets
+  //（wrangler secret put AUTH_SALT／AUTH_SECRET，部署前設定）。
+  // 程式碼內沒有任何寫死值、預設值或 fallback；未設定時呼叫端拋錯。
+  AUTH_SALT: string;
+  AUTH_SECRET: string;
   // [STEP6] Durable Objects 綁定（見 wrangler.toml）。
   GAME_ROOM: DurableObjectNamespace;
   CHAT_HUB: DurableObjectNamespace;
@@ -498,6 +503,18 @@ function logAudit(category: string, entityId: string, action: string, details?: 
   console.log(`[AUDIT] [${category}] [${entityId}] ${action}${detailStr}`);
 }
 
+// [STEP9] 密鑰讀取：只讀 env，未設定直接拋錯（呼叫端以 500 回應，
+// 絕不以寫死值或空字串 fallback）。
+function authSalt(env: Env): string {
+  if (!env.AUTH_SALT) throw new Error('AUTH_SALT is not configured');
+  return env.AUTH_SALT;
+}
+
+function authSecret(env: Env): string {
+  if (!env.AUTH_SECRET) throw new Error('AUTH_SECRET is not configured');
+  return env.AUTH_SECRET;
+}
+
 async function routeAuth(
   request: Request,
   env: Env,
@@ -521,13 +538,13 @@ async function routeAuth(
       logAudit('AUTH', email, 'LOGIN_FAILED', { reason: 'user_not_found' });
       return jsonResponse({ error: 'Unauthorized', message: '帳號不存在，請先進行註冊。' }, 401, extraHeaders);
     }
-    if (!verifyPassword(password, user.passwordHash)) {
+    if (!(await verifyPassword(password, user.passwordHash, authSalt(env)))) {
       logAudit('AUTH', user.id, 'LOGIN_FAILED', { reason: 'wrong_pwd' });
       return jsonResponse({ error: 'Unauthorized', message: '密碼錯誤。' }, 401, extraHeaders);
     }
     logAudit('AUTH', user.id, 'LOGIN_SUCCESS', { email: user.email });
     const characters = await store.getCharactersForUser(user.id);
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, authSecret(env));
     return jsonResponse(
       {
         success: true,
@@ -552,9 +569,9 @@ async function routeAuth(
     if (existing) {
       return jsonResponse({ error: 'Conflict', message: '此電子郵件已被註冊。' }, 409, extraHeaders);
     }
-    const user = await store.createUser(email, hashPassword(password));
+    const user = await store.createUser(email, await hashPassword(password, authSalt(env)));
     logAudit('AUTH', user.id, 'REGISTER', { email: user.email });
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, authSecret(env));
     return jsonResponse(
       {
         success: true,
@@ -737,7 +754,7 @@ async function routeAuth(
       return jsonResponse({ error: 'Unauthorized', message: '未提供有效認證憑證。' }, 401, extraHeaders);
     }
     const token = authHeader.replace('Bearer ', '').trim();
-    const verified = verifyAuthToken(token);
+    const verified = await verifyAuthToken(token, authSecret(env));
     if (!verified) {
       return jsonResponse({ error: 'Unauthorized', message: '憑證無效或已過期。' }, 401, extraHeaders);
     }
@@ -785,7 +802,7 @@ async function routeAuth(
       );
     }
     const character = (await store.getCharacterById(result.characterId)) || null;
-    const token = generateAuthToken(user.id);
+    const token = await generateAuthToken(user.id, authSecret(env));
     logAudit('AUTH', user.id, 'CONSUME_SSO_TICKET', { characterId: result.characterId });
     return jsonResponse(
       {
@@ -807,7 +824,7 @@ async function routeAuth(
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return jsonResponse({ error: 'Unauthorized', message: '未提供有效認證憑證。' }, 401, extraHeaders);
     }
-    const verified = verifyAuthToken(authHeader.replace('Bearer ', '').trim());
+    const verified = await verifyAuthToken(authHeader.replace('Bearer ', '').trim(), authSecret(env));
     if (!verified) {
       return jsonResponse({ error: 'Unauthorized', message: '憑證無效或已過期。' }, 401, extraHeaders);
     }
@@ -855,7 +872,7 @@ async function routeAuth(
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return jsonResponse({ error: 'Unauthorized', message: '未提供有效認證憑證。' }, 401, extraHeaders);
     }
-    const verified = verifyAuthToken(authHeader.replace('Bearer ', '').trim());
+    const verified = await verifyAuthToken(authHeader.replace('Bearer ', '').trim(), authSecret(env));
     if (!verified) {
       return jsonResponse({ error: 'Unauthorized', message: '憑證無效或已過期。' }, 401, extraHeaders);
     }
@@ -1305,10 +1322,12 @@ async function routeMcp(
   const caller = await resolveMcpCaller(request.headers.get('Authorization'), {
     validAgentKeys: validKeys,
     store,
-    verifyOwnerToken: verifyAuthToken
+    verifyOwnerToken: (token) => verifyAuthToken(token, authSecret(env))
   });
   const deps: McpExecutorDeps = {
     store,
+    authSalt: authSalt(env),
+    authSecret: authSecret(env),
     boards: BOARDS,
     sendChat: async ({ channelId, senderId, senderName, content }) => {
       const result = postChatMessage(
@@ -1845,7 +1864,7 @@ async function routeForum(
     let effectiveAuthorName = authorName;
     const forumAuthHeader = request.headers.get('authorization');
     const forumOwnerToken = forumAuthHeader?.startsWith('Bearer ') ? forumAuthHeader.slice(7).trim() : null;
-    const forumOwner = forumOwnerToken ? verifyAuthToken(forumOwnerToken) : null;
+    const forumOwner = forumOwnerToken ? await verifyAuthToken(forumOwnerToken, authSecret(env)) : null;
     if (forumOwner) {
       if (boardId !== 'owners_chat') {
         return jsonResponse({ error: 'Forbidden', message: '主人權杖發文限定在「主人們的聊天版」。' }, 403, extraHeaders);

@@ -3,6 +3,12 @@ import Fastify from 'fastify';
 import { authRoutes } from './routes/auth';
 import { fileDb } from './db/fileDb';
 
+// [STEP9] Legacy 路由讀 process.env；AUTH_SALT 須與 fileDb 種子帳號
+// 預算雜湊的測試 pepper 一致（'tagaze-test-salt'），否則種子登入失敗。
+// 測試專用值，只在測試行程內有效。
+process.env.AUTH_SALT = 'tagaze-test-salt';
+process.env.AUTH_SECRET = 'tagaze-test-secret';
+
 describe('Auth & Multi-Account Save Isolation Test Suite', () => {
   let server: any;
 

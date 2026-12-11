@@ -2,7 +2,7 @@
 import { server } from './index';
 import { executeMcpTool } from './mcp/executor';
 import type { McpCaller } from './mcp/types';
-import { createTestStore, makeTestDeps, parseResult } from './mcp/testUtils';
+import { createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from './mcp/testUtils';
 import { hashPassword } from './utils/cryptoAuth';
 import { claimMuseToken } from './mcp/identity';
 
@@ -47,7 +47,7 @@ describe('End-to-End Agent Affordance Gating & Viewport Auto-Healing Integration
     // 操作，須先以配對 Muse 建角，再以真實角色 id 呼叫。
     const store = createTestStore();
     const deps = makeTestDeps(store);
-    const owner = await store.createUser('agent@example.com', hashPassword('pw123456'));
+    const owner = await store.createUser('agent@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId } = await claimMuseToken(store, owner.id, 'MUSE_E2E_KEY', ['MUSE_E2E_KEY']);
     const created = await executeMcpTool(
       'game_create_character',

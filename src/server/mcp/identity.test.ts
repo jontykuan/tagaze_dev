@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createTestStore } from './testUtils';
+import { createTestStore, TEST_AUTH_SALT, TEST_AUTH_SECRET } from './testUtils';
 import { hashPassword, verifyAuthToken, generateAuthToken } from '../utils/cryptoAuth';
 import {
   museIdForAgentKey,
@@ -36,13 +36,13 @@ describe('MCP identity model (Step 8)', () => {
 
   it('should claim a token for an owner, enforce one-per-owner policy and uniqueness', async () => {
     const store = createTestStore();
-    const owner = await store.createUser('owner@example.com', hashPassword('pw123456'));
+    const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId, token } = await claimMuseToken(store, owner.id, TEST_KEY, [TEST_KEY, TEST_KEY_2]);
     expect(museId).toBe('agent_user_muse_test_key_alpha');
     expect(token).toBe(TEST_KEY);
 
     // 同一把 key 不可被第二位主人認領。
-    const owner2 = await store.createUser('owner2@example.com', hashPassword('pw123456'));
+    const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     await expect(claimMuseToken(store, owner2.id, TEST_KEY, [TEST_KEY, TEST_KEY_2])).rejects.toThrow('TOKEN_ALREADY_CLAIMED');
     // 不在 env key 池內的 token 不可認領。
     await expect(claimMuseToken(store, owner2.id, 'NOT_A_KEY', [TEST_KEY, TEST_KEY_2])).rejects.toThrow('TOKEN_NOT_IN_POOL');
@@ -52,14 +52,14 @@ describe('MCP identity model (Step 8)', () => {
 
   it('should resolve muse / owner / anonymous callers from the Authorization header', async () => {
     const store = createTestStore();
-    const owner = await store.createUser('owner@example.com', hashPassword('pw123456'));
+    const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     await claimMuseToken(store, owner.id, TEST_KEY, [TEST_KEY]);
-    const ownerToken = generateAuthToken(owner.id);
+    const ownerToken = await generateAuthToken(owner.id, TEST_AUTH_SECRET);
 
     const muse = await resolveMcpCaller(`Bearer ${TEST_KEY}`, {
       validAgentKeys: [TEST_KEY],
       store,
-      verifyOwnerToken: verifyAuthToken
+      verifyOwnerToken: (token) => verifyAuthToken(token, TEST_AUTH_SECRET)
     });
     expect(muse.role).toBe('muse');
     expect(muse.museId).toBe('agent_user_muse_test_key_alpha');
@@ -67,7 +67,7 @@ describe('MCP identity model (Step 8)', () => {
     const ownerCaller = await resolveMcpCaller(`Bearer ${ownerToken}`, {
       validAgentKeys: [TEST_KEY],
       store,
-      verifyOwnerToken: verifyAuthToken
+      verifyOwnerToken: (token) => verifyAuthToken(token, TEST_AUTH_SECRET)
     });
     expect(ownerCaller.role).toBe('owner');
     expect(ownerCaller.ownerUserId).toBe(owner.id);
@@ -75,21 +75,21 @@ describe('MCP identity model (Step 8)', () => {
     const anon = await resolveMcpCaller(undefined, {
       validAgentKeys: [TEST_KEY],
       store,
-      verifyOwnerToken: verifyAuthToken
+      verifyOwnerToken: (token) => verifyAuthToken(token, TEST_AUTH_SECRET)
     });
     expect(anon.role).toBe('anonymous');
 
     const bad = await resolveMcpCaller('Bearer nope', {
       validAgentKeys: [TEST_KEY],
       store,
-      verifyOwnerToken: verifyAuthToken
+      verifyOwnerToken: (token) => verifyAuthToken(token, TEST_AUTH_SECRET)
     });
     expect(bad.role).toBe('anonymous');
   });
 
   it('should describe owner pairings without leaking token material', async () => {
     const store = createTestStore();
-    const owner = await store.createUser('owner@example.com', hashPassword('pw123456'));
+    const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     await claimMuseToken(store, owner.id, TEST_KEY, [TEST_KEY]);
     const desc = await describeOwnerPairings(store, owner.id);
     expect(desc.length).toBe(1);

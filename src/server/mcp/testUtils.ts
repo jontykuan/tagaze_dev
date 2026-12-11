@@ -71,12 +71,21 @@ export const TEST_BOARDS: McpExecutorDeps['boards'] = [
 ];
 
 /**
+ * [STEP9] MCP 測試專用密鑰值（只在測試行程內使用，絕不進生產程式碼）。
+ * 與 fileDb 種子測試帳號共用同一組測試 pepper／secret。
+ */
+export const TEST_AUTH_SALT = 'tagaze-test-salt';
+export const TEST_AUTH_SECRET = 'tagaze-test-secret';
+
+/**
  * 測試用 deps：sendChat 只寫 D1（不連 ChatHub DO、不走冷卻計時器；
  * 冷卻與廣播由 worker live 驗證覆蓋）。
  */
 export function makeTestDeps(store: D1Store): McpExecutorDeps {
   return {
     store,
+    authSalt: TEST_AUTH_SALT,
+    authSecret: TEST_AUTH_SECRET,
     boards: TEST_BOARDS,
     sendChat: async ({ channelId, senderId, senderName, content }) => {
       const message = {

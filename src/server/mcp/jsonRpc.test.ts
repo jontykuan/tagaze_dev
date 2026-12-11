@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { handleMcpJsonRpc, mcpInfoResponse } from './jsonRpc';
-import { createTestStore, makeTestDeps } from './testUtils';
+import { createTestStore, makeTestDeps, TEST_AUTH_SALT } from './testUtils';
 import { hashPassword } from '../utils/cryptoAuth';
 import { claimMuseToken } from './identity';
 import type { McpCaller } from './types';
@@ -26,7 +26,7 @@ describe('MCP JSON-RPC dispatch (Step 8)', () => {
   it('should list 16 tools via tools/list', async () => {
     const store = createTestStore();
     const deps = makeTestDeps(store);
-    const owner = await store.createUser('owner@example.com', hashPassword('pw123456'));
+    const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId } = await claimMuseToken(store, owner.id, KEY_1, [KEY_1]);
     const caller: McpCaller = { role: 'muse', museId };
     const { status, body } = await handleMcpJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, caller, deps);
@@ -38,7 +38,7 @@ describe('MCP JSON-RPC dispatch (Step 8)', () => {
   it('should execute tools/call for game_get_affordances with a Muse caller', async () => {
     const store = createTestStore();
     const deps = makeTestDeps(store);
-    const owner = await store.createUser('owner@example.com', hashPassword('pw123456'));
+    const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId } = await claimMuseToken(store, owner.id, KEY_1, [KEY_1]);
     const caller: McpCaller = { role: 'muse', museId };
     const { status, body } = await handleMcpJsonRpc(
