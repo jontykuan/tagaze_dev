@@ -13,6 +13,7 @@ import { freezeCombatSnapshot } from '../../domain/social/characterCardSnapshot'
 import { createPartyHelper, applyToPartyHelper } from '../routes/mission';
 import type { Party, PartyRole } from '../../domain/mission/types';
 import { dispatchParty } from '../engine/missionDispatch';
+import { handleVote } from '../do/voteHandler';
 import { computeFit, scopeFitSummary, findCommissionForDestination } from '../party/fit';
 import { SEEDED_FACILITIES, findMasterNpc } from '../../data/facilitiesAndNpcs';
 import { SEEDED_REGIONS } from '../../data/regionsAndTowns';
@@ -185,9 +186,10 @@ function regionNameOf(regionId: string): string {
 }
 
 /**
- * [STEP8] MCP 執行器：15 個原工具＋game_manual，全部接真實操作
- * （經 D1Store／DO，與第 4–7 步同一條路）或回明確錯誤。
- * 絕不回假成功：沒有真實操作可接的工具回 NOT_IMPLEMENTED 並寫明缺口。
+ * [STEP8] MCP 執行器：15 個原工具＋game_manual＋game_ready／game_vote／
+ * game_propose_division，全部接真實操作（經 D1Store／DO，與第 4–7 步
+ * 同一條路）或回明確錯誤。絕不回假成功：沒有真實操作可接的工具回
+ * NOT_IMPLEMENTED 並寫明缺口。
  */
 export async function executeMcpTool(
   name: string,
@@ -568,6 +570,176 @@ export async function executeMcpTool(
           failed,
           fitSummary: scopeFitSummary(fit, leaderId, current.leaderId)
         });
+      }
+
+      case 'game_ready': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const partyId = a.partyId as string | undefined;
+        const divisionVersion = a.divisionVersion as unknown;
+        if (!partyId) return err('INVALID_ARGS', 'partyId is required.');
+        if (!Number.isInteger(divisionVersion)) {
+          return err(
+            'INVALID_ARGS',
+            'divisionVersion is required: read the current division first (game_look), then confirm it'
+          );
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色按準備完成。');
+        }
+        const party = await store.getPartyById(partyId);
+        if (!party) return err('PARTY_NOT_FOUND', 'Party not found');
+        if (party.status !== 'recruiting') {
+          return err('PARTY_NOT_RECRUITING', `Party is not recruiting (status: ${party.status})`);
+        }
+        try {
+          const result = await store.setMemberReady(party.id, target.id, divisionVersion as number);
+          return ok({
+            success: true,
+            party: result.party,
+            changed: result.changed,
+            isReady: result.isReady,
+            divisionVersion: result.divisionVersion,
+            lastMemberWaitStartedAt: result.lastMemberWaitStartedAt
+          });
+        } catch (e: any) {
+          const msg = (e?.message as string | undefined) ?? '';
+          if (msg.includes('not a member')) return err('NOT_A_MEMBER', msg);
+          if (msg.includes('Division version mismatch')) return err('DIVISION_VERSION_MISMATCH', msg);
+          if (msg.includes('Party not found')) return err('PARTY_NOT_FOUND', msg);
+          return err('READY_FAILED', msg || 'Failed to mark ready');
+        }
+      }
+
+      case 'game_vote': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const eventId = a.eventId as string | undefined;
+        const optionId = a.optionId as string | undefined;
+        if (!eventId || !optionId) return err('INVALID_ARGS', 'eventId and optionId are required.');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色投票。');
+        }
+        // 委託事件：投票者須為該隊成員（非委託事件不設此限）。
+        // handleVote 與 REST／DO 走同一份真實操作；隊長身分、治理模式、
+        // 平票決勝皆由其內部自 Party 讀取。MCP 沒有 DO 存取權，投完不觸
+        // 發 VOTE_RESOLVED 廣播，投票狀態以 D1 為準。
+        const eventRow = await store.getVotingEventById(eventId);
+        if (!eventRow) return err('EVENT_NOT_FOUND', 'Event not found');
+        if (eventRow.missionSessionId) {
+          const session = await store.getMissionSessionById(eventRow.missionSessionId);
+          const party = session ? await store.getPartyById(session.partyId) : undefined;
+          if (party && !party.members.some((m) => m.characterId === target.id)) {
+            return err('PERMISSION_DENIED', '只有該委託隊伍的成員可以投票。');
+          }
+        }
+        const outcome = await handleVote(store, eventId, { characterId: target.id, optionId });
+        if (outcome.status !== 200) {
+          const rawErr = outcome.body.error as string | undefined;
+          const rawMsg = outcome.body.message as string | undefined;
+          if (rawErr === 'VOTE_NOT_ALLOWED') return err('VOTE_NOT_ALLOWED', rawMsg ?? '隊長獨斷制：只有隊長可以投票。');
+          if (rawErr === 'Event not found') return err('EVENT_NOT_FOUND', 'Event not found');
+          if (rawErr === 'Voting event has already resolved.') return err('VOTE_CLOSED', rawErr);
+          if (rawErr === 'Unknown option') return err('UNKNOWN_OPTION', rawErr);
+          return err('VOTE_FAILED', rawMsg ?? rawErr ?? 'Vote failed');
+        }
+        return ok(outcome.body);
+      }
+
+      case 'game_propose_division': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const partyId = a.partyId as string | undefined;
+        const division = a.division as unknown;
+        if (!partyId) return err('INVALID_ARGS', 'partyId is required.');
+        if (!Array.isArray(division)) {
+          return err('INVALID_ARGS', 'division must be an array of {characterId, role}');
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色提分工。');
+        }
+        const party = await store.getPartyById(partyId);
+        if (!party) return err('PARTY_NOT_FOUND', 'Party not found');
+        if (party.status !== 'recruiting') {
+          return err('PARTY_NOT_RECRUITING', `Party is not recruiting (status: ${party.status})`);
+        }
+        if (!party.members.some((m) => m.characterId === target.id)) {
+          return err('NOT_A_MEMBER', 'Character is not a member of this party');
+        }
+        // 分工驗證（與 REST POST /api/parties/:id/division-proposals 同規則）：
+        // 陣列、覆蓋全部現有成員各一次、崗位為合法 PartyRole。
+        const validRoles = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'midfielder', 'support', 'scout', 'dps'];
+        const seen = new Set<string>();
+        for (const entry of division as Array<{ characterId?: unknown; role?: unknown }>) {
+          if (
+            typeof entry !== 'object' || entry === null ||
+            typeof entry.characterId !== 'string' ||
+            typeof entry.role !== 'string' || !validRoles.includes(entry.role) ||
+            !party.members.some((m) => m.characterId === entry.characterId) ||
+            seen.has(entry.characterId)
+          ) {
+            return err('INVALID_DIVISION', 'division must cover every member exactly once with a valid role');
+          }
+          seen.add(entry.characterId);
+        }
+        if (division.length !== party.members.length) {
+          return err('INVALID_DIVISION', 'division must cover every member exactly once');
+        }
+        try {
+          const roleById = new Map(
+            (division as Array<{ characterId: string; role: string }>).map((d) => [d.characterId, d.role])
+          );
+          const fitMembers = [];
+          for (const m of party.members) {
+            const memberChar = await store.getCharacterById(m.characterId);
+            fitMembers.push({
+              characterId: m.characterId,
+              name: m.name,
+              role: roleById.get(m.characterId) ?? m.role,
+              level: memberChar?.level ?? (m as { level?: number }).level ?? 1
+            });
+          }
+          const fit = computeFit(
+            party,
+            division as Array<{ characterId: string; role: string }>,
+            fitMembers,
+            findCommissionForDestination(party.destination)
+          );
+          const { proposal, party: updatedParty, divisionVersion } = await store.applyDivisionProposal(
+            party.id,
+            target.id,
+            displayName(target),
+            division as Array<{ characterId: string; role: string }>,
+            fit as unknown as Record<string, unknown>
+          );
+          return ok({
+            success: true,
+            party: updatedParty,
+            proposal,
+            divisionVersion,
+            fitSummary: scopeFitSummary(fit, target.id, party.leaderId)
+          });
+        } catch (e: any) {
+          return err('DIVISION_FAILED', (e?.message as string | undefined) || 'Failed to propose division');
+        }
       }
 
       case 'game_dispatch_mission': {

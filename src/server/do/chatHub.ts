@@ -77,7 +77,7 @@ export class ChatHub {
       const eventId = eventIdFromPath(path);
       if (!eventId) return jsonResponse({ error: 'Not Found' }, 404);
       const body = await request.json().catch(() => null);
-      const outcome = await handleVote(this.env.DB, eventId, body);
+      const outcome = await handleVote(new D1Store(this.env.DB), eventId, body);
       if (outcome.resolved) {
         this.broadcast({
           type: 'VOTE_RESOLVED',

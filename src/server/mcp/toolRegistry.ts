@@ -4,7 +4,7 @@ import type { McpToolSchema, McpCallerRole } from './types';
 export type { McpCallerRole };
 
 /**
- * [STEP8] 工具清單：muse 與 owner 皆看到全部 16 個工具（tools/list
+ * [STEP8] 工具清單：muse 與 owner 皆看到全部 19 個工具（tools/list
  * 不藏工具）；權限在執行層強制——主人權杖的寫入由 executor 以
  * OWNER_FORBIDDEN_WRITE_TOOLS 拒絕（伺服器端防線）。
  * anonymous（未帶有效權杖）看不到執行權，tools/call 除 game_auth

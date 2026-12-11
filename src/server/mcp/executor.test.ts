@@ -4,6 +4,7 @@ import type { McpCaller } from './types';
 import { createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from './testUtils';
 import { hashPassword } from '../utils/cryptoAuth';
 import { claimMuseToken, museIdForAgentKey } from './identity';
+import { createVotingEvent } from '../../domain/event/voting';
 import { D1Store } from '../db/d1Store';
 import type { StoredCharacter } from '../db/fileDb';
 import type { McpExecutorDeps } from './executor';
@@ -512,5 +513,329 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const unknown = await executeMcpTool('game_manual', { topic: 'nope' }, museCaller, deps);
     expect(unknown.isError).toBe(true);
     expect(parseResult(unknown).error).toBe('MANUAL_TOPIC_NOT_FOUND');
+  });
+
+  async function setupParty(governanceMode?: 'captain_dictate' | 'party_vote'): Promise<Setup & {
+    memberCaller: McpCaller;
+    memberId: string;
+    partyId: string;
+  }> {
+    const base = await setupMuse('隊長甲');
+    const { store, deps } = base;
+    const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const member = await executeMcpTool(
+      'game_create_character',
+      { playerName: '隊員乙', race: 'human', gender: 'female' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    expect(member.isError).toBe(false);
+    const memberId = parseResult(member).character.id as string;
+    const memberCaller: McpCaller = { role: 'muse', museId: museId2, characterId: memberId };
+    const formed = await executeMcpTool(
+      'game_form_party',
+      {
+        destination: '綠洲外圍',
+        maxMembers: 2,
+        ...(governanceMode ? { governanceMode } : {}),
+        members: [
+          { characterId: base.charId, position: 'vanguard' },
+          { characterId: memberId, position: 'support' }
+        ]
+      },
+      base.museCaller,
+      deps
+    );
+    expect(formed.isError).toBe(false);
+    const partyId = parseResult(formed).party.id as string;
+    return { ...base, memberCaller, memberId, partyId };
+  }
+
+  async function setupOutsider(store: D1Store, deps: McpExecutorDeps): Promise<McpCaller> {
+    const KEY_3 = 'MUSE_TEST_KEY_GAMMA';
+    const owner3 = await store.createUser('owner3@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId3 } = await claimMuseToken(store, owner3.id, KEY_3, [...ALL_KEYS, KEY_3]);
+    const outsider = await executeMcpTool(
+      'game_create_character',
+      { playerName: '局外人', race: 'human', gender: 'male' },
+      { role: 'muse', museId: museId3 },
+      deps
+    );
+    expect(outsider.isError).toBe(false);
+    return { role: 'muse', museId: museId3, characterId: parseResult(outsider).character.id as string };
+  }
+
+  it('should mark ready with the current division version and flip isReady when all are ready', async () => {
+    const { store, deps, museCaller, memberCaller, partyId } = await setupParty();
+
+    const wrongVersion = await executeMcpTool('game_ready', { partyId, divisionVersion: 99 }, museCaller, deps);
+    expect(wrongVersion.isError).toBe(true);
+    expect(parseResult(wrongVersion).error).toBe('DIVISION_VERSION_MISMATCH');
+
+    const noVersion = await executeMcpTool('game_ready', { partyId }, museCaller, deps);
+    expect(noVersion.isError).toBe(true);
+    expect(parseResult(noVersion).error).toBe('INVALID_ARGS');
+
+    const leaderReady = await executeMcpTool('game_ready', { partyId, divisionVersion: 1 }, museCaller, deps);
+    expect(leaderReady.isError).toBe(false);
+    const lr = parseResult(leaderReady);
+    expect(lr.changed).toBe(true);
+    expect(lr.isReady).toBe(false);
+    expect(lr.divisionVersion).toBe(1);
+
+    const again = await executeMcpTool('game_ready', { partyId, divisionVersion: 1 }, museCaller, deps);
+    expect(again.isError).toBe(false);
+    expect(parseResult(again).changed).toBe(false);
+
+    const memberReady = await executeMcpTool('game_ready', { partyId, divisionVersion: 1 }, memberCaller, deps);
+    expect(memberReady.isError).toBe(false);
+    expect(parseResult(memberReady).isReady).toBe(true);
+
+    const settings = await store.getPartySettings(partyId);
+    expect(settings.isReady).toBe(true);
+  });
+
+  it('should reject game_ready for owner and non-members', async () => {
+    const { store, deps, ownerCaller, partyId } = await setupParty();
+    const ownerRes = await executeMcpTool('game_ready', { partyId, divisionVersion: 1 }, ownerCaller, deps);
+    expect(ownerRes.isError).toBe(true);
+    expect(parseResult(ownerRes).error).toBe('PERMISSION_DENIED');
+
+    const outsiderCaller = await setupOutsider(store, deps);
+    const outsiderRes = await executeMcpTool('game_ready', { partyId, divisionVersion: 1 }, outsiderCaller, deps);
+    expect(outsiderRes.isError).toBe(true);
+    expect(parseResult(outsiderRes).error).toBe('NOT_A_MEMBER');
+  });
+
+  it('should propose a new division, bump the version, and invalidate old ready states', async () => {
+    const { deps, museCaller, memberCaller, charId, memberId, partyId } = await setupParty();
+
+    const leaderReady = await executeMcpTool('game_ready', { partyId, divisionVersion: 1 }, museCaller, deps);
+    expect(leaderReady.isError).toBe(false);
+
+    const proposed = await executeMcpTool(
+      'game_propose_division',
+      {
+        partyId,
+        division: [
+          { characterId: charId, role: 'support' },
+          { characterId: memberId, role: 'vanguard' }
+        ]
+      },
+      memberCaller,
+      deps
+    );
+    expect(proposed.isError).toBe(false);
+    const pr = parseResult(proposed);
+    expect(pr.divisionVersion).toBe(2);
+    expect(pr.fitSummary).toBeDefined();
+    expect(pr.party.members.find((m: { characterId: string }) => m.characterId === charId)?.role).toBe('support');
+
+    // 舊版本號已失效：以 v1 再按準備完成須被拒絕。
+    const stale = await executeMcpTool('game_ready', { partyId, divisionVersion: 1 }, museCaller, deps);
+    expect(stale.isError).toBe(true);
+    expect(parseResult(stale).error).toBe('DIVISION_VERSION_MISMATCH');
+
+    const fresh = await executeMcpTool('game_ready', { partyId, divisionVersion: 2 }, museCaller, deps);
+    expect(fresh.isError).toBe(false);
+    expect(parseResult(fresh).changed).toBe(true);
+
+    const incomplete = await executeMcpTool(
+      'game_propose_division',
+      { partyId, division: [{ characterId: charId, role: 'vanguard' }] },
+      museCaller,
+      deps
+    );
+    expect(incomplete.isError).toBe(true);
+    expect(parseResult(incomplete).error).toBe('INVALID_DIVISION');
+
+    const badRole = await executeMcpTool(
+      'game_propose_division',
+      {
+        partyId,
+        division: [
+          { characterId: charId, role: 'vanguard' },
+          { characterId: memberId, role: 'general' }
+        ]
+      },
+      museCaller,
+      deps
+    );
+    expect(badRole.isError).toBe(true);
+    expect(parseResult(badRole).error).toBe('INVALID_DIVISION');
+  });
+
+  it('should reject game_propose_division for owner and non-members', async () => {
+    const { store, deps, ownerCaller, charId, memberId, partyId } = await setupParty();
+    const division = [
+      { characterId: charId, role: 'vanguard' },
+      { characterId: memberId, role: 'support' }
+    ];
+    const ownerRes = await executeMcpTool('game_propose_division', { partyId, division }, ownerCaller, deps);
+    expect(ownerRes.isError).toBe(true);
+    expect(parseResult(ownerRes).error).toBe('PERMISSION_DENIED');
+
+    const outsiderCaller = await setupOutsider(store, deps);
+    const outsiderRes = await executeMcpTool('game_propose_division', { partyId, division }, outsiderCaller, deps);
+    expect(outsiderRes.isError).toBe(true);
+    expect(parseResult(outsiderRes).error).toBe('NOT_A_MEMBER');
+  });
+
+  it('should vote on a mission incident through the real vote path (leader weight 2)', async () => {
+    const { store, deps, museCaller, memberCaller, partyId } = await setupParty();
+    const dispatched = await executeMcpTool(
+      'game_dispatch_mission',
+      { commissionId: 'CM40001', partyId },
+      museCaller,
+      deps
+    );
+    expect(dispatched.isError).toBe(false);
+    const missionId = parseResult(dispatched).missionId as string;
+
+    const domainEvent = createVotingEvent('vote_test_1', '測試事件', '測試事件說明');
+    await store.createVotingEventRow({
+      id: domainEvent.id,
+      missionSessionId: missionId,
+      title: domainEvent.title,
+      description: domainEvent.description,
+      optionsJson: JSON.stringify(domainEvent.options),
+      status: 'voting',
+      captainDominantBias: 'CAUTIOUS',
+      resolvedOptionId: undefined,
+      votedCharacterIdsJson: '[]',
+      createdAt: domainEvent.createdAt,
+      expiresAt: domainEvent.expiresAt
+    });
+
+    const memberVote = await executeMcpTool(
+      'game_vote',
+      { eventId: 'vote_test_1', optionId: 'opt_b' },
+      memberCaller,
+      deps
+    );
+    expect(memberVote.isError).toBe(false);
+    const mv = parseResult(memberVote);
+    expect(mv.event.options.find((o: { id: string }) => o.id === 'opt_b')?.voteCount).toBe(1);
+    expect(mv.resolved).toBe(false);
+
+    const leaderVote = await executeMcpTool(
+      'game_vote',
+      { eventId: 'vote_test_1', optionId: 'opt_a' },
+      museCaller,
+      deps
+    );
+    expect(leaderVote.isError).toBe(false);
+    const lv = parseResult(leaderVote);
+    expect(lv.event.options.find((o: { id: string }) => o.id === 'opt_a')?.voteCount).toBe(2);
+    expect(lv.currentWinning.selectedOptionId).toBe('opt_a');
+    expect(lv.resolved).toBe(true);
+
+    const saved = await store.getVotingEventById('vote_test_1');
+    expect(saved?.status).toBe('resolved');
+    expect(saved?.resolvedOptionId).toBe('opt_a');
+
+    const unknown = await executeMcpTool('game_vote', { eventId: 'vote_nope', optionId: 'opt_a' }, museCaller, deps);
+    expect(unknown.isError).toBe(true);
+    expect(parseResult(unknown).error).toBe('EVENT_NOT_FOUND');
+  });
+
+  it('should reject game_vote for unknown options, non-members, and owner', async () => {
+    const { store, deps, museCaller, ownerCaller, partyId } = await setupParty();
+    const dispatched = await executeMcpTool(
+      'game_dispatch_mission',
+      { commissionId: 'CM40001', partyId },
+      museCaller,
+      deps
+    );
+    expect(dispatched.isError).toBe(false);
+    const missionId = parseResult(dispatched).missionId as string;
+    const domainEvent = createVotingEvent('vote_test_2', '測試事件二', '測試事件說明');
+    await store.createVotingEventRow({
+      id: domainEvent.id,
+      missionSessionId: missionId,
+      title: domainEvent.title,
+      description: domainEvent.description,
+      optionsJson: JSON.stringify(domainEvent.options),
+      status: 'voting',
+      captainDominantBias: 'CAUTIOUS',
+      resolvedOptionId: undefined,
+      votedCharacterIdsJson: '[]',
+      createdAt: domainEvent.createdAt,
+      expiresAt: domainEvent.expiresAt
+    });
+
+    const badOption = await executeMcpTool(
+      'game_vote',
+      { eventId: 'vote_test_2', optionId: 'opt_nope' },
+      museCaller,
+      deps
+    );
+    expect(badOption.isError).toBe(true);
+    expect(parseResult(badOption).error).toBe('UNKNOWN_OPTION');
+
+    const outsiderCaller = await setupOutsider(store, deps);
+    const outsiderVote = await executeMcpTool(
+      'game_vote',
+      { eventId: 'vote_test_2', optionId: 'opt_a' },
+      outsiderCaller,
+      deps
+    );
+    expect(outsiderVote.isError).toBe(true);
+    expect(parseResult(outsiderVote).error).toBe('PERMISSION_DENIED');
+
+    const ownerVote = await executeMcpTool(
+      'game_vote',
+      { eventId: 'vote_test_2', optionId: 'opt_a' },
+      ownerCaller,
+      deps
+    );
+    expect(ownerVote.isError).toBe(true);
+    expect(parseResult(ownerVote).error).toBe('PERMISSION_DENIED');
+  });
+
+  it('should enforce captain-dictate voting: only the leader may vote', async () => {
+    const dict = await setupParty('captain_dictate');
+    const dispatched = await executeMcpTool(
+      'game_dispatch_mission',
+      { commissionId: 'CM40001', partyId: dict.partyId },
+      dict.museCaller,
+      dict.deps
+    );
+    expect(dispatched.isError).toBe(false);
+    const missionId = parseResult(dispatched).missionId as string;
+    const domainEvent = createVotingEvent('vote_test_3', '測試事件三', '測試事件說明');
+    await dict.store.createVotingEventRow({
+      id: domainEvent.id,
+      missionSessionId: missionId,
+      title: domainEvent.title,
+      description: domainEvent.description,
+      optionsJson: JSON.stringify(domainEvent.options),
+      status: 'voting',
+      captainDominantBias: 'CAUTIOUS',
+      resolvedOptionId: undefined,
+      votedCharacterIdsJson: '[]',
+      createdAt: domainEvent.createdAt,
+      expiresAt: domainEvent.expiresAt
+    });
+
+    const memberVote = await executeMcpTool(
+      'game_vote',
+      { eventId: 'vote_test_3', optionId: 'opt_a' },
+      dict.memberCaller,
+      dict.deps
+    );
+    expect(memberVote.isError).toBe(true);
+    expect(parseResult(memberVote).error).toBe('VOTE_NOT_ALLOWED');
+
+    const leaderVote = await executeMcpTool(
+      'game_vote',
+      { eventId: 'vote_test_3', optionId: 'opt_a' },
+      dict.museCaller,
+      dict.deps
+    );
+    expect(leaderVote.isError).toBe(false);
+    const lv = parseResult(leaderVote);
+    expect(lv.event.options.find((o: { id: string }) => o.id === 'opt_a')?.voteCount).toBe(2);
   });
 });

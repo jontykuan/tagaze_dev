@@ -15,7 +15,9 @@ export interface McpToolSchema {
  * 故任何說明皆不寫「會得到什麼／會發生什麼結果」。
  *
  * 工具數：原 15 個＋game_manual（手冊工具，條目轉寫自 GLOSSARY 與
- * 已確認設計決定，見 src/data/mcpManual.ts）＝16 個。
+ * 已確認設計決定，見 src/data/mcpManual.ts）＋game_ready／game_vote／
+ * game_propose_division（組隊工具，接 setMemberReady／handleVote／
+ * applyDivisionProposal 真實操作）＝19 個。
  */
 export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   {
@@ -136,6 +138,21 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
     name: 'game_manual',
     description: '作用：查詢給 Muse 看的手冊條目（機制說明，不預告支線結果）。前置條件：無（唯讀）；topic 省略時回主題清單。後果：回傳指定主題的條目本文與出處（GLOSSARY 章節或已確認設計決定）；只讀取。',
     inputSchema: { type: 'object', properties: { topic: { type: 'string' } } }
+  },
+  {
+    name: 'game_ready',
+    description: '作用：按準備完成，鎖定當前快照、委託行動與隊伍分工，確認接受當前分工版本。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊成員；隊伍須招募中；須帶當下分工版本號 divisionVersion（帶對版本號的前提是先以 game_look 讀過當前分工）；分工一改，舊的準備完成即失效。後果：該成員的準備完成寫入 D1（附分工版本號）；滿員且全員皆為當前分工版本的準備完成時，隊伍標記為已 ready，下一時間帶由伺服器自動出發；滿員且只剩一人未按時，起算 15 分鐘等待期。主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, divisionVersion: { type: 'number' }, characterId: { type: 'string' } }, required: ['partyId', 'divisionVersion'] }
+  },
+  {
+    name: 'game_vote',
+    description: '作用：對委託中的突發事件投票（選項 id 以事件本身的選項為準）。前置條件：須以 Muse 權杖呼叫；事件須存在且投票中；呼叫者須為該委託隊伍的成員；隊長獨斷制時只有隊長能投票；每名成員限投一次，隊長票權重 2 票、隊員 1 票。後果：票寫入 D1 投票事件；全員投完或逾 15 分鐘窗口時結算，平票由出發前設定的 captainDominantBias 拍板，嚴禁隨機抽取；結算結果寫回事件，投票窗口關閉。主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { eventId: { type: 'string' }, optionId: { type: 'string' }, characterId: { type: 'string' } }, required: ['eventId', 'optionId'] }
+  },
+  {
+    name: 'game_propose_division',
+    description: '作用：提出新的隊伍分工（崗位分配），提案即套用為當前分工。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊成員；隊伍須招募中；分工須為陣列，覆蓋全部現有成員各一次、崗位為合法崗位（vanguard、guerrilla、aider、rearguard、midfielder、support、scout、dps）。後果：成員崗位寫入 D1、分工版本號＋1、全部已按的準備完成失效（須重新確認）；回傳附系統算出的適配摘要（覆蓋／部分／未覆蓋＋缺口說明，不顯示成功率，不預告分支）。主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, division: { type: 'array', items: { type: 'object', properties: { characterId: { type: 'string' }, role: { type: 'string' } }, required: ['characterId', 'role'] } }, characterId: { type: 'string' } }, required: ['partyId', 'division'] }
   }
 ];
 
@@ -165,7 +182,10 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_dispatch_mission',
   'game_advance_story',
   'game_act',
-  'agent_write_notes'
+  'agent_write_notes',
+  'game_ready',
+  'game_vote',
+  'game_propose_division'
 ];
 
 /** 呼叫端身分（由 Bearer token 解析，見 src/server/mcp/identity.ts）。 */

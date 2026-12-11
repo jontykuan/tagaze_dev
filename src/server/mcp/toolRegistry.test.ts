@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { getMcpToolsForRole, isToolAllowedForRole } from './toolRegistry';
 
 describe('Slice 02: MCP RBAC Tool Registry Specification (Step 8)', () => {
-  it('should return all 16 tools for muse and owner roles (list is not filtered)', () => {
-    expect(getMcpToolsForRole('muse').length).toBe(16);
-    expect(getMcpToolsForRole('owner').length).toBe(16);
+  it('should return all 19 tools for muse and owner roles (list is not filtered)', () => {
+    expect(getMcpToolsForRole('muse').length).toBe(19);
+    expect(getMcpToolsForRole('owner').length).toBe(19);
     const names = getMcpToolsForRole('muse').map((t) => t.name);
     expect(names).toContain('game_get_world_telemetry');
     expect(names).toContain('game_manual');

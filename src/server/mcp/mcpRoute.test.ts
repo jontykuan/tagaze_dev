@@ -29,7 +29,7 @@ describe('Slice 04: Fastify MCP Route Specification (Step 8, legacy path)', () =
     expect(body.result?.capabilities?.tools).toBeDefined();
   });
 
-  it('should handle tools/list via POST /mcp and list all 16 tools', async () => {
+  it('should handle tools/list via POST /mcp and list all 19 tools', async () => {
     const server = await buildServer();
     const res = await server.inject({
       method: 'POST',
@@ -43,7 +43,7 @@ describe('Slice 04: Fastify MCP Route Specification (Step 8, legacy path)', () =
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
-    expect(body.result?.tools?.length).toBe(16);
+    expect(body.result?.tools?.length).toBe(19);
   });
 
   it('should refuse tools/call on the legacy server with an explicit MCP_MOVED error (no fake success)', async () => {

@@ -6,6 +6,12 @@ import type { CaptainDominantBias } from '../../domain/event/types';
 /**
  * 事件投票共用處理（A 案第 6 步；GameRoom 與 ChatHub 共用）。
  *
+ * 呼叫端有三：GameRoom DO（委託事件）、ChatHub DO（全域事件）、MCP
+ * game_vote 工具（Muse 經 MCP 投票，走同一份真實操作；MCP 沒有 DO
+ * 存取權，故不觸發 VOTE_RESOLVED 廣播，投票狀態以 D1 為準）。
+ * 參數改為 D1Store（原為 D1Database，內部再建 D1Store），讓三方共用
+ * 同一簽名；行為不變。
+ *
  * 投票規則（K 2026-12-11 09:24／09:27 定案；AGENTS.md Rule 2.7）：
  * - 隊長出發前設定的處置方式：captain_dictate（獨斷，只有隊長能投票，
  *   隊員投票回 403）或 party_vote（全員投票，隊長票權重 2、隊員 1）。
@@ -36,8 +42,7 @@ function toDomainEvent(row: VotingEventRow): VotingEvent {
   };
 }
 
-export async function handleVote(db: D1Database, eventId: string, body: unknown): Promise<VoteOutcome> {
-  const store = new D1Store(db);
+export async function handleVote(store: D1Store, eventId: string, body: unknown): Promise<VoteOutcome> {
   const row = await store.getVotingEventById(eventId);
   if (!row) {
     return { status: 404, body: { error: 'Event not found' }, resolved: false };

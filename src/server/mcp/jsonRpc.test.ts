@@ -23,7 +23,7 @@ describe('MCP JSON-RPC dispatch (Step 8)', () => {
     expect(parsed.result?.capabilities?.tools).toBeDefined();
   });
 
-  it('should list 16 tools via tools/list', async () => {
+  it('should list 19 tools via tools/list', async () => {
     const store = createTestStore();
     const deps = makeTestDeps(store);
     const owner = await store.createUser('owner@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
@@ -32,7 +32,7 @@ describe('MCP JSON-RPC dispatch (Step 8)', () => {
     const { status, body } = await handleMcpJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, caller, deps);
     expect(status).toBe(200);
     const parsed = body as any;
-    expect(parsed.result?.tools?.length).toBe(16);
+    expect(parsed.result?.tools?.length).toBe(19);
   });
 
   it('should execute tools/call for game_get_affordances with a Muse caller', async () => {
