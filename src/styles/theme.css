@@ -1,0 +1,43 @@
+/* TAGAZE High-End Parchment, Cloth Bookmarks & Directional Lighting Design System */
+:root {
+  /* Desk & Vellum Core Palette */
+  --bg-dark-oak: #0f0b08;
+  --bg-desk-wood: #140f0a;
+  --bg-leather-mat: #1a130e;
+  --bg-parchment-vellum: #261e16;
+  --bg-parchment-light: #f7f1e5;
+  
+  /* Directional Ambient Spotlight Gradients (No Candle Graphics) */
+  --light-forum-spotlight: radial-gradient(circle at 88% 8%, rgba(229, 180, 88, 0.22) 0%, rgba(20, 15, 10, 0.98) 70%);
+  --light-game-spotlight: radial-gradient(circle at 12% 8%, rgba(229, 180, 88, 0.22) 0%, rgba(20, 15, 10, 0.98) 70%);
+
+  /* Candlelight & Metallic Accents */
+  --accent-gold: #e5b458;
+  --accent-gold-bright: #f3ce7a;
+  --accent-amber: #d97706;
+  --accent-cyan: #78a69d;
+  --accent-red: #c94a4a;
+  --accent-green: #489e65;
+  
+  /* Parchment Ink & Borders */
+  --text-main: #ebdcc9;
+  --text-muted: #9e8d7c;
+  --text-dark-ink: #261e18;
+  --border-color: rgba(229, 180, 88, 0.28);
+  --border-highlight: rgba(229, 180, 88, 0.7);
+  --border-parchment: #d4c3a3;
+  --border-brass: #b8860b;
+  
+  /* Log Highlighting Colors */
+  --log-time: #8c7a6b;
+  --log-gambit-trigger: #5b9bd5;
+  --log-item-gain: #e5b458;
+  --log-damage: #d9534f;
+  --log-system: #ebdcc9;
+
+  /* Layout Radius & Transitions */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}

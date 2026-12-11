@@ -1,0 +1,92 @@
+[metadata]
+quest_code = "Q10107"
+title = "支線：城衛兵裝備補給"
+category = "SIDE"
+
+[[scenes]]
+scene_id = "act_10107_01"
+title = "支線：城衛兵裝備補給 [S1: 佐咪接單]"
+summary = "佐咪接獲城衛兵裝備加固訂單，委託冒險者張羅材料。"
+
+[[scenes.lines]]
+speaker = "佐咪"
+text = "加加萊！你把那箱粗鐵板搬到哪裡去了？動作慢吞吞的，再磨蹭午飯就只准吃乾硬的黑麵包！"
+
+[[scenes.lines]]
+speaker = "佐咪"
+text = "喂！門口那個發呆的冒險者，看什麼看？老娘今年十九，發育健全！再敢盯著我的頭頂量身高，我就拿精鋼圓盾拍扁你的鼻子！"
+
+[[scenes.lines]]
+speaker = "佐咪"
+text = "城衛兵那幫滿身汗臭的大老粗，催命似地送來一堆重鎧加固訂單。加加萊連打鐵錘都握不熱，你去 [鍛造鋪] 找佛卡，問問那傢伙到底要什麼胚料才肯開爐！"
+
+[[scenes.choices]]
+choice_id = "to_act_10107_02"
+label = "前往 [鍛造鋪] 與佛卡接洽"
+jump_to_scene = "act_10107_02"
+
+[[scenes]]
+scene_id = "act_10107_02"
+title = "支線：城衛兵裝備補給 [S2: 佛卡素材打造]"
+summary = "佛卡打造需要黑鐵礦石與粗製皮革。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "哎呀討厭啦～遠遠就聽見小佐咪在隔壁街大呼小叫，真是個急性子的小姑娘。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "不過瞧瞧你這手臂的肌肉線條，繃得可真漂亮，讓人忍不住想多摸兩把呢。想替城衛隊那群笨蛋加固防具？那可不能隨便拿破銅爛鐵糊弄。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "給人家備齊 5 塊 [黑鐵礦石] 和 5 張 [粗製皮革]。料備齊了，佛卡這就開爐替你敲打，保證敲得像藝術品一樣結實又閃亮～"
+
+[[scenes.choices]]
+choice_id = "act_10107_submit_materials"
+label = "交付鍛造胚料"
+action_value = "guard_supply_submit_materials"
+
+[[scenes]]
+scene_id = "act_10107_03"
+title = "支線：城衛兵裝備補給 [S3: 平原護衛出征]"
+summary = "護衛軍械車隊穿越安迦羅平原運抵哨所。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "喝啊！最後一錘——淬火完成！瞧瞧這黑鐵重鎧的光澤，簡直就像夜空一樣深邃迷人～"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "不過這批沉甸甸的鐵疙瘩得運出城外。安迦羅平原最近可不太平，那些聞到生鐵味就流口水的野獸和盜賊多得討厭。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "軍械車隊已經在門口備妥了，沿途的護衛就拜託你了喲。可千萬別讓人家精心敲出來的寶貝沾上泥巴，更別被魔物給咬碎了呀～"
+
+[[scenes.choices]]
+choice_id = "act_10107_dispatch_escort"
+label = "出征委託 [安迦羅平原衛兵護衛]"
+action_value = "guard_supply_dispatch_escort"
+
+[[scenes]]
+scene_id = "act_10107_04"
+title = "支線：城衛兵裝備補給 [S4: 佐咪結算]"
+summary = "向佐咪結算報酬並解鎖進階衛兵防具。"
+
+[[scenes.lines]]
+speaker = "佐咪"
+text = "哼！總算回來了？我還以為你跟車隊一起被平原上的巨蜥給吞進肚子裡了呢。"
+
+[[scenes.lines]]
+speaker = "佐咪"
+text = "城衛兵隊長剛差人送了驗收單過來，那幫挑剔的傢伙居然破天荒挑不出毛病，還誇鎧甲敲得比往年都要紮實……算你俐落！"
+
+[[scenes.lines]]
+speaker = "佐咪"
+text = "拿著！這是說好的酬勞，一個銅板也沒少你的。往後店裡進了精銳的衛兵制式防具，老娘親自給你留一套最合身的！"
+
+[[scenes.choices]]
+choice_id = "act_10107_finish"
+label = "完成委託並領取獎勵"
+action_value = "guard_supply_finish"

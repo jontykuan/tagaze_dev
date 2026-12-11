@@ -1,0 +1,26 @@
+[metadata]
+quest_code = "Q10106"
+title = "支線：泰納婆婆的草藥蒐集"
+category = "SIDE"
+
+[[scenes]]
+scene_id = "act_10106_01"
+title = "支線：泰納婆婆的草藥蒐集 [S1: 晨星之淚]"
+summary = "泰納婆婆收購100朵晨星淚的花以調配秘藥，可重複繳交。"
+
+[[scenes.lines]]
+speaker = "泰納"
+text = "來，孩子，先趁熱咬一口剛出爐的蜂蜜餅。安迦羅平原的晨風一吹，我這身老骨頭關節就隱隱發酸……"
+
+[[scenes.lines]]
+speaker = "泰納"
+text = "早些年老身拿巨斧劈裂魔獸腦袋時，可沒想到上了年紀得天天靠草藥敷貼。平原上採集晨星淚時，偶爾能碰見含苞帶露的花朵，那才是最溫潤的藥引。"
+
+[[scenes.lines]]
+speaker = "泰納"
+text = "普通人常把那點嫩芽當雜草拔了，真是暴殄天物。你若是在草叢裡摘著了 [晨星淚的花]，儘管拿來找老身換點熱食和銀幣。老身這鍋藥膏，就指望你們這些俐落的年輕人了。"
+
+[[scenes.choices]]
+choice_id = "act_10106_handin"
+label = "繳交 100 朵 [晨星淚的花]"
+action_value = "teyna_herb_repeat_handin"

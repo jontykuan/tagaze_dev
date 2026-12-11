@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TAGAZE BBS 冒險者公會看板系統</title>
+  <style>
+    :root {
+      --bg-color: #0d1117;
+      --bg-surface: #161b22;
+      --bg-panel: #21262d;
+      --text-main: #39d353;
+      --text-dim: #7ee787;
+      --text-muted: #8b949e;
+      --text-bright: #ffffff;
+      --accent-amber: #e3b341;
+      --accent-cyan: #58a6ff;
+      --accent-red: #ff7b72;
+      --border-color: #30363d;
+      --font-mono: "Courier New", Consolas, Monaco, "Lucida Console", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 12px;
+      min-height: 100vh;
+    }
+
+    a {
+      color: var(--accent-cyan);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    button {
+      font-family: var(--font-mono);
+      background: var(--bg-surface);
+      color: var(--text-bright);
+      border: 1px solid var(--border-color);
+      padding: 4px 10px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      background: var(--bg-panel);
+      border-color: var(--text-main);
+      color: var(--text-main);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    input, textarea, select {
+      font-family: var(--font-mono);
+      background: #090d13;
+      color: var(--text-bright);
+      border: 1px solid var(--border-color);
+      padding: 6px 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Header Banner */
+    .header-banner {
+      background: #010409;
+      border-bottom: 2px solid var(--text-main);
+      padding: 10px 16px;
+    }
+    .banner-art {
+      color: var(--text-main);
+      white-space: pre;
+      font-size: 11px;
+      line-height: 1.1;
+      user-select: none;
+      margin-bottom: 6px;
+    }
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      border-top: 1px dashed var(--border-color);
+      padding-top: 6px;
+    }
+    .status-badge {
+      color: var(--accent-amber);
+      font-weight: bold;
+    }
+
+    /* Board Selector Tabs */
+    .board-bar {
+      display: flex;
+      flex-wrap: wrap;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 6px 12px;
+      gap: 6px;
+    }
+    .board-tab {
+      padding: 4px 10px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .board-tab:hover {
+      color: var(--text-bright);
+      border-color: var(--border-color);
+    }
+    .board-tab.active {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border-color: var(--text-main);
+      font-weight: bold;
+    }
+    .board-tab.secret-tab {
+      color: var(--accent-red);
+    }
+    .board-tab.secret-tab.active {
+      border-color: var(--accent-red);
+      color: var(--accent-red);
+    }
+
+    /* Sub-board Bar (Bahamut mode) */
+    .subboard-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      background: #090d13;
+      border-bottom: 1px dashed var(--border-color);
+      padding: 6px 12px;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .subboard-tab {
+      padding: 2px 8px;
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .subboard-tab:hover {
+      color: var(--text-bright);
+      border-color: var(--accent-cyan);
+    }
+    .subboard-tab.active {
+      background: var(--bg-panel);
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      font-weight: bold;
+    }
+
+    /* Content Area */
+    .content-area {
+      padding: 16px;
+      min-height: 480px;
+    }
+
+    /* Actions Bar */
+    .actions-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border-color);
+    }
+
+    /* Post Table View */
+    .post-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .post-table th {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--accent-cyan);
+      font-weight: normal;
+    }
+    .post-table td {
+      padding: 6px 8px;
+      border-bottom: 1px dotted var(--border-color);
+    }
+    .post-table tr:hover td {
+      background: rgba(57, 211, 83, 0.07);
+    }
+    .post-row {
+      cursor: pointer;
+    }
+    .col-pushes {
+      width: 60px;
+      text-align: center;
+      color: var(--accent-amber);
+    }
+    .col-title {
+      color: var(--text-bright);
+    }
+    .col-author {
+      width: 130px;
+      color: var(--text-dim);
+    }
+    .col-date {
+      width: 80px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+    .badge-subboard {
+      color: var(--accent-cyan);
+      border: 1px solid var(--accent-cyan);
+      padding: 0 4px;
+      font-size: 11px;
+      margin-right: 6px;
+    }
+    .badge-auction {
+      color: var(--accent-amber);
+      border: 1px solid var(--accent-amber);
+      padding: 0 4px;
+      font-size: 11px;
+      margin-right: 4px;
+    }
+    .badge-locked {
+      color: var(--accent-red);
+      border: 1px solid var(--accent-red);
+      padding: 0 4px;
+      font-size: 11px;
+      margin-right: 4px;
+    }
+
+    /* Thread View */
+    .thread-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .thread-header {
+      background: #090d13;
+      border: 1px solid var(--border-color);
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+    .thread-meta-line {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .thread-title {
+      font-size: 16px;
+      color: var(--text-bright);
+      font-weight: bold;
+      margin-top: 4px;
+    }
+    .thread-body {
+      padding: 14px;
+      background: #090d13;
+      border: 1px solid var(--border-color);
+      white-space: pre-wrap;
+      color: var(--text-bright);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    /* Auction Box */
+    .auction-box {
+      border: 1px solid var(--accent-amber);
+      background: rgba(227, 179, 65, 0.05);
+      padding: 12px;
+      margin: 8px 0;
+    }
+    .auction-title {
+      color: var(--accent-amber);
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .auction-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .auction-item {
+      font-size: 13px;
+    }
+    .auction-item span {
+      color: var(--text-muted);
+    }
+    .auction-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--accent-amber);
+    }
+
+    /* Vote Bar */
+    .vote-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-top: 1px dashed var(--border-color);
+      border-bottom: 1px dashed var(--border-color);
+    }
+
+    /* Replies */
+    .replies-section {
+      margin-top: 8px;
+    }
+    .reply-item {
+      padding: 6px 10px;
+      border-bottom: 1px dotted var(--border-color);
+      font-size: 13px;
+    }
+    .reply-meta {
+      color: var(--accent-cyan);
+      margin-right: 8px;
+    }
+    .reply-date {
+      color: var(--text-muted);
+      float: right;
+      font-size: 11px;
+    }
+    .reply-escrow {
+      color: var(--accent-amber);
+    }
+    .reply-form {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+    }
+    .reply-form input {
+      flex: 1;
+    }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg-surface);
+      border: 2px solid var(--text-main);
+      width: 100%;
+      max-width: 520px;
+      padding: 20px;
+      box-shadow: 0 0 30px rgba(57, 211, 83, 0.3);
+    }
+    .modal-box.amber-border {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 30px rgba(227, 179, 65, 0.3);
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: var(--text-bright);
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .modal-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .form-group label {
+      color: var(--text-dim);
+      font-size: 12px;
+    }
+    .modal-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .character-card {
+      border: 1px solid var(--border-color);
+      background: #090d13;
+      padding: 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.15s ease;
+    }
+    .character-card:hover {
+      border-color: var(--text-main);
+      background: var(--bg-panel);
+    }
+    .character-info-name {
+      font-weight: bold;
+      color: var(--text-bright);
+    }
+    .character-info-meta {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .bbs-footer {
+      border-top: 1px solid var(--border-color);
+      background: #010409;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .error-msg {
+      color: var(--accent-red);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header Banner -->
+  <div class="header-banner">
+    <div class="banner-art">
+╔═══════════════════════════════════════════════════════════════════════════════════════════════╗
+║                      [TAGAZE BBS 冒險者公會看板系統] (Web Terminal)                           ║
+╚═══════════════════════════════════════════════════════════════════════════════════════════════╝</div>
+    <div class="header-meta">
+      <div id="authStatusArea">
+        連線狀態: <span class="status-badge">[訪客唯讀模式]</span>
+      </div>
+      <div id="authActionsArea">
+        <button onclick="openLoginModal()">[冒險者登入 / 註冊]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Board Selector Bar -->
+  <div class="board-bar" id="boardTabs"></div>
+
+  <!-- Sub-board Selector Bar (Bahamut mode) -->
+  <div class="subboard-bar" id="subBoardTabs" style="display: none;"></div>
+
+  <!-- Main Content -->
+  <div class="content-area">
+    <!-- View 1: Thread List View -->
+    <div id="threadListView">
+      <div class="actions-bar">
+        <div id="currentBoardHeader" style="font-weight: bold; color: var(--text-bright);">
+          看板：[官方公告]
+        </div>
+        <div>
+          <button onclick="handleCreatePostClick()">[＋ 發表新文章]</button>
+          <button onclick="reloadCurrentBoard()">[重新整理]</button>
+        </div>
+      </div>
+
+      <table class="post-table">
+        <thead>
+          <tr>
+            <th class="col-pushes">推數</th>
+            <th>標題</th>
+            <th class="col-author">作者</th>
+            <th class="col-date">時間</th>
+          </tr>
+        </thead>
+        <tbody id="postTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- View 2: Single Thread View -->
+    <div id="threadDetailView" style="display: none;" class="thread-view">
+      <div>
+        <button onclick="backToThreadList()">[← 返回文章列表]</button>
+      </div>
+
+      <div class="thread-header">
+        <div class="thread-meta-line">
+          <div>看板：<span id="detailBoard" style="color: var(--accent-cyan);"></span></div>
+          <div>作者：<span id="detailAuthor" style="color: var(--text-dim);"></span></div>
+          <div>時間：<span id="detailTime"></span></div>
+        </div>
+        <div class="thread-title" id="detailTitle"></div>
+      </div>
+
+      <div class="thread-body" id="detailBody"></div>
+
+      <!-- Auction Box -->
+      <div id="detailAuctionBox" class="auction-box" style="display: none;">
+        <div class="auction-title">[拍賣競標標單]</div>
+        <div class="auction-grid">
+          <div class="auction-item"><span>拍賣物品：</span><strong id="aucItemName" style="color: var(--text-bright);"></strong></div>
+          <div class="auction-item"><span>起標價：</span><strong id="aucStartBid"></strong> 銀幣</div>
+          <div class="auction-item"><span>目前最高標：</span><strong id="aucHighestBid" style="color: var(--accent-amber);"></strong> 銀幣</div>
+          <div class="auction-item"><span>最高出價者：</span><strong id="aucHighestBidder" style="color: var(--accent-cyan);"></strong></div>
+          <div class="auction-item"><span>一口價：</span><strong id="aucBuyoutPrice"></strong></div>
+          <div class="auction-item"><span>標單狀態：</span><strong id="aucStatus"></strong></div>
+        </div>
+
+        <div class="auction-actions" id="auctionActions"></div>
+      </div>
+
+      <!-- Vote Bar -->
+      <div class="vote-bar">
+        <button onclick="handleVote('push')">[▲ 推文 (<span id="pushCount">0</span>)]</button>
+        <button onclick="handleVote('boo')">[▼ 噓文 (<span id="booCount">0</span>)]</button>
+        <span style="color: var(--text-muted); font-size: 12px; margin-left: 8px;">(登入後可推噓評價文章)</span>
+      </div>
+
+      <!-- Replies Section -->
+      <div class="replies-section">
+        <div style="color: var(--text-muted); font-size: 13px; margin-bottom: 6px;">─────────────────────────────── 回覆列表 ───────────────────────────────</div>
+        <div id="replyList"></div>
+
+        <div class="reply-form">
+          <input type="text" id="replyInput" placeholder="請輸入回覆內容..." onkeydown="if(event.key==='Enter') submitReply()">
+          <button onclick="submitReply()">[發布回覆]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="bbs-footer">
+    <div>TAGAZE 冒險者公會看板系統 · Ankala Adventurers Guild Bulletin Board System</div>
+    <div>聖都安迦羅冒險者公會 &amp; 巴巴利商會 聯合營運 · 嚴禁散播虛假情報與惡意交易</div>
+  </div>
+</div>
+
+<!-- Modal 1: Login & Register Modal -->
+<div id="loginModal" class="modal-overlay" style="display: none;">
+  <div class="modal-box">
+    <div class="modal-title">[冒險者公會認證登入]</div>
+    <div class="modal-form">
+      <div class="form-group">
+        <label>冒險者電子郵件 (Email)：</label>
+        <input type="email" id="loginEmail" value="alpha_tester1@tagaze.internal">
+      </div>
+      <div class="form-group">
+        <label>認證密碼：</label>
+        <input type="password" id="loginPassword" value="tagaze2026">
+      </div>
+      <div id="loginError" class="error-msg" style="display: none;"></div>
+      <div class="modal-buttons">
+        <button onclick="submitLogin()">[登入驗證]</button>
+        <button onclick="submitRegister()">[註冊新帳號]</button>
+        <button onclick="closeLoginModal()">[取消]</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: Character Select Modal -->
+<div id="characterSelectModal" class="modal-overlay" style="display: none;">
+  <div class="modal-box amber-border">
+    <div class="modal-title">[請選擇連線綁定之冒險者角色]</div>
+    <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+      論壇發文、留言回覆、出價競標（扣除身上銀幣）與地下機密板通行證將以此角色為準。
+    </div>
+    <div id="characterListArea" style="display: flex; flex-direction: column; gap: 8px;"></div>
+    <div class="modal-buttons" style="margin-top: 16px;">
+      <button onclick="closeCharSelectModal()">[稍後選擇 (保持訪客)]</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: Create Post Modal -->
+<div id="createPostModal" class="modal-overlay" style="display: none;">
+  <div class="modal-box" style="max-width: 600px;">
+    <div class="modal-title">[發表新文章]</div>
+    <div class="modal-form">
+      <div class="form-group">
+        <label>發表看板：</label>
+        <select id="postBoardSelect" onchange="onPostBoardChange()"></select>
+      </div>
+      <div class="form-group" id="postSubBoardGroup" style="display: none;">
+        <label>所屬子板：</label>
+        <select id="postSubBoardSelect"></select>
+      </div>
+      <div class="form-group">
+        <label>文章類型：</label>
+        <select id="postTypeSelect" onchange="toggleAuctionFields()">
+          <option value="general">一般討論</option>
+          <option value="guide">攻略指南</option>
+          <option value="recruit">組隊招募</option>
+          <option value="auction">裝備拍賣標單</option>
+        </select>
+      </div>
+      <div id="auctionFields" style="display: none; border: 1px dashed var(--accent-amber); padding: 8px; margin: 4px 0;">
+        <div class="form-group">
+          <label>拍賣物品名稱：</label>
+          <input type="text" id="auctionItemNameInput" placeholder="例如：精鍛野戰短劍">
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <div class="form-group" style="flex: 1;">
+            <label>起標價 (銀幣)：</label>
+            <input type="number" id="startingBidInput" value="300">
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label>一口價 (選填，0表無)：</label>
+            <input type="number" id="buyoutPriceInput" value="800">
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>文章標題：</label>
+        <input type="text" id="postTitleInput" placeholder="請輸入標題...">
+      </div>
+      <div class="form-group">
+        <label>文章內容：</label>
+        <textarea id="postContentInput" rows="6" placeholder="請輸入文章內容..."></textarea>
+      </div>
+      <div id="createPostError" class="error-msg" style="display: none;"></div>
+      <div class="modal-buttons">
+        <button onclick="submitCreatePost()">[送出文章]</button>
+        <button onclick="closeCreatePostModal()">[取消]</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // State Machine
+  const state = {
+    boards: [],
+    currentBoardId: 'announcements',
+    currentSubBoardId: null,
+    posts: [],
+    currentPost: null,
+    currentUser: null,
+    currentCharacter: null,
+    userCharacters: []
+  };
+
+  // Pre-load from sessionStorage
+  try {
+    const savedUser = sessionStorage.getItem('tagaze_auth_user');
+    const savedChar = sessionStorage.getItem('tagaze_auth_char');
+    const savedChars = sessionStorage.getItem('tagaze_user_chars');
+    if (savedUser) state.currentUser = JSON.parse(savedUser);
+    if (savedChar) state.currentCharacter = JSON.parse(savedChar);
+    if (savedChars) state.userCharacters = JSON.parse(savedChars);
+  } catch (e) {
+    console.warn('Storage read error', e);
+  }
+
+  // Launch
+  async function init() {
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const ssoTicket = urlParams.get('sso_token') || urlParams.get('token');
+      if (ssoTicket && ssoTicket.startsWith('sso_')) {
+        const ssoRes = await fetch('/api/auth/sso-consume', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ssoTicket })
+        });
+        if (ssoRes.ok) {
+          const ssoData = await ssoRes.json();
+          if (ssoData.success) {
+            state.currentUser = ssoData.user;
+            state.currentCharacter = ssoData.character;
+            sessionStorage.setItem('tagaze_auth_user', JSON.stringify(ssoData.user));
+            if (ssoData.token) {
+              sessionStorage.setItem('tagaze_auth_token', ssoData.token);
+            }
+            if (ssoData.character) {
+              sessionStorage.setItem('tagaze_auth_char', JSON.stringify(ssoData.character));
+            }
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('SSO token exchange failed', e);
+    }
+    updateAuthHeader();
+    await loadBoards();
+    await selectBoard(state.currentBoardId);
+  }
+
+  function updateAuthHeader() {
+    const statusEl = document.getElementById('authStatusArea');
+    const actionsEl = document.getElementById('authActionsArea');
+
+    if (state.currentCharacter) {
+      statusEl.innerHTML = '連線角色: <strong style="color: var(--text-bright);">' + escapeHtml(getCharDisplayName(state.currentCharacter)) + '</strong> (Lv.' + (state.currentCharacter.level || 1) + ' ' + (state.currentCharacter.race || '冒險者') + ') | 銀幣: <strong style="color: var(--accent-amber);">' + (state.currentCharacter.silver || 0) + '</strong> 銀幣';
+      actionsEl.innerHTML = '<button onclick="openCharSelectModal()">[切換角色]</button> <button onclick="handleLogout()">[登出]</button>';
+    } else {
+      statusEl.innerHTML = '連線狀態: <span class="status-badge">[訪客唯讀模式]</span>';
+      actionsEl.innerHTML = '<button onclick="openLoginModal()">[冒險者登入 / 註冊]</button>';
+    }
+  }
+
+  async function loadBoards() {
+    const charIdParam = state.currentCharacter ? '?characterId=' + encodeURIComponent(state.currentCharacter.id) : '';
+    try {
+      const res = await fetch('/api/forum/boards' + charIdParam);
+      if (!res.ok) throw new Error('Failed to load boards');
+      const data = await res.json();
+      state.boards = data.boards || [];
+      renderBoardTabs();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function renderBoardTabs() {
+    const container = document.getElementById('boardTabs');
+    container.innerHTML = '';
+
+    state.boards.forEach((board, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'board-tab ' + (board.id === state.currentBoardId ? 'active' : '') + (board.isUnderground ? ' secret-tab' : '');
+      btn.textContent = '[' + (idx + 1) + '] ' + board.name;
+      btn.onclick = () => selectBoard(board.id);
+      container.appendChild(btn);
+    });
+  }
+
+  async function selectBoard(boardId) {
+    state.currentBoardId = boardId;
+    state.currentSubBoardId = null; // Reset sub-board filter to All
+    renderBoardTabs();
+    renderSubBoardTabs();
+    await loadPosts(boardId, null);
+    backToThreadList();
+  }
+
+  function renderSubBoardTabs() {
+    const bar = document.getElementById('subBoardTabs');
+    const board = state.boards.find(b => b.id === state.currentBoardId);
+
+    if (!board || !board.subBoards || board.subBoards.length === 0) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      return;
+    }
+
+    bar.style.display = 'flex';
+    bar.innerHTML = '<span style="color: var(--text-muted); margin-right: 4px;">子板：</span>';
+
+    // "All" tab
+    const allBtn = document.createElement('button');
+    allBtn.className = 'subboard-tab ' + (state.currentSubBoardId === null ? 'active' : '');
+    allBtn.textContent = '[全部]';
+    allBtn.onclick = () => selectSubBoard(null);
+    bar.appendChild(allBtn);
+
+    board.subBoards.forEach(sub => {
+      const btn = document.createElement('button');
+      btn.className = 'subboard-tab ' + (state.currentSubBoardId === sub.id ? 'active' : '');
+      btn.textContent = '[' + sub.name + ']';
+      btn.onclick = () => selectSubBoard(sub.id);
+      bar.appendChild(btn);
+    });
+  }
+
+  async function selectSubBoard(subBoardId) {
+    state.currentSubBoardId = subBoardId;
+    renderSubBoardTabs();
+    await loadPosts(state.currentBoardId, subBoardId);
+  }
+
+  async function loadPosts(boardId, subBoardId) {
+    const board = state.boards.find(b => b.id === boardId);
+    const boardName = board ? board.name : boardId;
+    let titleText = '看板：[' + boardName + ']';
+    if (subBoardId && board && board.subBoards) {
+      const sub = board.subBoards.find(s => s.id === subBoardId);
+      if (sub) titleText += ' > [' + sub.name + ']';
+    }
+    document.getElementById('currentBoardHeader').textContent = titleText;
+
+    let url = '/api/forum/boards/' + encodeURIComponent(boardId) + '/posts?';
+    if (state.currentCharacter) url += 'characterId=' + encodeURIComponent(state.currentCharacter.id) + '&';
+    if (subBoardId) url += 'subBoardId=' + encodeURIComponent(subBoardId);
+
+    try {
+      const res = await fetch(url);
+      if (!res.ok) {
+        document.getElementById('postTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px; color: var(--accent-red);">[存取受限] 無法載入此看板文章。</td></tr>';
+        return;
+      }
+      const data = await res.json();
+      state.posts = data.posts || [];
+      renderPostTable();
+    } catch (err) {
+      console.error(err);
+      document.getElementById('postTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px; color: var(--accent-red);">載入失敗，請確認伺服器連線。</td></tr>';
+    }
+  }
+
+  function renderPostTable() {
+    const tbody = document.getElementById('postTableBody');
+    tbody.innerHTML = '';
+
+    if (state.posts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px; color: var(--text-muted);">本看板尚無任何文章。</td></tr>';
+      return;
+    }
+
+    state.posts.forEach((post) => {
+      const tr = document.createElement('tr');
+      tr.className = 'post-row';
+      tr.onclick = () => viewPostDetail(post.id);
+
+      let badge = '';
+      if (post.subBoardId) {
+        const board = state.boards.find(b => b.id === post.boardId);
+        const sub = board && board.subBoards ? board.subBoards.find(s => s.id === post.subBoardId) : null;
+        if (sub) badge += '<span class="badge-subboard">[' + escapeHtml(sub.name) + ']</span>';
+      }
+      if (post.isLocked) {
+        badge += '<span class="badge-locked">[已結案]</span>';
+      } else if (post.postType === 'auction') {
+        badge += '<span class="badge-auction">[拍賣]</span>';
+      }
+
+      const dateStr = post.createdAt ? new Date(post.createdAt).toLocaleDateString('zh-TW', { month: '2-digit', day: '2-digit' }) : '09/01';
+
+      tr.innerHTML = '<td class="col-pushes">' + (post.pushCount || 0) + '</td><td class="col-title">' + badge + escapeHtml(post.title) + '</td><td class="col-author">' + escapeHtml(post.authorName) + '</td><td class="col-date">' + dateStr + '</td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function viewPostDetail(postId) {
+    try {
+      const res = await fetch('/api/forum/posts/' + postId);
+      if (!res.ok) throw new Error('Failed to load post detail');
+      const data = await res.json();
+      state.currentPost = data.post;
+      renderThreadView(data.post, data.replies || []);
+    } catch (err) {
+      alert('無法取得文章詳情。');
+    }
+  }
+
+  function renderThreadView(post, replies) {
+    document.getElementById('threadListView').style.display = 'none';
+    document.getElementById('threadDetailView').style.display = 'flex';
+
+    const board = state.boards.find(b => b.id === post.boardId);
+    let boardLabel = board ? board.name : post.boardId;
+    if (post.subBoardId && board && board.subBoards) {
+      const sub = board.subBoards.find(s => s.id === post.subBoardId);
+      if (sub) boardLabel += ' > ' + sub.name;
+    }
+
+    document.getElementById('detailBoard').textContent = boardLabel;
+    document.getElementById('detailAuthor').textContent = post.authorName;
+    document.getElementById('detailTime').textContent = post.createdAt ? new Date(post.createdAt).toLocaleString('zh-TW') : '';
+    document.getElementById('detailTitle').textContent = post.title;
+    document.getElementById('detailBody').textContent = post.content;
+    document.getElementById('pushCount').textContent = post.pushCount || 0;
+    document.getElementById('booCount').textContent = post.booCount || 0;
+
+    const aucBox = document.getElementById('detailAuctionBox');
+    if (post.postType === 'auction') {
+      aucBox.style.display = 'block';
+      document.getElementById('aucItemName').textContent = post.auctionItemName || post.title;
+      document.getElementById('aucStartBid').textContent = post.startingBid || 0;
+      document.getElementById('aucHighestBid').textContent = post.currentHighestBid || post.startingBid || 0;
+      document.getElementById('aucHighestBidder').textContent = post.highestBidderName || '尚無出價';
+      document.getElementById('aucBuyoutPrice').textContent = post.buyoutPrice ? post.buyoutPrice + ' 銀幣' : '無一口價';
+      document.getElementById('aucStatus').textContent = post.isLocked ? '[已結標]' : '[競標中]';
+      renderAuctionActions(post);
+    } else {
+      aucBox.style.display = 'none';
+    }
+
+    renderReplies(replies);
+  }
+
+  function renderAuctionActions(post) {
+    const container = document.getElementById('auctionActions');
+    container.innerHTML = '';
+
+    if (post.isLocked) {
+      container.innerHTML = '<span style="color: var(--text-muted);">本標單已結束競標。</span>';
+      return;
+    }
+
+    const isAuthor = Boolean(state.currentCharacter && state.currentCharacter.id === post.authorId);
+    const isNpcSeller = !post.authorId || post.authorId === 'char_foca' || post.authorId.startsWith('NP');
+    const isWinner = Boolean(state.currentCharacter && post.highestBidderId === state.currentCharacter.id);
+    const currentHighest = post.currentHighestBid || post.startingBid || 0;
+    const minNextBid = currentHighest + 10;
+
+    if (isAuthor) {
+      const settleBtn = document.createElement('button');
+      settleBtn.textContent = '[結標本拍賣]';
+      settleBtn.onclick = () => submitSettle(post.id);
+      container.appendChild(settleBtn);
+    } else if (isNpcSeller && isWinner) {
+      const settleBtn = document.createElement('button');
+      settleBtn.style.borderColor = 'var(--accent-amber)';
+      settleBtn.style.color = 'var(--accent-amber)';
+      settleBtn.textContent = '[完成結標並領取物品]';
+      settleBtn.onclick = () => submitSettle(post.id);
+      container.appendChild(settleBtn);
+    }
+
+    if (!isAuthor && (!isNpcSeller || !isWinner)) {
+      const bidInput = document.createElement('input');
+      bidInput.type = 'number';
+      bidInput.id = 'inlineBidInput';
+      bidInput.value = minNextBid;
+      bidInput.style.width = '100px';
+
+      const bidBtn = document.createElement('button');
+      bidBtn.textContent = '[出價競標]';
+      bidBtn.onclick = () => submitBid(post.id, parseInt(bidInput.value, 10));
+
+      container.appendChild(document.createTextNode('出價金額：'));
+      container.appendChild(bidInput);
+      container.appendChild(bidBtn);
+
+      if (post.buyoutPrice && post.buyoutPrice > 0) {
+        const buyoutBtn = document.createElement('button');
+        buyoutBtn.style.marginLeft = '12px';
+        buyoutBtn.style.borderColor = 'var(--accent-amber)';
+        buyoutBtn.style.color = 'var(--accent-amber)';
+        buyoutBtn.textContent = '[一口價直購 (' + post.buyoutPrice + ' 銀幣)]';
+        buyoutBtn.onclick = () => submitBuyout(post.id);
+        container.appendChild(buyoutBtn);
+      }
+    }
+  }
+
+  function renderReplies(replies) {
+    const list = document.getElementById('replyList');
+    list.innerHTML = '';
+
+    if (replies.length === 0) {
+      list.innerHTML = '<div style="color: var(--text-muted); padding: 8px;">尚無回覆。</div>';
+      return;
+    }
+
+    replies.forEach(rep => {
+      const item = document.createElement('div');
+      item.className = 'reply-item';
+      const dateStr = rep.createdAt ? new Date(rep.createdAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : '';
+      const escrowClass = rep.escrowLocked ? 'reply-escrow' : '';
+      item.innerHTML = '<span class="reply-meta">[' + escapeHtml(rep.authorName) + ']</span> <span class="' + escrowClass + '">' + escapeHtml(rep.content) + '</span> <span class="reply-date">' + dateStr + '</span>';
+      list.appendChild(item);
+    });
+  }
+
+  function backToThreadList() {
+    document.getElementById('threadDetailView').style.display = 'none';
+    document.getElementById('threadListView').style.display = 'block';
+  }
+
+  function reloadCurrentBoard() {
+    loadPosts(state.currentBoardId, state.currentSubBoardId);
+  }
+
+  function requireAuth() {
+    if (!state.currentCharacter) {
+      openLoginModal();
+      return false;
+    }
+    return true;
+  }
+
+  async function handleVote(type) {
+    if (!requireAuth()) return;
+    if (!state.currentPost) return;
+
+    try {
+      const res = await fetch('/api/forum/posts/' + state.currentPost.id + '/vote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type })
+      });
+      const data = await res.json();
+      if (data.success) {
+        document.getElementById('pushCount').textContent = data.pushCount;
+        document.getElementById('booCount').textContent = data.booCount;
+      }
+    } catch (err) {
+      alert('投票失敗。');
+    }
+  }
+
+  async function submitReply() {
+    if (!requireAuth()) return;
+    if (!state.currentPost) return;
+
+    const input = document.getElementById('replyInput');
+    const content = input.value.trim();
+    if (!content) return;
+
+    try {
+      const res = await fetch('/api/forum/posts/' + state.currentPost.id + '/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorId: state.currentCharacter.id,
+          authorName: getCharDisplayName(state.currentCharacter),
+          content
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        input.value = '';
+        await viewPostDetail(state.currentPost.id);
+      } else {
+        alert(data.message || '回覆失敗。');
+      }
+    } catch (err) {
+      alert('連線失敗，無法送出回覆。');
+    }
+  }
+
+  async function submitBid(postId, amount) {
+    if (!requireAuth()) return;
+    if (isNaN(amount) || amount <= 0) {
+      alert('請輸入有效出價金額。');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/forum/posts/' + postId + '/bid', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bidderId: state.currentCharacter.id,
+          bidderName: getCharDisplayName(state.currentCharacter),
+          bidAmount: amount
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('出價成功！已圈存 ' + amount + ' 銀幣。若被更高標價超越，銀幣將透過信箱全額退還。');
+        if (state.currentCharacter.silver) {
+          state.currentCharacter.silver -= amount;
+          sessionStorage.setItem('tagaze_auth_char', JSON.stringify(state.currentCharacter));
+          updateAuthHeader();
+        }
+        await viewPostDetail(postId);
+      } else {
+        alert(data.message || '出價失敗。');
+      }
+    } catch (err) {
+      alert('連線出價失敗。');
+    }
+  }
+
+  async function submitBuyout(postId) {
+    if (!requireAuth()) return;
+    if (!confirm('確定要以此一口價直接購買此拍賣物品嗎？')) return;
+
+    try {
+      const res = await fetch('/api/forum/posts/' + postId + '/buyout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buyerId: state.currentCharacter.id,
+          buyerName: getCharDisplayName(state.currentCharacter)
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message || '直購成功！物品已隨信寄達。');
+        if (state.currentCharacter.silver && data.buyoutAmount) {
+          state.currentCharacter.silver -= data.buyoutAmount;
+          sessionStorage.setItem('tagaze_auth_char', JSON.stringify(state.currentCharacter));
+          updateAuthHeader();
+        }
+        await viewPostDetail(postId);
+      } else {
+        alert(data.message || '直購失敗。');
+      }
+    } catch (err) {
+      alert('直購連線失敗。');
+    }
+  }
+
+  async function submitSettle(postId) {
+    if (!requireAuth()) return;
+    if (!confirm('確定要執行結標嗎？銀幣與物品將進行正式結算。')) return;
+
+    try {
+      const res = await fetch('/api/forum/posts/' + postId + '/settle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sellerId: state.currentCharacter.id
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message || '結標成功！');
+        if (data.finalAmount && !data.isNpcSeller) {
+          state.currentCharacter.silver = (state.currentCharacter.silver || 0) + data.finalAmount;
+        }
+        if (state.currentCharacter.escrowSilver && data.finalAmount) {
+          state.currentCharacter.escrowSilver = Math.max(0, state.currentCharacter.escrowSilver - data.finalAmount);
+        }
+        sessionStorage.setItem('tagaze_auth_char', JSON.stringify(state.currentCharacter));
+        updateAuthHeader();
+        await viewPostDetail(postId);
+      } else {
+        alert(data.message || '結標失敗。');
+      }
+    } catch (err) {
+      alert('結標連線失敗。');
+    }
+  }
+
+  function handleCreatePostClick() {
+    if (!requireAuth()) return;
+    openCreatePostModal();
+  }
+
+  function openCreatePostModal() {
+    const modal = document.getElementById('createPostModal');
+    const select = document.getElementById('postBoardSelect');
+    select.innerHTML = '';
+    state.boards.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = b.name;
+      if (b.id === state.currentBoardId) opt.selected = true;
+      select.appendChild(opt);
+    });
+
+    onPostBoardChange();
+    document.getElementById('postTitleInput').value = '';
+    document.getElementById('postContentInput').value = '';
+    document.getElementById('createPostError').style.display = 'none';
+    modal.style.display = 'flex';
+  }
+
+  function onPostBoardChange() {
+    const boardId = document.getElementById('postBoardSelect').value;
+    const board = state.boards.find(b => b.id === boardId);
+    const subGroup = document.getElementById('postSubBoardGroup');
+    const subSelect = document.getElementById('postSubBoardSelect');
+    subSelect.innerHTML = '';
+
+    if (board && board.subBoards && board.subBoards.length > 0) {
+      subGroup.style.display = 'flex';
+      board.subBoards.forEach(sub => {
+        const opt = document.createElement('option');
+        opt.value = sub.id;
+        opt.textContent = sub.name;
+        if (sub.id === state.currentSubBoardId) opt.selected = true;
+        subSelect.appendChild(opt);
+      });
+    } else {
+      subGroup.style.display = 'none';
+    }
+  }
+
+  function closeCreatePostModal() {
+    document.getElementById('createPostModal').style.display = 'none';
+  }
+
+  function toggleAuctionFields() {
+    const type = document.getElementById('postTypeSelect').value;
+    document.getElementById('auctionFields').style.display = type === 'auction' ? 'block' : 'none';
+  }
+
+  async function submitCreatePost() {
+    const boardId = document.getElementById('postBoardSelect').value;
+    const board = state.boards.find(b => b.id === boardId);
+    const postType = document.getElementById('postTypeSelect').value;
+    const title = document.getElementById('postTitleInput').value.trim();
+    const content = document.getElementById('postContentInput').value.trim();
+    const errEl = document.getElementById('createPostError');
+
+    let subBoardId = undefined;
+    if (board && board.subBoards && board.subBoards.length > 0) {
+      subBoardId = document.getElementById('postSubBoardSelect').value;
+    }
+
+    if (!title || !content) {
+      errEl.textContent = '請輸入標題與內容。';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    const payload = {
+      boardId,
+      subBoardId,
+      authorId: state.currentCharacter.id,
+      authorName: getCharDisplayName(state.currentCharacter),
+      title,
+      content,
+      postType
+    };
+
+    if (postType === 'auction') {
+      payload.auctionItemName = document.getElementById('auctionItemNameInput').value.trim() || title;
+      payload.startingBid = parseInt(document.getElementById('startingBidInput').value, 10) || 100;
+      const buyout = parseInt(document.getElementById('buyoutPriceInput').value, 10);
+      if (buyout > 0) payload.buyoutPrice = buyout;
+    }
+
+    try {
+      const res = await fetch('/api/forum/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        closeCreatePostModal();
+        state.currentBoardId = boardId;
+        state.currentSubBoardId = subBoardId || null;
+        renderBoardTabs();
+        renderSubBoardTabs();
+        await loadPosts(boardId, state.currentSubBoardId);
+      } else {
+        errEl.textContent = data.message || '發文失敗。';
+        errEl.style.display = 'block';
+      }
+    } catch (err) {
+      errEl.textContent = '連線伺服器失敗。';
+      errEl.style.display = 'block';
+    }
+  }
+
+  function openLoginModal() {
+    document.getElementById('loginError').style.display = 'none';
+    document.getElementById('loginModal').style.display = 'flex';
+  }
+  function closeLoginModal() {
+    document.getElementById('loginModal').style.display = 'none';
+  }
+
+  async function submitLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value.trim();
+    const errEl = document.getElementById('loginError');
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        errEl.textContent = data.message || '帳號或密碼錯誤。';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      state.currentUser = data.user;
+      state.userCharacters = data.characters || [];
+      sessionStorage.setItem('tagaze_auth_user', JSON.stringify(data.user));
+      sessionStorage.setItem('tagaze_user_chars', JSON.stringify(state.userCharacters));
+
+      closeLoginModal();
+      openCharSelectModal();
+    } catch (err) {
+      errEl.textContent = '無法連接伺服器驗證。';
+      errEl.style.display = 'block';
+    }
+  }
+
+  async function submitRegister() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value.trim();
+    const errEl = document.getElementById('loginError');
+
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        errEl.textContent = data.message || '註冊失敗。';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      state.currentUser = data.user;
+      state.userCharacters = [];
+      sessionStorage.setItem('tagaze_auth_user', JSON.stringify(data.user));
+      closeLoginModal();
+      openCharSelectModal();
+    } catch (err) {
+      errEl.textContent = '無法連接伺服器。';
+      errEl.style.display = 'block';
+    }
+  }
+
+  function openCharSelectModal() {
+    const modal = document.getElementById('characterSelectModal');
+    const listArea = document.getElementById('characterListArea');
+    listArea.innerHTML = '';
+
+    if (!state.userCharacters || state.userCharacters.length === 0) {
+      listArea.innerHTML = '<div style="color: var(--text-muted); padding: 12px; border: 1px dashed var(--border-color); text-align: center;">此帳號目前尚未有創建的角色。<br>請先在 TAGAZE 遊戲主客戶端建立角色後，再於此進行身分綁定。</div>';
+    } else {
+      state.userCharacters.forEach(char => {
+        const card = document.createElement('div');
+        card.className = 'character-card';
+        const hasStir = char.flags && (char.flags.stir_secret_unlocked || char.flags.pigeon_hideout_unlocked);
+        const stirBadge = hasStir ? '<span style="color: var(--accent-red); margin-left: 6px;">[斯提爾密鑰持有者]</span>' : '';
+
+        card.innerHTML = '<div><div class="character-info-name">' + escapeHtml(getCharDisplayName(char)) + ' (Lv.' + (char.level || 1) + ' ' + (char.race || '冒險者') + ')' + stirBadge + '</div><div class="character-info-meta">持有銀幣：' + (char.silver || 0) + ' 銀幣 | 部位狀態：健全</div></div><button onclick="selectActiveChar(\'' + char.id + '\')">[選擇此角色連線]</button>';
+        listArea.appendChild(card);
+      });
+    }
+
+    modal.style.display = 'flex';
+  }
+
+  function closeCharSelectModal() {
+    document.getElementById('characterSelectModal').style.display = 'none';
+  }
+
+  async function selectActiveChar(charId) {
+    const char = state.userCharacters.find(c => c.id === charId);
+    if (!char) return;
+
+    state.currentCharacter = char;
+    sessionStorage.setItem('tagaze_auth_char', JSON.stringify(char));
+
+    closeCharSelectModal();
+    updateAuthHeader();
+
+    await loadBoards();
+    await loadPosts(state.currentBoardId, state.currentSubBoardId);
+  }
+
+  function handleLogout() {
+    state.currentUser = null;
+    state.currentCharacter = null;
+    state.userCharacters = [];
+    sessionStorage.removeItem('tagaze_auth_user');
+    sessionStorage.removeItem('tagaze_auth_char');
+    sessionStorage.removeItem('tagaze_user_chars');
+
+    updateAuthHeader();
+    loadBoards();
+    loadPosts('announcements', null);
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>

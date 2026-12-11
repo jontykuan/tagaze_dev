@@ -1,0 +1,23 @@
+[metadata]
+incident_code = "E50002"
+title = "古舊行商遺骸"
+archetype = "DISCOVERY"
+target_region_code = "R01001"
+base_trigger_weight = 20
+
+[[choices]]
+choice_id = "careful_search"
+label = "細緻搜查遺骸與散落貨箱"
+required_check_type = "AGILITY"
+required_check_value = 10
+mutation_mode = "INSERT"
+
+[choices.inserted_phase]
+phase_name = "翻找散落遺物"
+phase_type = "OBJECTIVE"
+ticks_count = 1
+
+[[choices]]
+choice_id = "respectful_bury"
+label = "就地祈禱安葬，不驚動亡靈"
+mutation_mode = "NONE"

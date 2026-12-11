@@ -1,0 +1,55 @@
+import type { PhaseTokenPool } from '../pool/tokenPool';
+import type { SettlementTokenType } from '../pool/types';
+import type { Character } from '../character/types';
+
+export type JobRole = 'vanguard' | 'guerrilla' | 'center' | 'support' | 'rearguard';
+export type ActionType = 'support' | 'search' | 'combat' | 'work';
+
+export interface ParticipantPlan {
+  characterId: string;
+  name: string;
+  role: JobRole;
+  actions: ActionType[];
+  drawCapacity: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  stats: {
+    STR: number;
+    AGI: number;
+    VIT: number;
+    INT: number;
+    DEX: number;
+    LUK: number;
+    SPR: number;
+  };
+}
+
+export interface TickContext {
+  tickIndex: number;
+  totalTicks: number;
+  phaseId: string;
+  pool: PhaseTokenPool;
+  participants: ParticipantPlan[];
+}
+
+export interface PersonalScore {
+  characterId: string;
+  name: string;
+  tokensContributed: Partial<Record<SettlementTokenType, number>>;
+  tokensExtracted: Partial<Record<SettlementTokenType, number>>;
+  totalScore: number;
+  mpSpent: number;
+  hpLost: number;
+  skillsUsed: string[];
+}
+
+export interface TickResult {
+  tickIndex: number;
+  pool: PhaseTokenPool;
+  squadContribution: Record<SettlementTokenType, number>;
+  personalScores: Record<string, PersonalScore>;
+  logs: string[];
+  isPhaseFailed?: boolean;
+}

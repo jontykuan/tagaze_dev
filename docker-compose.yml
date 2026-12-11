@@ -1,0 +1,13 @@
+services:
+  tagaze-db:
+    image: postgres:15-alpine
+    container_name: tagaze-postgres-db
+    environment:
+      POSTGRES_USER: tagaze_user
+      POSTGRES_PASSWORD: tagaze_password_secret
+      POSTGRES_DB: tagaze_dev_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - .docker_data/postgres:/var/lib/postgresql/data
+    restart: unless-stopped

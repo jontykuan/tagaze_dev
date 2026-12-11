@@ -1,0 +1,117 @@
+[metadata]
+quest_code = "Q10105"
+title = "支線：凝視深處"
+category = "SIDE"
+
+[[scenes]]
+scene_id = "act_10105_01"
+title = "支線：凝視深處 (第一節：密室之約)"
+summary = "凱德拉秘密委託護衛被誤解為女巫的藥草師逃離聖都。"
+
+[[scenes.lines]]
+speaker = "凱德拉"
+text = "……噓。輕聲，魔能的暗流中有雙警惕的耳朵。我有一位舊友，一位善良的藥草師，卻被愚昧的鎮民誤會指控為『女巫』。"
+
+[[scenes.lines]]
+speaker = "凱德拉"
+text = "她現在藏在暗巷中。我需要你護衛她安全離開聖都，抵達沙漠中心座標即可折返。……切記，不要邀請聖都的居民參加委託，只能找你所信任的朋友。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "承接特殊秘密委託 [護衛被誤解的藥草師至沙漠中心]！請前往 [{{tab:party}}] 頁籤組建專屬好友隊伍出征。"
+
+[[scenes.choices]]
+choice_id = "act_10105_01_choice_3_1"
+label = "前往 [{{tab:party}}] 頁籤組隊承接委託"
+jump_to_scene = "act_10105_02"
+action_value = "kaidra_quest_start"
+
+[[scenes]]
+scene_id = "act_10105_02"
+title = "支線：凝視深處 (第二節：沙漠中心的離別)"
+summary = "護衛隊抵達沙漠中心，藥草師致謝離去。"
+
+[[scenes.lines]]
+speaker = "藥草師"
+text = "謝謝你們……如果沒有你們的掩護，我恐怕早已被當成女巫處以火刑了。接下來的路我一個人走就行，請快些折返吧。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "望著藥草師獨自走向沙漠深處的背影，任務已達成。返回聖都訓練場向凱德拉覆命。"
+
+[[scenes.choices]]
+choice_id = "act_10105_02_choice_2_1"
+label = "返回訓練場向凱德拉覆命"
+jump_to_scene = "act_10105_03"
+action_value = "kaidra_report_desert"
+
+[[scenes]]
+scene_id = "act_10105_03"
+title = "支線：凝視深處 (第三節：巴尼的介入與會長質問)"
+summary = "回報凱德拉時巴尼現身傳喚，前往公會酒館接受多多羅質問。"
+
+[[scenes.lines]]
+speaker = "凱德拉"
+text = "安全送達了嗎……太好了。關於總體戰與這座城市的真相，其實——"
+
+[[scenes.lines]]
+speaker = "巴尼"
+text = "(如幽靈般突然從陰影中走出，擦拭著調酒杯) 打擾兩位敘舊了。多多羅會長在公會酒館等著你呢，冒險者。"
+
+[[scenes.lines]]
+speaker = "多多羅"
+text = "(公會長辦公室內，多多羅目光銳利地審視著委託報告) 護衛任務通常要抵達綠洲哨所才算交接完成，你怎麼會在沙漠中心就草草結案？你是否在虛報委託進度？給我一個合理解釋。"
+
+[[scenes.choices]]
+choice_id = "act_10105_03_choice_3_1"
+label = "護衛對象尿急"
+jump_to_scene = "act_10105_04"
+action_value = "kaidra_choice_pee"
+
+[[scenes.choices]]
+choice_id = "act_10105_03_choice_3_2"
+label = "護衛對象腹痛"
+jump_to_scene = "act_10105_04"
+action_value = "kaidra_choice_belly"
+
+[[scenes.choices]]
+choice_id = "act_10105_03_choice_3_3"
+label = "凱德拉說的"
+jump_to_scene = "act_10105_04"
+action_value = "kaidra_choice_blame_kaidra"
+
+[[scenes]]
+scene_id = "act_10105_04"
+title = "支線：凝視深處 (第四節：深處的警語)"
+summary = "多多羅點破女巫真相，凱德拉留下低語警示。"
+
+[[scenes.lines]]
+speaker = "多多羅"
+text = "聽著，那名藥草師確實是女巫——並非使用女神賜予的魔法，而是與深淵惡魔簽訂契約之人。但女巫之中亦有善惡。回去轉告凱德拉：『公會酒館，對所有為了聖都復興的人開放。』"
+
+[[scenes.lines]]
+speaker = "凱德拉"
+text = "……多多羅會長真是這麼說的嗎？太好了……公會依然願意接納我們這些被放逐的知情者。"
+
+[[scenes.lines]]
+speaker = "凱德拉"
+text = "(在玩家即將轉身離去時，盲眼法師突然低聲叫住了你) ……請等一下。看在你的信義上，記住我這句話：「留意聖都的深處。」\n\n[技能解鎖] 凱德拉已開放第二階元素法術研習（火球術、霜舞術、投石術、龍捲）！獲得 1,000 銀幣、600 經驗值！"
+
+[[scenes.choices]]
+choice_id = "to_act_10105_05"
+label = "前往：凝視更深處"
+jump_to_scene = "act_10105_05"
+
+[[scenes]]
+scene_id = "act_10105_05"
+title = "支線：凝視更深處"
+summary = "盲眼魔法師感應到遠方魔能波動，指引探索古祭壇。"
+choices = []
+
+[[scenes.lines]]
+speaker = "凱德拉"
+text = "……閉上雙眼，感受空氣中劇烈的魔能震顫。森之城寨祈魯雅的古老祭壇正在發出共鳴。"
+
+[[scenes.lines]]
+speaker = "凱德拉"
+text = "當你的魔法造詣達到巔峰，前往古祭壇與北方高原接受狂暴元素的洗禮，我將傳授你毀天滅地的終極禁咒 [火焰爆發]、[暴雪]、[地裂] 與 [落雷]！"

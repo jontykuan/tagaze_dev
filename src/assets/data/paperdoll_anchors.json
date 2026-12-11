@@ -1,0 +1,96 @@
+{
+  "version": "2.0.0",
+  "archetype": "ro_4head_painterly_v2",
+  "fallback_asset_url": "https://www.aetherforgeai.com/en/free-assets/rpgmaker_2d_pixels.png",
+  "roles": {
+    "vanguard": {
+      "default_weapon": "sword_1h",
+      "default_pose": "alert"
+    },
+    "guerrilla": {
+      "default_weapon": "dagger_1h",
+      "default_pose": "movement"
+    },
+    "midfielder": {
+      "default_weapon": "greatsword_2h",
+      "default_pose": "natural"
+    },
+    "support": {
+      "default_weapon": "staff_1h",
+      "default_pose": "natural"
+    },
+    "rearguard": {
+      "default_weapon": "bow_2h",
+      "default_pose": "alert"
+    }
+  },
+  "poses": {
+    "natural": {
+      "poseType": "natural",
+      "frameRect": [0, 0, 128, 128],
+      "anchors": {
+        "head": { "x": 64, "y": 28 },
+        "mainHand": { "x": 42, "y": 72 },
+        "offHand": { "x": 86, "y": 72 },
+        "feet": { "x": 64, "y": 118 }
+      }
+    },
+    "movement": {
+      "poseType": "movement",
+      "frameRect": [128, 0, 128, 128],
+      "anchors": {
+        "head": { "x": 62, "y": 30 },
+        "mainHand": { "x": 38, "y": 70 },
+        "offHand": { "x": 84, "y": 75 },
+        "feet": { "x": 64, "y": 118 }
+      }
+    },
+    "alert": {
+      "poseType": "alert",
+      "frameRect": [256, 0, 128, 128],
+      "anchors": {
+        "head": { "x": 64, "y": 26 },
+        "mainHand": { "x": 40, "y": 68 },
+        "offHand": { "x": 88, "y": 68 },
+        "feet": { "x": 64, "y": 118 }
+      }
+    },
+    "attack_slash_1h": {
+      "poseType": "attack",
+      "attackVariant": "slash_1h",
+      "frameRect": [384, 0, 128, 128],
+      "anchors": {
+        "head": { "x": 60, "y": 30 },
+        "mainHand": { "x": 20, "y": 54 },
+        "offHand": { "x": 90, "y": 75 },
+        "feet": { "x": 64, "y": 118 }
+      }
+    },
+    "attack_spellcast_staff_2h": {
+      "poseType": "attack",
+      "attackVariant": "spellcast_staff_2h",
+      "frameRect": [512, 0, 128, 128],
+      "anchors": {
+        "head": { "x": 64, "y": 24 },
+        "mainHand": { "x": 50, "y": 60 },
+        "offHand": { "x": 78, "y": 60 },
+        "feet": { "x": 64, "y": 118 }
+      }
+    },
+    "comic_dust_cloud": {
+      "poseType": "comic_dust_cloud",
+      "frameRect": [640, 0, 128, 128],
+      "anchors": {
+        "head": { "x": 64, "y": 40 },
+        "mainHand": { "x": 30, "y": 50 },
+        "offHand": { "x": 98, "y": 50 },
+        "feet": { "x": 64, "y": 110 }
+      },
+      "dustCloudEffect": {
+        "smokeRadius": 45,
+        "popOutIntervalMs": 300,
+        "exposedLimbTypes": ["hand", "foot", "tool"]
+      }
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "actId": "prologue",
+  "title": "序章：聖都安迦羅的甦醒",
+  "nodes": [
+    {
+      "id": "step_0",
+      "speaker": "希魯魯",
+      "text": "「哎呀呀，你終於醒過來了呀？先躺著別急著起身，我去叫護理長貝加過來……」",
+      "isSpoken": true
+    },
+    {
+      "id": "step_1",
+      "speaker": "劇情旁白",
+      "text": "你撫著沉重的頭部坐起身，四周飄散著甘菊的微香。你發現自己失去了過往的記憶，必須先確認自己的名字。",
+      "isSpoken": false,
+      "action": "name_input"
+    },
+    {
+      "id": "step_2",
+      "speaker": "貝加",
+      "text": "「我是醫護所護理長貝加。既然神智清醒了，我們來做基礎認知測試，確認你的性別、種族與出身。」",
+      "isSpoken": true,
+      "action": "cognitive_test"
+    },
+    {
+      "id": "step_3",
+      "speaker": "巴尼",
+      "text": "「來了來了來了！聽說你醒了我立刻跑過來！多多羅在酒館內側等你，請你醒了立刻過去一趟！」",
+      "isSpoken": true
+    },
+    {
+      "id": "step_4",
+      "speaker": "巴尼",
+      "text": "「等等！你的屬性數值竟然全部歸零了！？天啊……明明當初為了保護大家付出了那麼多……」",
+      "isSpoken": true
+    },
+    {
+      "id": "step_5",
+      "speaker": "玩家",
+      "text": "「就算你這麼說，我現在也完全不記得自己以前有多厲害啊……」",
+      "isSpoken": true
+    },
+    {
+      "id": "step_6",
+      "speaker": "多多羅",
+      "text": "「呵呵，歡迎來到公會。聖女葉菈依司犧牲、鐘別克斯英雄殞落後，塔加澤各地魔物湧動。不論你過去曾是誰，只要有守護的心，如今都是聖都不可或缺的冒險者。」",
+      "isSpoken": true,
+      "action": "world_choice"
+    },
+    {
+      "id": "step_7",
+      "speaker": "基礎教學任務 1",
+      "text": "請點擊【區域行動】前往【道具店】找泰納領取紅藥水 x 5，並送給【鍛造鋪】的佛卡領取初始裝備。",
+      "isSpoken": false
+    },
+    {
+      "id": "step_8",
+      "speaker": "樂美",
+      "text": "「小菜鳥！在戰場上戰術高於蠻力！來學習基礎技能 [強擊] 或 [魔彈]，並設定你的第一條 Gambit 戰術規則吧！」",
+      "isSpoken": true,
+      "action": "learn_skill"
+    },
+    {
+      "id": "step_9",
+      "speaker": "巴尼",
+      "text": "「緊急情況！希魯魯要去安迦羅平原 1 救援傷員！請建立隊伍，邀請希魯魯加入輔助位，並由你擔當前鋒！」",
+      "isSpoken": true,
+      "action": "party_setup"
+    },
+    {
+      "id": "step_10",
+      "speaker": "救援戰鬥與 QTE",
+      "text": "隊伍抵達安迦羅平原 1，擊敗襲擊的黏液球！傷員被困在黏液中，請點擊【任務進度 (QTE)】輸入手勢！",
+      "isSpoken": false,
+      "action": "trigger_qte"
+    },
+    {
+      "id": "step_11",
+      "speaker": "巴尼",
+      "text": "「第一次委託大獲全勝！你獲得了經驗值並升到了 Lv.2！前往【個人狀態】進行屬性加點吧！」",
+      "isSpoken": true,
+      "action": "level_up_guide"
+    },
+    {
+      "id": "step_12",
+      "speaker": "多多羅",
+      "text": "「這塊黑色結晶碎片蘊含的氣息非同尋常。老朽需要時間研究，你先去【冒險者論壇】的攻略組看看其他冒險者的見聞吧。」",
+      "isSpoken": true,
+      "action": "forum_guide"
+    },
+    {
+      "id": "step_13",
+      "speaker": "巴尼",
+      "text": "「對了！黏液可以賣給泰納做成治療果凍，也能到論壇【市集拍賣版】掛賣給其他冒險者換銀幣喔！」",
+      "isSpoken": true,
+      "action": "shop_auction_guide"
+    },
+    {
+      "id": "step_14",
+      "speaker": "希魯魯的感謝信",
+      "text": "信箱收到希魯魯寄來的感謝信，隨信附上了 1,000 銀幣獎勵！",
+      "isSpoken": false,
+      "action": "open_mail"
+    },
+    {
+      "id": "step_15",
+      "speaker": "巴尼",
+      "text": "「恭喜你完成新人全部指導！聖都安迦羅的未來就交給你們這群冒險者了！衝衝衝！」",
+      "isSpoken": true,
+      "action": "complete_prologue"
+    }
+  ]
+}

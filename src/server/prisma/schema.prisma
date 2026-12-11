@@ -1,0 +1,629 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ====================================================
+// 1. 角色、帳號與稽核記錄 (User, Character & Auth)
+// ====================================================
+
+enum RaceType {
+  human
+  highlander
+  half_elf
+  halfling
+  swamp_kin
+  beast_kin
+}
+
+enum BackgroundType {
+  noble
+  commoner
+  ronin
+}
+
+model User {
+  id           String          @id @default(uuid())
+  deviceUuid   String?         @unique
+  email        String?         @unique
+  clerkUserId  String?         @unique
+  createdAt    DateTime        @default(now())
+  character    Character?
+  loginLogs    LoginAuditLog[]
+  paymentLogs  PaymentLedger[]
+}
+
+model LoginAuditLog {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  ipAddress  String
+  deviceInfo String
+  loginAt    DateTime @default(now())
+}
+
+model PaymentLedger {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  type         String
+  amountGold   Int
+  amountSilver Int
+  createdAt    DateTime @default(now())
+}
+
+model Character {
+  id            String                 @id @default(uuid())
+  userId        String                 @unique
+  user          User                   @relation(fields: [userId], references: [id])
+  playerName    String
+  gender        String                 @default("neutral")
+  race          RaceType?
+  background    BackgroundType?
+  isInitialized Boolean                @default(false)
+  level         Int                    @default(1)
+  exp           Int                    @default(0)
+  silver        Int                    @default(500)
+  reputation    Int                    @default(0)
+  ancientGold   Int                    @default(0)
+
+  // 7 大核心屬性
+  str           Int                    @default(5)
+  agi           Int                    @default(5)
+  vit           Int                    @default(5)
+  int           Int                    @default(5)
+  dex           Int                    @default(5)
+  luk           Int                    @default(5)
+  spr           Int                    @default(5)
+
+  items         InventoryItem[]
+  skills        CharacterSkill[]
+  gambitRules   GambitRule[]
+  completedActs CharacterActProgress[]
+  userMails     UserMail[]
+  forumPosts    ForumPost[]
+  forumReplies  ForumReply[]
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+}
+
+// ====================================================
+// 2. 主線與支線劇情對話劇本 (Story & Quest Acts - 項目 1)
+// ====================================================
+
+model QuestAct {
+  id          String                 @id // e.g. "act_00", "act_01"
+  chapter     Int                    @default(1)
+  orderIndex  Int
+  title       String
+  description String?
+  nodes       DialogueNode[]
+  progresses  CharacterActProgress[]
+}
+
+model DialogueNode {
+  id          String           @id @default(uuid())
+  actId       String
+  nodeOrder   Int
+  speaker     String
+  text        String
+  choices     DialogueChoice[]
+  act         QuestAct         @relation(fields: [actId], references: [id], onDelete: Cascade)
+}
+
+model DialogueChoice {
+  id          String       @id @default(uuid())
+  nodeId      String
+  choiceOrder Int
+  label       String
+  actionValue String?      // e.g. "human", "next", "battle"
+  node        DialogueNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+}
+
+model CharacterActProgress {
+  id          String    @id @default(uuid())
+  characterId String
+  actId       String
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  act         QuestAct  @relation(fields: [actId], references: [id], onDelete: Cascade)
+
+  @@unique([characterId, actId])
+}
+
+// ====================================================
+// 3. 世界地圖與城鎮設施 (Regions & Facilities - 項目 2, 4)
+// ====================================================
+
+model Region {
+  id          String       @id // e.g. "dawn_outpost", "angalo_lowertown"
+  name        String
+  description String
+  regionLevel Int          @default(1)
+  status      String       @default("安定")
+  weather     String       @default("晴朗")
+  adventurers Int          @default(50)
+  facilities  Facility[]
+  commissions Commission[]
+}
+
+model Facility {
+  id          String   @id // e.g. "blacksmith", "tavern"
+  regionId    String
+  name        String
+  description String
+  requiredAct String?  // 解鎖主線條件 (e.g. "act_04")
+  npcSpeaker  String   // NPC 名字
+  npcResponse String   // 互動對話回應
+  region      Region   @relation(fields: [regionId], references: [id], onDelete: Cascade)
+}
+
+// ====================================================
+// 4. 酒館委託與懸賞 (Commissions - 項目 3)
+// ====================================================
+
+model Commission {
+  id                 String   @id // e.g. "comm_01"
+  regionId           String
+  rank               String   // "D", "C", "B", "A", "S"
+  title              String
+  description        String
+  recommendedMembers Int      @default(4)
+  rewardSilver       Int
+  rewardReputation   Int
+  requiredAct        String?
+  region             Region   @relation(fields: [regionId], references: [id], onDelete: Cascade)
+}
+
+// ====================================================
+// 5. 道具、裝備與掉落物 (Items & Inventory - 項目 6)
+// ====================================================
+
+enum ItemType {
+  WEAPON
+  SHIELD
+  HELMET
+  ARMOR
+  CONSUMABLE
+  MATERIAL
+}
+
+model Item {
+  id           String          @id // e.g. "potion_life_minor", "sword_crusader"
+  name         String
+  itemType     ItemType
+  description  String
+  weight       Int             @default(1)
+  valueSilver  Int             @default(10)
+
+  // 裝備數值
+  physicalAtk  Int             @default(0)
+  magicAtk     Int             @default(0)
+  physicalDef  Int             @default(0)
+  magicDef     Int             @default(0)
+  extraStat    String?         // e.g. "忍耐標記+1", "HP+30"
+
+  inventoryItems InventoryItem[]
+}
+
+model InventoryItem {
+  id           String    @id @default(uuid())
+  characterId  String
+  character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  itemId       String
+  item         Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  quantity     Int       @default(1)
+  isEquipped   Boolean   @default(false)
+  equippedSlot String?   // "mainHand", "offHand", "head", "body"
+}
+
+// ====================================================
+// 6. 技能與 Gambit 本地/雲端規則 (Skills & Gambit)
+// ====================================================
+
+model CharacterSkill {
+  id          String    @id @default(uuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  skillId     String
+  level       Int       @default(1)
+}
+
+model GambitRule {
+  id          String    @id @default(uuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  slotIndex   Int
+  condition   String
+  action      String
+  enabled     Boolean   @default(true)
+}
+
+// ====================================================
+// 7. 系統信箱與通知 (Mail - 項目 8)
+// ====================================================
+
+model MailMessage {
+  id           String     @id @default(uuid())
+  title        String
+  content      String
+  rewardSilver Int        @default(0)
+  rewardItemId String?
+  createdAt    DateTime   @default(now())
+  userMails    UserMail[]
+}
+
+model UserMail {
+  id          String      @id @default(uuid())
+  characterId String
+  mailId      String
+  isRead      Boolean     @default(false)
+  isClaimed   Boolean     @default(false)
+  claimedAt   DateTime?
+  character   Character   @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  mail        MailMessage @relation(fields: [mailId], references: [id], onDelete: Cascade)
+}
+
+// ====================================================
+// 8. 地下論壇與 IRC 聊天日誌 (Forum & Chat)
+// ====================================================
+
+model ForumPost {
+  id               String       @id @default(uuid())
+  authorId         String
+  author           Character    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  mainBoard        String
+  subBoard         String
+  title            String
+  content          String
+  postType         String
+  reputationMin    Int          @default(0)
+  reputationBounty Int          @default(0)
+  isLocked         Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  replies          ForumReply[]
+}
+
+model ForumReply {
+  id           String    @id @default(uuid())
+  postId       String
+  post         ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId     String
+  author       Character @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content      String
+  bidAmount    Int?
+  escrowLocked Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+}
+
+model ChatMessage {
+  id       String   @id @default(uuid())
+  channel  String
+  senderId String
+  text     String
+  sentAt   DateTime @default(now())
+}
+
+// ====================================================
+// 9. 全域關聯式靜態主資料庫 (24 Tables 3NF Master Schemas)
+// ====================================================
+
+// --- Group 1: Geography & Ecology ---
+
+model MasterRegion {
+  regionCode         String   @id @map("region_code") @db.VarChar(6)
+  name               String   @db.VarChar(64)
+  description        String   @db.Text
+  regionLevel        Int      @default(1) @map("region_level")
+  climateType        String   @default("TEMPERATE") @map("climate_type") @db.VarChar(32)
+  ambientDangerLevel Int      @default(1) @map("ambient_danger_level")
+
+  towns              MasterTown[]
+  regionMonsters     MasterRegionMonster[]
+  regionResources    MasterRegionResource[]
+  regionEnvironments MasterRegionEnvironment[]
+
+  @@map("regions")
+}
+
+model MasterTown {
+  townCode    String       @id @map("town_code") @db.VarChar(6)
+  regionCode  String       @map("region_code") @db.VarChar(6)
+  name        String       @db.VarChar(64)
+  description String       @db.Text
+  isCapital   Boolean      @default(false) @map("is_capital")
+
+  region      MasterRegion @relation(fields: [regionCode], references: [regionCode], onDelete: Cascade)
+  facilities  MasterFacility[]
+
+  @@map("towns")
+}
+
+model MasterFacility {
+  facilityCode   String     @id @map("facility_code") @db.VarChar(6)
+  townCode       String     @map("town_code") @db.VarChar(6)
+  facilityTypeId Int        @map("facility_type_id")
+  name           String     @db.VarChar(64)
+  description    String     @db.Text
+
+  town           MasterTown @relation(fields: [townCode], references: [townCode], onDelete: Cascade)
+  npcs           MasterNpc[]
+
+  @@map("facilities_static")
+}
+
+model MasterNpc {
+  npcCode         String         @id @map("npc_code") @db.VarChar(6)
+  facilityCode    String         @map("facility_code") @db.VarChar(6)
+  name            String         @db.VarChar(64)
+  gender          String         @db.VarChar(16)
+  race            String         @db.VarChar(32)
+  title           String         @db.VarChar(64)
+  basePersonality String         @map("base_personality") @db.VarChar(64)
+
+  facility        MasterFacility @relation(fields: [facilityCode], references: [facilityCode], onDelete: Cascade)
+
+  @@map("npcs_static")
+}
+
+model MasterRegionMonster {
+  id          Int          @id @default(autoincrement())
+  regionCode  String       @map("region_code") @db.VarChar(6)
+  monsterCode String       @map("monster_code") @db.VarChar(6)
+  spawnWeight Int          @default(10) @map("spawn_weight")
+  timeOfDay   String       @default("ALL") @map("time_of_day") @db.VarChar(16)
+
+  region      MasterRegion @relation(fields: [regionCode], references: [regionCode], onDelete: Cascade)
+
+  @@map("region_monsters")
+}
+
+model MasterRegionResource {
+  id               Int          @id @default(autoincrement())
+  regionCode       String       @map("region_code") @db.VarChar(6)
+  itemCode         String       @map("item_code") @db.VarChar(6)
+  gatherDifficulty Int          @default(1) @map("gather_difficulty")
+  yieldMin         Int          @default(1) @map("yield_min")
+  yieldMax         Int          @default(1) @map("yield_max")
+
+  region           MasterRegion @relation(fields: [regionCode], references: [regionCode], onDelete: Cascade)
+
+  @@map("region_resources")
+}
+
+model MasterRegionEnvironment {
+  id              Int          @id @default(autoincrement())
+  regionCode      String       @map("region_code") @db.VarChar(6)
+  environmentCode String       @map("environment_code") @db.VarChar(32)
+  severityRating  Int          @default(1) @map("severity_rating")
+
+  region          MasterRegion @relation(fields: [regionCode], references: [regionCode], onDelete: Cascade)
+
+  @@map("region_environments")
+}
+
+// --- Group 2: Items & Economy ---
+
+model MasterItemRecord {
+  itemCode        String   @id @map("item_code") @db.VarChar(6)
+  name            String   @db.VarChar(64)
+  itemType        String   @map("item_type") @db.VarChar(24)
+  description     String   @db.Text
+  weight          Int      @default(1)
+  baseSilverValue Int      @default(10) @map("base_silver_value")
+  maxStackSize    Int      @default(99) @map("max_stack_size")
+
+  @@map("items_static")
+}
+
+model MasterEquipmentAttribute {
+  itemCode    String  @id @map("item_code") @db.VarChar(6)
+  bodySlot    String  @map("body_slot") @db.VarChar(24)
+  physicalAtk Int     @default(0) @map("physical_atk")
+  magicAtk    Int     @default(0) @map("magic_atk")
+  physicalDef Int     @default(0) @map("physical_def")
+  magicDef    Int     @default(0) @map("magic_def")
+  reqLevel    Int     @default(1) @map("req_level")
+  extraEffects String? @map("extra_effects") @db.VarChar(128)
+
+  @@map("equipment_attributes")
+}
+
+model MasterMaterialAttribute {
+  itemCode         String @id @map("item_code") @db.VarChar(6)
+  tier             Int    @default(1)
+  ecologicalSource String @map("ecological_source") @db.VarChar(64)
+  refinementValue  Int    @default(1) @map("refinement_value")
+
+  @@map("material_attributes")
+}
+
+model MasterShopCatalog {
+  catalogCode       String @id @map("catalog_code") @db.VarChar(7)
+  catalogName       String @map("catalog_name") @db.VarChar(64)
+  targetRegionLevel Int    @default(1) @map("target_region_level")
+
+  items             MasterShopCatalogItem[]
+
+  @@map("shop_catalogs")
+}
+
+model MasterShopCatalogItem {
+  id          Int               @id @default(autoincrement())
+  catalogCode String            @map("catalog_code") @db.VarChar(7)
+  itemCode    String            @map("item_code") @db.VarChar(6)
+  silverPrice Int               @map("silver_price")
+  stockLimit  Int               @default(99) @map("stock_limit")
+
+  catalog     MasterShopCatalog @relation(fields: [catalogCode], references: [catalogCode], onDelete: Cascade)
+
+  @@map("shop_catalog_items")
+}
+
+model MasterNpcVendorProfile {
+  profileCode     String @id @map("profile_code") @db.VarChar(7)
+  npcCode         String @map("npc_code") @db.VarChar(6)
+  catalogCode     String @map("catalog_code") @db.VarChar(7)
+  priceMultiplier Float  @default(1.0) @map("price_multiplier")
+  vendorGreeting  String @map("vendor_greeting") @db.VarChar(255)
+
+  @@map("npc_vendor_profiles")
+}
+
+// --- Group 3: Combat & Skills ---
+
+model MasterMonster {
+  monsterCode     String @id @map("monster_code") @db.VarChar(6)
+  name            String @db.VarChar(64)
+  archetype       String @db.VarChar(24)
+  tierRank        String @map("tier_rank") @db.VarChar(4)
+  behaviorPattern String @map("behavior_pattern") @db.VarChar(64)
+  baseExpReward   Int    @default(10) @map("base_exp_reward")
+
+  drops           MasterMonsterDrop[]
+
+  @@map("monsters_static")
+}
+
+model MasterMonsterStat {
+  monsterCode     String @id @map("monster_code") @db.VarChar(6)
+  maxHp           Int    @default(50) @map("max_hp")
+  physicalAtk     Int    @default(10) @map("physical_atk")
+  physicalDef     Int    @default(5) @map("physical_def")
+  speed           Int    @default(10)
+  actionGaugeRate Int    @default(10) @map("action_gauge_rate")
+
+  @@map("monster_stats")
+}
+
+model MasterMonsterDrop {
+  id               Int           @id @default(autoincrement())
+  monsterCode      String        @map("monster_code") @db.VarChar(6)
+  itemCode         String        @map("item_code") @db.VarChar(6)
+  dropRatePermille Int           @map("drop_rate_permille")
+  minQuantity      Int           @default(1) @map("min_quantity")
+  maxQuantity      Int           @default(1) @map("max_quantity")
+
+  monster          MasterMonster @relation(fields: [monsterCode], references: [monsterCode], onDelete: Cascade)
+
+  @@map("monster_drops")
+}
+
+model MasterSkill {
+  skillCode     String @id @map("skill_code") @db.VarChar(6)
+  name          String @db.VarChar(64)
+  actionType    String @map("action_type") @db.VarChar(16)
+  baseGaugeCost Int    @default(20) @map("base_gauge_cost")
+  mpCost        Int    @default(0) @map("mp_cost")
+  description   String @db.Text
+
+  effects       MasterSkillEffect[]
+
+  @@map("skills_static")
+}
+
+model MasterSkillEffect {
+  id                Int         @id @default(autoincrement())
+  skillCode         String      @map("skill_code") @db.VarChar(6)
+  effectType        String      @map("effect_type") @db.VarChar(24)
+  targetScope       String      @map("target_scope") @db.VarChar(24)
+  scalingStat       String      @default("NONE") @map("scaling_stat") @db.VarChar(16)
+  baseValue         Int         @default(0) @map("base_value")
+  scalingMultiplier Float       @default(1.0) @map("scaling_multiplier")
+  tokenRewardType   String?     @map("token_reward_type") @db.VarChar(24)
+
+  skill             MasterSkill @relation(fields: [skillCode], references: [skillCode], onDelete: Cascade)
+
+  @@map("skill_effects")
+}
+
+// --- Group 4: Commissions & Phases ---
+
+model MasterCommissionRecord {
+  commissionCode     String  @id @map("commission_code") @db.VarChar(6)
+  numericId          Int     @unique @map("numeric_id")
+  originTownCode     String  @map("origin_town_code") @db.VarChar(6)
+  originRegionCode   String  @map("origin_region_code") @db.VarChar(6)
+  rank               String  @db.VarChar(4)
+  title              String  @db.VarChar(128)
+  description        String  @db.Text
+  recommendedMembers Int     @default(2) @map("recommended_members")
+  rewardSilver       Int     @default(0) @map("reward_silver")
+  rewardReputation   Int     @default(0) @map("reward_reputation")
+  rewardExp          Int     @default(0) @map("reward_exp")
+  isRepeatable       Boolean @default(true) @map("is_repeatable")
+
+  phases             MasterCommissionPhase[]
+
+  @@map("commissions_static")
+}
+
+model MasterCommissionPhase {
+  phaseCode       String                 @id @map("phase_code") @db.VarChar(7)
+  commissionCode  String                 @map("commission_code") @db.VarChar(6)
+  phaseStep       Int                    @map("phase_step")
+  phaseName       String                 @map("phase_name") @db.VarChar(64)
+  phaseType       String                 @map("phase_type") @db.VarChar(16)
+  phaseRegionCode String                 @map("phase_region_code") @db.VarChar(6)
+  ticksCount      Int                    @default(1) @map("ticks_count")
+
+  commission      MasterCommissionRecord @relation(fields: [commissionCode], references: [commissionCode], onDelete: Cascade)
+  spawnTokens     MasterPhaseSpawnToken[]
+
+  @@map("commission_phases")
+}
+
+model MasterPhaseSpawnToken {
+  id            Int                   @id @default(autoincrement())
+  phaseCode     String                @map("phase_code") @db.VarChar(7)
+  tokenKind     String                @map("token_kind") @db.VarChar(16)
+  entityRefCode String?               @map("entity_ref_code") @db.VarChar(16)
+  displayLabel  String                @map("display_label") @db.VarChar(64)
+  isRevealed    Boolean               @default(true) @map("is_revealed")
+
+  phase         MasterCommissionPhase @relation(fields: [phaseCode], references: [phaseCode], onDelete: Cascade)
+
+  @@map("phase_spawn_tokens")
+}
+
+model MasterCommissionStoryInjection {
+  commissionCode    String  @id @map("commission_code") @db.VarChar(6)
+  isOneTimeStory    Boolean @default(true) @map("is_one_time_story")
+  requiredQuestCode String? @map("required_quest_code") @db.VarChar(6)
+  companionNpcCode  String? @map("companion_npc_code") @db.VarChar(6)
+  coachingRules     String? @map("coaching_rules") @db.VarChar(64)
+
+  @@map("commission_story_injections")
+}
+
+// --- Group 5: Quests & Incidents Manifest ---
+
+model MasterQuestRecord {
+  questCode        String  @id @map("quest_code") @db.VarChar(6)
+  title            String  @db.VarChar(128)
+  category         String  @db.VarChar(16)
+  prereqQuestCode  String? @map("prereq_quest_code") @db.VarChar(6)
+  rewardSilver     Int     @default(0) @map("reward_silver")
+  rewardReputation Int     @default(0) @map("reward_reputation")
+  rewardExp        Int     @default(0) @map("reward_exp")
+  scriptFilePath   String  @map("script_file_path") @db.VarChar(128)
+
+  @@map("quests_static")
+}
+
+model MasterIncidentRecord {
+  incidentCode      String @id @map("incident_code") @db.VarChar(6)
+  title             String @db.VarChar(128)
+  archetype         String @db.VarChar(24)
+  baseTriggerWeight Int    @default(10) @map("base_trigger_weight")
+  targetRegionCode  String @map("target_region_code") @db.VarChar(6)
+  scriptFilePath    String @map("script_file_path") @db.VarChar(128)
+
+  @@map("incidents_static")
+}
+

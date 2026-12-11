@@ -1,0 +1,99 @@
+[metadata]
+quest_code = "Q10104"
+title = "支線：肌肉百鍛成鋼！"
+category = "SIDE"
+
+[[scenes]]
+scene_id = "act_10104_01"
+title = "支線：肌肉百鍛成鋼！ (第一節：狂暴百鍛！七十層的極限)"
+summary = "佛卡為重現極東百鍛技術日夜揮鎚，因缺乏祕法需要巨量鍛造材料。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "討厭啦～！明明照著極東短刀的折疊紋路鍛打，為什麼到第七十層就碎成鐵渣了啦！……可惡，那個渾身刺青、成天叼著旱煙的沼人大姊頭，死都不肯把核心祕法交出來……"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "人家不服輸！技術不夠，就用男大姊的肌肉與熱血來湊！冒險者，快幫人家搜集大量的鍛造素材：[黑鐵礦石]*50、[金屬廢料]*50！人家要把全身力量灌進去！"
+
+[[scenes.choices]]
+choice_id = "act_10104_01_choice_2_1"
+label = "交付鍛造素材 (黑鐵礦石*50、金屬廢料*50)"
+jump_to_scene = "act_10104_02"
+action_value = "deliver_foca_ore_materials"
+
+[[scenes]]
+scene_id = "act_10104_02"
+title = "支線：肌肉百鍛成鋼！ (第二節：筋肉乾涸！佛卡的哀鳴)"
+summary = "瘋狂鍛打耗盡體力，佛卡如爛泥般癱倒，急需海量高能食補。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "嗚嗚……不行了……人家的二頭肌在抽搐、核心在抗議……體內的能量全部燃燒殆盡了啦！如果現在不給人家吃下堆成小山的頂級肉食，佛卡今天就要香消玉殞在這間工房裡了～！"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "快救救人家！帶回 [野獸精肉]*50、[高能塊莖]*50 給我！拜託泰納婆婆幫我煮一鍋大餐……"
+
+[[scenes.choices]]
+choice_id = "act_10104_02_choice_2_1"
+label = "交付食補素材 (野獸精肉*50、高能塊莖*50)"
+jump_to_scene = "act_10104_03"
+action_value = "deliver_foca_food_materials"
+
+[[scenes]]
+scene_id = "act_10104_03"
+title = "支線：肌肉百鍛成鋼！ (第三節：神祕白粉與貝加的處方箋)"
+summary = "泰納婆婆要求索取吧台神祕白粉，經貝加化驗確認安全劑量。"
+
+[[scenes.lines]]
+speaker = "泰納婆婆"
+text = "哼，要餵飽佛卡那身怪物般的肌肉骨架，光靠普通燉肉可不夠看。去找吧台的巴尼，跟他說要『那個東西』……純度要最高的那種批次。"
+
+[[scenes.lines]]
+speaker = "巴尼"
+text = "(神經兮兮地左右張望，從暗格塞給你一包油紙小包) 噓！小聲點……這可是從遠洋商船好不容易弄來的「超純好貨」。這玩意兒勁大得很，普通人吃上一勺血管都會暴凸起來。用了太多可是會很不妙的……你最好拿去給醫護所的貝加把把關，確認安全劑量。"
+
+[[scenes.lines]]
+speaker = "貝加"
+text = "(用銀匙挑起一點放在鼻尖聞了聞，面無表情地發出死魚眼嘆息) ……這不就是提純的濃縮乳清蛋白粉嗎？巴尼那傢伙到底整天在裝什麼神祕？不過……佛卡那種運動量，一鍋放四勺剛好，再多他的腎臟會受不了。拿去吧，我幫你標好安全刻度了。"
+
+[[scenes.choices]]
+choice_id = "act_10104_03_choice_1_1"
+label = "找吧台巴尼索取神祕物品"
+jump_to_scene = "act_10104_04"
+action_value = "foca_ask_barney_powder"
+
+[[scenes.choices]]
+choice_id = "act_10104_03_choice_2_1"
+label = "攜帶神祕白粉前往醫護所找貝加"
+jump_to_scene = "act_10104_04"
+action_value = "foca_beja_check_powder"
+
+[[scenes.choices]]
+choice_id = "act_10104_03_choice_3_1"
+label = "將安全乳清粉帶回酒館讓泰納婆婆煮大餐"
+jump_to_scene = "act_10104_04"
+action_value = "foca_cook_muscle_feast"
+
+[[scenes]]
+scene_id = "act_10104_04"
+title = "支線：肌肉百鍛成鋼！ (第四節：超肌巨肉宴！百鍛未竟的熱狂)"
+summary = "佛卡狂暴進食進入極限充能，百鍛之謎仍待解開。"
+
+[[scenes.lines]]
+speaker = "泰納婆婆"
+text = "超肌！巨肉宴！起鍋了！整整五十斤精肉慢火濃煨，趁熱端去工房給那大塊頭吧！"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "(抱著比洗臉盆還大的鐵盆風捲殘雲般掃光，全身肌肉纖維發出可怕的充血爆響，雙眼燃起熊熊烈火！) 呀啊啊啊——！充能完畢！佛卡的力量……湧上來啦——！！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "佛卡猛然抓起百斤重鎚，咆哮著跳回鐵砧前掀起漫天火星。雖然「百鍛」的核心祕法仍是一團未解的謎霧，但鍛造鋪的火力徹底恢復了巔峰！\n\n[任務完成] 獲得 1,500 銀幣、800 經驗值！"
+
+[[scenes.choices]]
+choice_id = "act_10104_04_choice_1_1"
+label = "端著超肌巨肉宴前往佛卡工房"
+action_value = "foca_feed_feast"

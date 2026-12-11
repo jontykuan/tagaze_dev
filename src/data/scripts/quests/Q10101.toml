@@ -1,0 +1,465 @@
+[metadata]
+quest_code = "Q10101"
+title = "支線：巴巴利家的項鍊"
+category = "SIDE"
+
+[[scenes]]
+scene_id = "act_10101_01"
+title = "支線：巴巴利家的項鍊 (S1: 意外的撞擊)"
+summary = "公會酒館內遭遇鼠人昆比撞擊，遺落下水道惡臭信物。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "你在公會酒館門口正準備整理裝備，突然一個敏捷的矮小身影急匆匆撞在你身上！"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "哎喲！走路不長眼啊大個子！……切，算你運氣好，老子趕時間！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "鼠型化獸人罵罵咧咧地鑽入人群溜走了。你低頭一看，地上遺落了一枚散發著刺鼻下水道惡臭與青苔味的鐵牌 [皮皮幫信物]。"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_02"
+label = "前往：巴巴利家的項鍊 (S2: 醫護所的氣味辨識)"
+jump_to_scene = "act_10101_02"
+
+[[scenes]]
+scene_id = "act_10101_02"
+title = "支線：巴巴利家的項鍊 (S2: 醫護所的氣味辨識)"
+summary = "前往醫護所請希魯魯辨識信物上的刺鼻氣味。"
+
+[[scenes.lines]]
+speaker = "希魯魯"
+text = "哇哇～好濃的下水溝淤泥和陳年鐵鏽味！這塊鐵牌……上面刻著一隻肥鴿子，是地下水渠那群小偷組織皮皮幫的暗號呢！"
+
+[[scenes.lines]]
+speaker = "希魯魯"
+text = "他們平時都躲在地下水渠的暗門裡。如果你想查清楚，可以去接個地下水渠的清剿委託看看喔！"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_03"
+label = "前往：巴巴利家的項鍊 (S3: 暗渠探查)"
+jump_to_scene = "act_10101_03"
+
+[[scenes]]
+scene_id = "act_10101_03"
+title = "支線：巴巴利家的項鍊 (S3: 暗渠探查)"
+summary = "完成地下水渠常規委託，目擊跛腳密探逃入暗門。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "在地下水渠清理淤泥與毒蝠時，你隱約看見一個披著破爛斗篷的跛腳身影閃進了一道暗門，牆角留下了皮皮幫的爪印標記。"
+
+[[scenes.lines]]
+speaker = "希魯魯"
+text = "辛苦啦！看來皮皮幫最近在地下水渠確實有大動作。先回城鎮休息吧，說不定會有新消息找上門呢！"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_04"
+label = "前往：巴巴利家的項鍊 (S4: 貴族邀請函)"
+jump_to_scene = "act_10101_04"
+
+[[scenes]]
+scene_id = "act_10101_04"
+title = "支線：巴巴利家的項鍊 (S4: 貴族邀請函)"
+summary = "收到巴巴利家的邀請函，解鎖上城區貴族宅邸。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "你的信箱收到了一封用精緻火漆封口的信件 [巴巴利家的邀請函]。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "信中寫道：聖都出資重建者巴巴利家族的大小姐沙奈，得知你在水渠的身手，誠摯邀請你前往上城區 [貴族宅邸] 一敘。"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_05"
+label = "前往：巴巴利家的項鍊 (S5: 接洽與線索)"
+jump_to_scene = "act_10101_05"
+
+[[scenes]]
+scene_id = "act_10101_05"
+title = "支線：巴巴利家的項鍊 (S5: 接洽與線索)"
+summary = "沙奈大小姐委託尋回極東家傳項鍊，玩家聯想起佛卡的怪刀。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "勇敢的冒險者，感謝您前來。我們家族世代相傳的一條極東工法項鍊日前遭竊，據傳流入了地下黑市。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "那件寶物有著極為獨特的雲紋鍛造技法。世間極少見……"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "你心中一動，突然想起下城區鍛造鋪的佛卡經常四處吹噓，他那裡有一把來自遠東的 [形狀奇怪的刀]！"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_06"
+label = "前往：巴巴利家的項鍊 (S6: 工房借刀)"
+jump_to_scene = "act_10101_06"
+
+[[scenes]]
+scene_id = "act_10101_06"
+title = "支線：巴巴利家的項鍊 (S6: 工房借刀)"
+summary = "前往佛卡工房，支付 5,000 押金借出形狀奇怪的武士刀。"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "哎呀～你說那把刀呀？那可是故人留給人家的寶貝，據說叫做武士刀呢！雖然人家很喜歡你健美的肌肉，但規矩還是要守的～"
+
+[[scenes.lines]]
+speaker = "佛卡"
+text = "押金 5,000 銀幣，只要完好無損帶回來，佛卡一分不少全額退給你呦！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "你交付了 5,000 銀幣押金，小心翼翼地收下了 [形狀奇怪的刀]。"
+
+[[scenes.choices]]
+choice_id = "act_10101_06_choice_2_1"
+label = "支付 5,000 銀幣押金借出武士刀"
+jump_to_scene = "act_10101_07"
+action_value = "borrow_strange_knife"
+
+[[scenes]]
+scene_id = "act_10101_07"
+title = "支線：巴巴利家的項鍊 (S7: 暗巷攔截與雙重分歧)"
+summary = "暗巷遭遇昆比攔截，觸發重大抉擇與技能傳授解鎖。"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "站住！把你手裡那把刀交出來！柯門塔老大找這把遠東刀很久了，識相點就乖乖聽話！"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "可惡……身手挺俐落的嘛！柯門塔老大就在暗渠深處的秘密據點，有膽就去找老大！或者你也可以拿著這把怪刀回去向貴族討賞！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "[支線進展] 若選擇前往據點，將解鎖昆比盜賊全套訓練；若選擇回貴族宅邸，將獲得 5,000 銀幣賞金與技能 [忠誠]，解鎖執事傑米恩傳授騎士技能！走 2-B 路線者可回佛卡工房退還 5,000 銀幣押金！"
+
+[[scenes.choices]]
+choice_id = "act_10101_07_choice_1_1"
+label = "[選項 1]交出短刀 (被昆比奪走)"
+action_value = "barbary_branch_give_knife"
+
+[[scenes.choices]]
+choice_id = "act_10101_07_choice_1_2"
+label = "[選項 2]拒絕交出並擊退昆比"
+action_value = "barbary_branch_fight_quinby"
+
+[[scenes.choices]]
+choice_id = "act_10101_07_choice_2_1"
+label = "[選擇 2-A]前往皮皮幫據點 (柯門塔收繳短刀)"
+action_value = "barbary_branch_go_hideout"
+
+[[scenes.choices]]
+choice_id = "act_10101_07_choice_2_2"
+label = "[選擇 2-B]返回貴族宅邸 (借沙奈鑑賞並暫閉據點)"
+action_value = "barbary_branch_return_mansion"
+
+[[scenes]]
+scene_id = "act_10101_08a"
+title = "支線：巴巴利家的項鍊 [S8a: 昆比的求援紙條]"
+summary = "據點收到昆比紙條，表示項鍊被綠色斗篷傢伙搶走，急需救急。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "你在皮皮幫據點門口拾起一張沾著沙子和油漬的皺巴巴紙條，上面歪歪斜斜地畫著一隻被踩扁的耗子。"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "大個子！十萬火急！救命啊！老大限我明天太陽下山前交出項鍊，不然要把我的尾巴綁在通風管上抽到脫皮！"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "我好不容易打聽到那件項鍊被沙漠裡的一夥流寇給黑吃黑截走了，帶頭的還是個穿綠色斗篷的狠角色！快跟我去沙漠把那群王八蛋給抄了！"
+
+[[scenes.choices]]
+choice_id = "act_10101_08a_dispatch"
+label = "出征委託 [黑吃黑吃黑]"
+jump_to_scene = "act_10101_09a"
+action_value = "barbary_dispatch_heist"
+
+[[scenes]]
+scene_id = "act_10101_09a"
+title = "支線：巴巴利家的項鍊 [S9a: 黑吃黑吃黑]"
+summary = "隨同昆比前往沙漠擊破盜賊截回嫌犯。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "烈日炙烤著滾燙的黃沙，盤踞在岩窟中的荒漠盜賊與兇猛毒蠍被你們聯手擊潰。"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "看見沒有！這就是得罪昆比大人的下場！喂，老實點，再敢亂動我就咬斷你的褲腰帶！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "昆比得意洋洋地扯著粗麻繩，將被五花大綁的黑市盜賊一路拖回皮皮幫地下據點。"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_10a"
+label = "進入審問環節"
+jump_to_scene = "act_10101_10a"
+
+[[scenes]]
+scene_id = "act_10101_10a"
+title = "支線：巴巴利家的項鍊 [S10a: 慌亂的審問]"
+summary = "昆比緊張忘記犯人特徵，求玩家提示斗篷顏色。"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "咳咳！老實交代！項鍊被你們藏哪去了？到底是誰指使你們截道的？快說！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "被捆住的盜賊冷笑著啐了一口唾沫，昆比被對方的狠勁嚇得後退了兩步，耳朵上的毛全豎了起來。"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "等等……剛才在沙丘上帶頭分贓的傢伙……到底穿什麼顏色的斗篷？糟了糟了，老大正往地下室走過來！大個子快提示我！是綠色、紫色還是灰色？！"
+
+[[scenes.choices]]
+choice_id = "act_10101_10a_choice_green"
+label = "提示 [綠色斗篷]"
+jump_to_scene = "act_10101_11a"
+action_value = "barbary_clue_green"
+
+[[scenes.choices]]
+choice_id = "act_10101_10a_choice_purple"
+label = "提示 [紫色斗篷]"
+jump_to_scene = "act_10101_11a"
+action_value = "barbary_clue_purple"
+
+[[scenes.choices]]
+choice_id = "act_10101_10a_choice_gray"
+label = "提示 [灰色斗篷]"
+jump_to_scene = "act_10101_11a"
+action_value = "barbary_clue_gray"
+
+[[scenes]]
+scene_id = "act_10101_11a"
+title = "支線：巴巴利家的項鍊 [S11a: 昔日攻略組的真相]"
+summary = "克門答揭露與佛卡同為昔日攻略組真相，傑米恩闖入要求決鬥。"
+
+[[scenes.lines]]
+speaker = "克門答"
+text = "把菸灰彈掉再說話。昆比這小東西除了吹牛，遇到硬骨頭就只會抱著尾巴發抖。"
+
+[[scenes.lines]]
+speaker = "克門答"
+text = "實話告訴你吧，當初是我吩咐昆比去咬住真正偷項鍊的賊。結果這蠢貨把人跟丟了，心虛怕被我剝皮，才想去佛卡那裡偷武士刀來抵罪。"
+
+[[scenes.lines]]
+speaker = "克門答"
+text = "佛卡那傢伙……以前跟我是同一支攻略組的。他在前衛扛巨鎚砸碎魔獸，我在游擊用這把刀切開喉嚨。後來出了點事隊伍散了，我才轉進這暗渠立足。不過——"
+
+[[scenes.lines]]
+speaker = "傑米恩"
+text = "住口！你們這群滿身下水道臭氣的騙子與下三濫！竟敢誘騙大小姐、染指巴巴利家的秘寶！野蠻的冒險者，我要在大理石比武場上親手撕碎你的偽裝！"
+
+[[scenes.choices]]
+choice_id = "act_10101_11a_duel"
+label = "接受決鬥前往訓練場"
+jump_to_scene = "act_10101_12a"
+action_value = "barbary_dispatch_duel"
+
+[[scenes]]
+scene_id = "act_10101_12a"
+title = "支線：巴巴利家的項鍊 [S12a: 訓練場決鬥]"
+summary = "在訓練場與傑米恩單挑對決。"
+
+[[scenes.lines]]
+speaker = "傑米恩"
+text = "拔劍吧，粗鄙之人！在大理石刻劃的榮譽面前，我絕不允許任何沾滿污泥的手指靠近大小姐半步！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "傑米恩咬牙切齒地甩開白手套，手中銀色刺劍化作數道凌厲寒芒，夾帶著狂躁的嫉火向你直刺而來！"
+
+[[scenes.choices]]
+choice_id = "act_10101_12a_finish"
+label = "決鬥分出勝負"
+jump_to_scene = "act_10101_13a"
+action_value = "barbary_duel_settle"
+
+[[scenes]]
+scene_id = "act_10101_13a"
+title = "支線：巴巴利家的項鍊 [S13a: 大小姐的鐵拳]"
+summary = "沙奈現身痛打傑米恩，已獲知項鍊下落，第二階段完結。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "傑米恩的刺劍脫手飛出，整個人狼狽地跌坐在石階上，嘴裡依舊不甘心地嚷嚷著。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "傑米恩——你那可笑的鬧劇還要演到什麼時候？！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "沙奈手中的精緻手提包帶著破空呼嘯，重重甩在執事臉頰上，直接將他抽倒在地。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "讓您見笑了，冒險者。克門答首領的審訊密函已經送達。項鍊的去向已經查明，正流向北方要塞。待邊境哨卡重新開放，巴巴利商會必將再次重金委託閣下。"
+
+[[scenes.choices]]
+choice_id = "act_10101_13a_finish"
+label = "第二階段完成 [等待北方區域開放]"
+action_value = "barbary_phase2_finish"
+
+[[scenes]]
+scene_id = "act_10101_08b"
+title = "支線：巴巴利家的項鍊 [S8b: 第二封巴巴利家的請柬]"
+summary = "收到第二封請柬，前往宅邸見沙奈，傑米恩被捆綁封口。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "門縫下塞進了一封蓋著深紅火漆的貴族請柬。步入巴巴利宅邸大廳，只見傑米恩被粗麻繩五花大綁在雕花石柱上，嘴裡塞著厚厚的白手帕，發出憤怒的嗚嗚聲。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "請直接跨過地毯上的雜物，冒險者。這孩子最近神經太過亢奮，我不得不讓他暫時冷靜一下。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "與其聽他在耳邊嘮叨，不如親自走一趟。我要你擔任護衛，陪我前往地下渠皮皮幫據點，親自向克門答首領當面討個說法！"
+
+[[scenes.choices]]
+choice_id = "act_10101_08b_dispatch"
+label = "出征委託 [暗渠穿行護衛]"
+jump_to_scene = "act_10101_09b"
+action_value = "barbary_dispatch_mansion_escort"
+
+[[scenes]]
+scene_id = "act_10101_09b"
+title = "支線：巴巴利家的項鍊 [S9b: 暗渠穿行護衛]"
+summary = "護衛沙奈與傑米恩突破暗渠阻攔抵達據點。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "暗渠深處污水翻湧，盤踞在管道裡的兇暴水怪與伏兵蜂擁而上。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "閃開。別讓污水弄髒我的裙擺——[金幣投擲]！以太爆發！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "漫天閃耀的金幣攜帶著凌厲的以太魔力轟碎了水閘阻礙，傑米恩雖然渾身濕透仍奮不顧身擋在前方，小隊成功踏入皮皮幫大廳！"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_10b"
+label = "與克門答會談"
+jump_to_scene = "act_10101_10b"
+
+[[scenes]]
+scene_id = "act_10101_10b"
+title = "支線：巴巴利家的項鍊 [S10b: 大小姐與大姊頭]"
+summary = "沙奈感謝克門答協助，得知項鍊被轉賣混入沙漠商隊。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "克門答輕輕叩了叩菸斗，白色的煙圈在昏暗的大廳裡緩緩散開。"
+
+[[scenes.lines]]
+speaker = "克門答"
+text = "巴巴利家的大小姐親自踏進暗渠這泥水坑，還真是稀客。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "多餘的客套就不必了，克門答首領。我知道您派人追查過項鍊，昆比雖然失手，但線索必定留在了您手裡。"
+
+[[scenes.lines]]
+speaker = "克門答"
+text = "痛快。那件項鍊被轉手賣給了一夥偽裝成沙漠商隊的盜賊，頭領穿著綠色斗篷。冒險者，到沙漠去把那批商隊截下來，人贓俱獲！"
+
+[[scenes.choices]]
+choice_id = "act_10101_10b_proceed"
+label = "前往沙漠執行一般組隊委託攔截"
+jump_to_scene = "act_10101_11b"
+action_value = "barbary_open_pigeon_hideout"
+
+[[scenes]]
+scene_id = "act_10101_11b"
+title = "支線：巴巴利家的項鍊 [S11b: 商隊截獲與慌張的昆比]"
+summary = "商隊押回據點，昆比指認時慌張求助玩家提示斗篷顏色。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "涉嫌走私的沙漠商隊被押解至地下據點，幾名蒙面嫌犯被反綁雙手按倒在地。"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "吱！商隊抓回來了！可是老大，裡面這幾個傢伙長得都跟沙棘果一樣皺巴巴的，昆比大人分不出來啊！"
+
+[[scenes.lines]]
+speaker = "昆比"
+text = "大個子救我！當時在暗巷裡鬼鬼祟祟摸走項鍊的傢伙……到底是穿綠色、紫色還是灰色斗篷？！快告訴我，別讓老大拔我的鬍鬚！"
+
+[[scenes.choices]]
+choice_id = "act_10101_11b_choice_green"
+label = "提示 [綠色斗篷]"
+jump_to_scene = "act_10101_12b"
+action_value = "barbary_clue_green"
+
+[[scenes.choices]]
+choice_id = "act_10101_11b_choice_purple"
+label = "提示 [紫色斗篷]"
+jump_to_scene = "act_10101_12b"
+action_value = "barbary_clue_purple"
+
+[[scenes.choices]]
+choice_id = "act_10101_11b_choice_gray"
+label = "提示 [灰色斗篷]"
+jump_to_scene = "act_10101_12b"
+action_value = "barbary_clue_gray"
+
+[[scenes]]
+scene_id = "act_10101_12b"
+title = "支線：巴巴利家的項鍊 [S12b: 拷問與執事的妒火]"
+summary = "皮皮幫開始拷問，玩家在據點外聽傑米恩嫉妒抱怨。"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "皮皮幫的拷問室鐵門重重關上，隔絕了內部的逼供聲。據點走廊的陰影裡，傑米恩咬著手帕，死死盯著你。"
+
+[[scenes.lines]]
+speaker = "傑米恩"
+text = "粗野的下等人……你搶走了我陪同大小姐的所有職責！竟然還讓大小姐踏足這種骯髒惡臭的暗渠……你分明是覬覦小姐高貴的血統與財富！"
+
+[[scenes.choices]]
+choice_id = "to_act_10101_13b"
+label = "沙奈走出大廳"
+jump_to_scene = "act_10101_13b"
+
+[[scenes]]
+scene_id = "act_10101_13b"
+title = "支線：巴巴利家的項鍊 [S13b: 大小姐的制裁]"
+summary = "沙奈現身痛打傑米恩，第二階段完結。"
+
+[[scenes.lines]]
+speaker = "傑米恩"
+text = "大小姐！您聽我解釋，這個滿身泥漿的傢伙絕對居心叵測——"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "閉嘴，傑米恩！"
+
+[[scenes.lines]]
+speaker = "劇情旁白"
+text = "沙奈修長優雅的皮靴驟然踢出，精準地將喋喋不休的執事整個人踹進了走廊邊的淤泥溝裡。"
+
+[[scenes.lines]]
+speaker = "沙奈‧巴巴利"
+text = "克門答已經審出結果，項鍊正被運往北方要塞。待通往北方的要道疏通修復，巴巴利家必備重酬，再次拜託閣下展開追擊。"
+
+[[scenes.choices]]
+choice_id = "act_10101_13b_finish"
+label = "第二階段完成 [等待北方區域開放]"
+action_value = "barbary_phase2_finish"

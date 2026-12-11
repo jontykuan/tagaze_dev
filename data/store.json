@@ -1,0 +1,1236 @@
+{
+  "users": {
+    "user_tester_1": {
+      "id": "user_tester_1",
+      "email": "alpha_tester1@tagaze.internal",
+      "passwordHash": "tagaze2026",
+      "characterIds": [],
+      "createdAt": "2026-10-29T06:39:26.838Z"
+    },
+    "user_tester_2": {
+      "id": "user_tester_2",
+      "email": "alpha_tester2@tagaze.internal",
+      "passwordHash": "tagaze2026",
+      "characterIds": [],
+      "createdAt": "2026-10-29T06:39:26.838Z"
+    },
+    "user_tester_3": {
+      "id": "user_tester_3",
+      "email": "alpha_tester3@tagaze.internal",
+      "passwordHash": "tagaze2026",
+      "characterIds": [],
+      "createdAt": "2026-10-29T06:39:26.838Z"
+    },
+    "user_tester_4": {
+      "id": "user_tester_4",
+      "email": "alpha_tester4@tagaze.internal",
+      "passwordHash": "tagaze2026",
+      "characterIds": [],
+      "createdAt": "2026-10-29T06:39:26.838Z"
+    },
+    "user_tester_5": {
+      "id": "user_tester_5",
+      "email": "alpha_tester5@tagaze.internal",
+      "passwordHash": "tagaze2026",
+      "characterIds": [],
+      "createdAt": "2026-10-29T06:39:26.838Z"
+    },
+    "user_1793579711154_g3jm2": {
+      "id": "user_1793579711154_g3jm2",
+      "email": "test_friend@tagaze.internal",
+      "passwordHash": "4089c870de94161524419a21f3c15e99cc85ae48e998778b2f41966148cc22e5",
+      "characterIds": [],
+      "createdAt": "2026-11-02T00:35:11.154Z"
+    },
+    "user_1793579836427_mwxg2": {
+      "id": "user_1793579836427_mwxg2",
+      "email": "test_friend_http2@tagaze.internal",
+      "passwordHash": "4089c870de94161524419a21f3c15e99cc85ae48e998778b2f41966148cc22e5",
+      "characterIds": [],
+      "createdAt": "2026-11-02T00:37:16.427Z"
+    },
+    "u_whitelist_test_1": {
+      "id": "u_whitelist_test_1",
+      "email": "my_friend@tagaze.internal",
+      "passwordHash": "secret123",
+      "characterIds": [
+        "char_white_1"
+      ],
+      "createdAt": "2026-11-02T00:42:36.292Z"
+    },
+    "user_1793581291857_wj9sa": {
+      "id": "user_1793581291857_wj9sa",
+      "email": "kuan02050323@gmail.com",
+      "passwordHash": "75b72000dc1a0e696909bcc7cf9a1ea3f125679fbcfa53ade5a392e544d5e3ef",
+      "characterIds": [
+        "CH375449336777019392",
+        "CH375886835768889344"
+      ],
+      "createdAt": "2026-11-02T01:01:31.857Z"
+    },
+    "user_1793650380597_3qwqs": {
+      "id": "user_1793650380597_3qwqs",
+      "email": "guanzhenyu@tagaze.internal",
+      "passwordHash": "tagaze2026",
+      "characterIds": [
+        "CH375739112864354304"
+      ],
+      "createdAt": "2026-11-02T20:13:00.597Z"
+    },
+    "user_1793652150334_6t20m": {
+      "id": "user_1793652150334_6t20m",
+      "email": "zhongmengru@tagaze.internal",
+      "passwordHash": "tagaze2026",
+      "characterIds": [
+        "CH375747756465065984"
+      ],
+      "createdAt": "2026-11-02T20:42:30.334Z"
+    },
+    "user_1796891325163_scmu7": {
+      "id": "user_1796891325163_scmu7",
+      "email": "muse-homu@muse.ai",
+      "passwordHash": "c81ad922d5d463b77092ee7745b0e95f4fa7eb84985492cdf47149fa428d9a08",
+      "characterIds": [
+        "CH389332645667934208"
+      ],
+      "createdAt": "2026-12-10T08:28:45.163Z"
+    }
+  },
+  "characters": {
+    "char_white_1": {
+      "id": "char_white_1",
+      "userId": "u_whitelist_test_1",
+      "name": "神聖騎士",
+      "gender": "male",
+      "race": "human",
+      "origin": "commoner",
+      "level": 5,
+      "exp": 1200,
+      "silver": 1500,
+      "reputation": 25,
+      "ancientGold": 0,
+      "flags": {},
+      "attributes": {
+        "STR": 12,
+        "AGI": 8,
+        "VIT": 11,
+        "INT": 7,
+        "DEX": 9,
+        "LUK": 7,
+        "SPR": 10
+      },
+      "skills": {
+        "SK10101": 1
+      },
+      "createdAt": "2026-11-02T00:42:36.292Z"
+    },
+    "CH375449336777019392": {
+      "id": "CH375449336777019392",
+      "name": "023",
+      "race": "swamp_kin",
+      "background": "noble",
+      "level": 1,
+      "exp": 0,
+      "silver": 1000,
+      "reputation": 0,
+      "ancientGold": 0,
+      "flags": {},
+      "attributes": {
+        "STR": 7,
+        "AGI": 4,
+        "VIT": 9,
+        "INT": 7,
+        "DEX": 6,
+        "LUK": 5,
+        "SPR": 12
+      },
+      "createdAt": "2026-11-02T01:01:37.319Z",
+      "gender": "female",
+      "origin": "noble",
+      "userId": "user_1793581291857_wj9sa",
+      "inventory": [
+        {
+          "id": "inv_WP01001_1793581465311_ekk",
+          "itemId": "WP01001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "WP01001",
+            "name": "新兵短劍",
+            "itemType": "WEAPON",
+            "weaponType": "dagger",
+            "tier": 0,
+            "priceSilver": 50,
+            "weight": 2,
+            "baseValue": 40,
+            "damageSpectrum": {
+              "S": 20,
+              "B": 0,
+              "P": 40,
+              "M": 0
+            },
+            "actionGaugeModifier": -0.15,
+            "defaultSlot": "主手",
+            "occupiesSlots": [
+              "主手"
+            ],
+            "extraStat": "物攻 +6",
+            "description": "鐵匠鋪配發的短劍，劍身雖有磨損，勝在拿著順手。"
+          },
+          "equippedSlot": "主手"
+        },
+        {
+          "id": "inv_AR04001_1793581465312_x4i",
+          "itemId": "AR04001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "AR04001",
+            "name": "漫遊者長衫",
+            "itemType": "ARMOR",
+            "armorType": "armor",
+            "tier": 0,
+            "priceSilver": 40,
+            "weight": 2,
+            "baseValue": 30,
+            "defenseSpectrum": {
+              "D": 80,
+              "MD": 20
+            },
+            "defaultSlot": "上身",
+            "occupiesSlots": [
+              "上身",
+              "下身"
+            ],
+            "advancedModifiers": {
+              "maxHpBonus": 10
+            },
+            "extraStat": "物防 +4, HP +10",
+            "description": "耐磨結實的旅行連身麻布長衫，兼具上下身基本防護。"
+          },
+          "equippedSlot": "上身"
+        }
+      ],
+      "equippedItems": [
+        {
+          "id": "inv_WP01001_1793581465311_ekk",
+          "itemId": "WP01001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "WP01001",
+            "name": "新兵短劍",
+            "itemType": "WEAPON",
+            "weaponType": "dagger",
+            "tier": 0,
+            "priceSilver": 50,
+            "weight": 2,
+            "baseValue": 40,
+            "damageSpectrum": {
+              "S": 20,
+              "B": 0,
+              "P": 40,
+              "M": 0
+            },
+            "actionGaugeModifier": -0.15,
+            "defaultSlot": "主手",
+            "occupiesSlots": [
+              "主手"
+            ],
+            "extraStat": "物攻 +6",
+            "description": "鐵匠鋪配發的短劍，劍身雖有磨損，勝在拿著順手。"
+          },
+          "equippedSlot": "主手"
+        },
+        {
+          "id": "inv_AR04001_1793581465312_x4i",
+          "itemId": "AR04001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "AR04001",
+            "name": "漫遊者長衫",
+            "itemType": "ARMOR",
+            "armorType": "armor",
+            "tier": 0,
+            "priceSilver": 40,
+            "weight": 2,
+            "baseValue": 30,
+            "defenseSpectrum": {
+              "D": 80,
+              "MD": 20
+            },
+            "defaultSlot": "上身",
+            "occupiesSlots": [
+              "上身",
+              "下身"
+            ],
+            "advancedModifiers": {
+              "maxHpBonus": 10
+            },
+            "extraStat": "物防 +4, HP +10",
+            "description": "耐磨結實的旅行連身麻布長衫，兼具上下身基本防護。"
+          },
+          "equippedSlot": "上身"
+        }
+      ],
+      "learnedSkills": [
+        "SK10101"
+      ],
+      "equippedSkills": [
+        {
+          "slot": 1,
+          "skillId": "SK10101"
+        }
+      ],
+      "currentRegion": "聖都安迦羅",
+      "currentTownId": 1001,
+      "currentStoryActId": "act_10000_04",
+      "currentStoryNodeIndex": 6,
+      "completedActs": [
+        "act_10000_00",
+        "act_10000_01",
+        "act_10000_02",
+        "act_10000_03"
+      ],
+      "title": "",
+      "skills": {
+        "SK10102": 1,
+        "SK30102": 1
+      },
+      "skillThresholdMode": "simple",
+      "skillThresholds": {},
+      "formulaSlots": [
+        null,
+        null,
+        null
+      ]
+    },
+    "CH375739112864354304": {
+      "id": "CH375739112864354304",
+      "name": "館診魚",
+      "race": "beast_kin",
+      "background": "noble",
+      "level": 1,
+      "exp": 0,
+      "silver": 2000,
+      "reputation": 2,
+      "ancientGold": 0,
+      "flags": {},
+      "attributes": {
+        "STR": 13,
+        "AGI": 9,
+        "VIT": 8,
+        "INT": 3,
+        "DEX": 5,
+        "LUK": 7,
+        "SPR": 5
+      },
+      "createdAt": "2026-11-02T20:13:14.726Z",
+      "gender": "male",
+      "origin": "noble",
+      "unallocatedExp": null,
+      "userId": "user_1793650380597_3qwqs",
+      "inventory": [
+        {
+          "id": "inv_WP01001_1793650553279_5gp",
+          "itemId": "WP01001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "WP01001",
+            "name": "新兵短劍",
+            "itemType": "WEAPON",
+            "weaponType": "dagger",
+            "tier": 0,
+            "priceSilver": 50,
+            "weight": 2,
+            "baseValue": 40,
+            "damageSpectrum": {
+              "S": 20,
+              "B": 0,
+              "P": 40,
+              "M": 0
+            },
+            "actionGaugeModifier": -0.15,
+            "defaultSlot": "主手",
+            "occupiesSlots": [
+              "主手"
+            ],
+            "extraStat": "物攻 +6",
+            "description": "鐵匠鋪配發的短劍，劍身雖有磨損，勝在拿著順手。"
+          },
+          "equippedSlot": "主手"
+        },
+        {
+          "id": "inv_AR04001_1793650553280_fhc",
+          "itemId": "AR04001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "AR04001",
+            "name": "漫遊者長衫",
+            "itemType": "ARMOR",
+            "armorType": "armor",
+            "tier": 0,
+            "priceSilver": 40,
+            "weight": 2,
+            "baseValue": 30,
+            "defenseSpectrum": {
+              "D": 80,
+              "MD": 20
+            },
+            "defaultSlot": "上身",
+            "occupiesSlots": [
+              "上身",
+              "下身"
+            ],
+            "advancedModifiers": {
+              "maxHpBonus": 10
+            },
+            "extraStat": "物防 +4, HP +10",
+            "description": "耐磨結實的旅行連身麻布長衫，兼具上下身基本防護。"
+          },
+          "equippedSlot": "上身"
+        },
+        {
+          "id": "inv_MT21004_1793650732615_grn",
+          "itemId": "MT21004",
+          "quantity": 2,
+          "isEquipped": false,
+          "item": {
+            "id": "MT21004",
+            "name": "晨星淚",
+            "itemType": "MATERIAL",
+            "tier": 1,
+            "priceSilver": 5,
+            "weight": 1,
+            "description": "安迦羅平原拂曉結出的透明草露。"
+          }
+        },
+        {
+          "id": "inv_CS90001_1793650812334_7yo",
+          "itemId": "CS90001",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "CS90001",
+            "name": "新人補給箱",
+            "itemType": "CONSUMABLE",
+            "tier": 1,
+            "priceSilver": 0,
+            "weight": 2,
+            "specialEffects": [
+              "OPEN_SUPPLY_BOX"
+            ],
+            "extraStat": "打開獲得基礎冒險補給品",
+            "description": "公會發給新人的小木箱，裝著幾瓶備用藥水與解毒草。"
+          }
+        }
+      ],
+      "equippedItems": [
+        {
+          "id": "inv_WP01001_1793650553279_5gp",
+          "itemId": "WP01001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "WP01001",
+            "name": "新兵短劍",
+            "itemType": "WEAPON",
+            "weaponType": "dagger",
+            "tier": 0,
+            "priceSilver": 50,
+            "weight": 2,
+            "baseValue": 40,
+            "damageSpectrum": {
+              "S": 20,
+              "B": 0,
+              "P": 40,
+              "M": 0
+            },
+            "actionGaugeModifier": -0.15,
+            "defaultSlot": "主手",
+            "occupiesSlots": [
+              "主手"
+            ],
+            "extraStat": "物攻 +6",
+            "description": "鐵匠鋪配發的短劍，劍身雖有磨損，勝在拿著順手。"
+          },
+          "equippedSlot": "主手"
+        },
+        {
+          "id": "inv_AR04001_1793650553280_fhc",
+          "itemId": "AR04001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "AR04001",
+            "name": "漫遊者長衫",
+            "itemType": "ARMOR",
+            "armorType": "armor",
+            "tier": 0,
+            "priceSilver": 40,
+            "weight": 2,
+            "baseValue": 30,
+            "defenseSpectrum": {
+              "D": 80,
+              "MD": 20
+            },
+            "defaultSlot": "上身",
+            "occupiesSlots": [
+              "上身",
+              "下身"
+            ],
+            "advancedModifiers": {
+              "maxHpBonus": 10
+            },
+            "extraStat": "物防 +4, HP +10",
+            "description": "耐磨結實的旅行連身麻布長衫，兼具上下身基本防護。"
+          },
+          "equippedSlot": "上身"
+        }
+      ],
+      "learnedSkills": [
+        "SK10101"
+      ],
+      "equippedSkills": [
+        {
+          "slot": 1,
+          "skillId": "SK10101"
+        }
+      ],
+      "currentRegion": "聖都安迦羅",
+      "currentTownId": 1001,
+      "currentStoryActId": "act_10000_05",
+      "currentStoryNodeIndex": 2,
+      "completedActs": [
+        "act_10000_00",
+        "act_10000_01",
+        "act_10000_02",
+        "act_10000_03",
+        "act_10000_04"
+      ],
+      "title": "",
+      "skills": {
+        "SK10102": 1,
+        "SK30102": 1
+      },
+      "skillThresholdMode": "simple",
+      "skillThresholds": {},
+      "formulaSlots": [
+        null,
+        null,
+        null
+      ],
+      "friends": [],
+      "mailbox": [
+        {
+          "id": "mail_inv_1793652527852",
+          "category": "strangers",
+          "title": "[好友邀請] 來自 腫猛如",
+          "content": "腫猛如 請求加您為好友。",
+          "isRead": false,
+          "isLocked": false,
+          "createdAt": 1793652527852,
+          "inviteSenderId": "CH375747756465065984"
+        }
+      ],
+      "escrowSilver": 320
+    },
+    "CH375747756465065984": {
+      "id": "CH375747756465065984",
+      "name": "腫猛如",
+      "userId": "user_1793652150334_6t20m",
+      "gender": "male",
+      "race": "human",
+      "origin": "commoner",
+      "level": 1,
+      "exp": 0,
+      "silver": 1000,
+      "reputation": 0,
+      "ancientGold": 0,
+      "flags": {},
+      "attributes": {
+        "STR": 10,
+        "AGI": 8,
+        "VIT": 10,
+        "INT": 6,
+        "DEX": 8,
+        "LUK": 7,
+        "SPR": 8
+      },
+      "skills": {},
+      "createdAt": "2026-11-02T20:42:30.334Z"
+    },
+    "CH375886835768889344": {
+      "id": "CH375886835768889344",
+      "name": "921",
+      "race": "halfling",
+      "background": "ronin",
+      "level": 1,
+      "exp": 0,
+      "silver": 500,
+      "reputation": 0,
+      "ancientGold": 0,
+      "flags": {},
+      "attributes": {
+        "STR": 4,
+        "AGI": 9,
+        "VIT": 5,
+        "INT": 6,
+        "DEX": 10,
+        "LUK": 11,
+        "SPR": 5
+      },
+      "createdAt": "2026-11-03T06:00:05.211Z",
+      "gender": "female",
+      "origin": "ronin",
+      "userId": "user_1793581291857_wj9sa",
+      "inventory": [
+        {
+          "id": "inv_WP01001_1793685634936_e29",
+          "itemId": "WP01001",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "WP01001",
+            "name": "新兵短劍",
+            "itemType": "WEAPON",
+            "weaponType": "dagger",
+            "tier": 0,
+            "priceSilver": 50,
+            "weight": 2,
+            "baseValue": 40,
+            "damageSpectrum": {
+              "S": 20,
+              "B": 0,
+              "P": 40,
+              "M": 0
+            },
+            "actionGaugeModifier": -0.15,
+            "defaultSlot": "主手",
+            "occupiesSlots": [
+              "主手"
+            ],
+            "extraStat": "物攻 +6",
+            "description": "鐵匠鋪配發的短劍，劍身雖有磨損，勝在拿著順手。"
+          }
+        },
+        {
+          "id": "inv_AR04001_1793685634936_688",
+          "itemId": "AR04001",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "AR04001",
+            "name": "漫遊者長衫",
+            "itemType": "ARMOR",
+            "armorType": "armor",
+            "tier": 0,
+            "priceSilver": 40,
+            "weight": 2,
+            "baseValue": 30,
+            "defenseSpectrum": {
+              "D": 80,
+              "MD": 20
+            },
+            "defaultSlot": "上身",
+            "occupiesSlots": [
+              "上身",
+              "下身"
+            ],
+            "advancedModifiers": {
+              "maxHpBonus": 10
+            },
+            "extraStat": "物防 +4, HP +10",
+            "description": "耐磨結實的旅行連身麻布長衫，兼具上下身基本防護。"
+          }
+        }
+      ],
+      "equippedItems": [],
+      "learnedSkills": [],
+      "equippedSkills": [],
+      "currentRegion": "聖都安迦羅",
+      "currentTownId": 1001,
+      "currentStoryActId": "act_10000_03",
+      "currentStoryNodeIndex": 2,
+      "completedActs": [
+        "act_10000_00",
+        "act_10000_01",
+        "act_10000_02"
+      ],
+      "title": "",
+      "skills": {
+        "SK10102": 1,
+        "SK30102": 1
+      },
+      "skillThresholdMode": "simple",
+      "skillThresholds": {},
+      "formulaSlots": [
+        null,
+        null,
+        null
+      ]
+    },
+    "CH389332645667934208": {
+      "id": "CH389332645667934208",
+      "name": "冒險者",
+      "race": "human",
+      "background": "commoner",
+      "level": 2,
+      "exp": 468,
+      "silver": 3230,
+      "reputation": 21,
+      "ancientGold": 0,
+      "flags": {},
+      "attributes": {
+        "STR": 8,
+        "AGI": 7,
+        "VIT": 7,
+        "INT": 7,
+        "DEX": 7,
+        "LUK": 7,
+        "SPR": 8
+      },
+      "createdAt": "2026-12-10T08:28:56.105Z",
+      "gender": "other",
+      "origin": "commoner",
+      "unallocatedExp": null,
+      "userId": "user_1796891325163_scmu7",
+      "inventory": [
+        {
+          "id": "inv_WP01001_1796891464719_cz6",
+          "itemId": "WP01001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "WP01001",
+            "name": "新兵短劍",
+            "itemType": "WEAPON",
+            "weaponType": "dagger",
+            "tier": 0,
+            "priceSilver": 50,
+            "weight": 2,
+            "baseValue": 40,
+            "damageSpectrum": {
+              "S": 20,
+              "B": 0,
+              "P": 40,
+              "M": 0
+            },
+            "actionGaugeModifier": -0.15,
+            "defaultSlot": "主手",
+            "occupiesSlots": [
+              "主手"
+            ],
+            "extraStat": "物攻 +6",
+            "description": "鐵匠鋪配發的短劍，劍身雖有磨損，勝在拿著順手。"
+          },
+          "equippedSlot": "主手"
+        },
+        {
+          "id": "inv_AR04001_1796891464721_mbl",
+          "itemId": "AR04001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "AR04001",
+            "name": "漫遊者長衫",
+            "itemType": "ARMOR",
+            "armorType": "armor",
+            "tier": 0,
+            "priceSilver": 40,
+            "weight": 2,
+            "baseValue": 30,
+            "defenseSpectrum": {
+              "D": 80,
+              "MD": 20
+            },
+            "defaultSlot": "上身",
+            "occupiesSlots": [
+              "上身",
+              "下身"
+            ],
+            "advancedModifiers": {
+              "maxHpBonus": 10
+            },
+            "extraStat": "物防 +4, HP +10",
+            "description": "耐磨結實的旅行連身麻布長衫，兼具上下身基本防護。"
+          },
+          "equippedSlot": "上身"
+        },
+        {
+          "id": "inv_QT91011_1796892434677_045",
+          "itemId": "QT91011",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "QT91011",
+            "name": "綠洲線索一",
+            "itemType": "QUEST",
+            "tier": 1,
+            "priceSilver": 0,
+            "weight": 1,
+            "description": "沙地裡撿到的碎木箱板。"
+          }
+        },
+        {
+          "id": "inv_QT91012_1796892441001_tpe",
+          "itemId": "QT91012",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "QT91012",
+            "name": "綠洲線索二",
+            "itemType": "QUEST",
+            "tier": 1,
+            "priceSilver": 0,
+            "weight": 1,
+            "description": "沙丘遺留的商隊火漆印戳。"
+          }
+        },
+        {
+          "id": "inv_CS91001_1796892507721_ol7",
+          "itemId": "CS91001",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "CS91001",
+            "name": "補給包",
+            "itemType": "CONSUMABLE",
+            "tier": 1,
+            "priceSilver": 0,
+            "weight": 2,
+            "specialEffects": [
+              "OASIS_RESCUE_SUPPLY"
+            ],
+            "extraStat": "裝備於隨身欄，遭遇受困商隊時消耗",
+            "description": "裝有血清、水囊與乾繃帶的急救補給包。"
+          }
+        },
+        {
+          "id": "inv_AR11101_1796892844443_fz7",
+          "itemId": "AR11101",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "AR11101",
+            "name": "沙漠行者護符",
+            "itemType": "ACCESSORY",
+            "defaultSlot": "項鍊",
+            "occupiesSlots": [
+              "項鍊"
+            ],
+            "tier": 1,
+            "priceSilver": 500,
+            "weight": 1,
+            "baseValue": 5,
+            "defenseSpectrum": {
+              "D": 50,
+              "MD": 50
+            },
+            "requirements": {
+              "attributes": {
+                "VIT": 30,
+                "SPR": 30
+              }
+            },
+            "description": "商隊長贈予的骨雕護符，能避風砂。"
+          }
+        },
+        {
+          "id": "inv_CS11012_1796893227555_xiz",
+          "itemId": "CS11012",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "CS11012",
+            "name": "小型治癒藥劑",
+            "itemType": "CONSUMABLE",
+            "tier": 1,
+            "priceSilver": 30,
+            "weight": 1,
+            "specialEffects": [
+              "TRIGGER_HP_LTE_40",
+              "RESTORE_HP_50"
+            ],
+            "description": "公會配發的紅藥水，危急時飲用恢復 50 點生命。"
+          }
+        },
+        {
+          "id": "inv_CS90001_1796893336122_d3l",
+          "itemId": "CS90001",
+          "quantity": 1,
+          "isEquipped": false,
+          "item": {
+            "id": "CS90001",
+            "name": "新人補給箱",
+            "itemType": "CONSUMABLE",
+            "tier": 1,
+            "priceSilver": 0,
+            "weight": 2,
+            "specialEffects": [
+              "OPEN_SUPPLY_BOX"
+            ],
+            "extraStat": "打開獲得基礎冒險補給品",
+            "description": "公會發給新人的小木箱，裝著幾瓶備用藥水與解毒草。"
+          }
+        }
+      ],
+      "equippedItems": [
+        {
+          "id": "inv_WP01001_1796891464719_cz6",
+          "itemId": "WP01001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "WP01001",
+            "name": "新兵短劍",
+            "itemType": "WEAPON",
+            "weaponType": "dagger",
+            "tier": 0,
+            "priceSilver": 50,
+            "weight": 2,
+            "baseValue": 40,
+            "damageSpectrum": {
+              "S": 20,
+              "B": 0,
+              "P": 40,
+              "M": 0
+            },
+            "actionGaugeModifier": -0.15,
+            "defaultSlot": "主手",
+            "occupiesSlots": [
+              "主手"
+            ],
+            "extraStat": "物攻 +6",
+            "description": "鐵匠鋪配發的短劍，劍身雖有磨損，勝在拿著順手。"
+          },
+          "equippedSlot": "主手"
+        },
+        {
+          "id": "inv_AR04001_1796891464721_mbl",
+          "itemId": "AR04001",
+          "quantity": 1,
+          "isEquipped": true,
+          "item": {
+            "id": "AR04001",
+            "name": "漫遊者長衫",
+            "itemType": "ARMOR",
+            "armorType": "armor",
+            "tier": 0,
+            "priceSilver": 40,
+            "weight": 2,
+            "baseValue": 30,
+            "defenseSpectrum": {
+              "D": 80,
+              "MD": 20
+            },
+            "defaultSlot": "上身",
+            "occupiesSlots": [
+              "上身",
+              "下身"
+            ],
+            "advancedModifiers": {
+              "maxHpBonus": 10
+            },
+            "extraStat": "物防 +4, HP +10",
+            "description": "耐磨結實的旅行連身麻布長衫，兼具上下身基本防護。"
+          },
+          "equippedSlot": "上身"
+        }
+      ],
+      "learnedSkills": [
+        "SK10101",
+        "SK10102"
+      ],
+      "equippedSkills": [
+        {
+          "slot": 1,
+          "skillId": "SK10101"
+        }
+      ],
+      "currentRegion": "聖都安迦羅",
+      "currentTownId": 1001,
+      "currentStoryActId": "act_10020_02",
+      "currentStoryNodeIndex": 1,
+      "completedActs": [
+        "act_10000_00",
+        "act_10000_01",
+        "act_10000_02",
+        "act_10000_03",
+        "act_10000_04",
+        "act_10000_05",
+        "act_10000_06",
+        "act_10010_01",
+        "act_10010_02",
+        "act_10010_03",
+        "act_10010_04",
+        "act_10010_05",
+        "act_10010_06",
+        "act_10020_01"
+      ],
+      "title": "",
+      "skills": {
+        "SK10102": 1,
+        "SK30102": 1
+      },
+      "skillThresholdMode": "simple",
+      "skillThresholds": {},
+      "formulaSlots": [
+        null,
+        null,
+        null
+      ]
+    }
+  },
+  "posts": {
+    "post_guide_charter": {
+      "id": "post_guide_charter",
+      "boardId": "announcements",
+      "title": "[教學] 安迦羅冒險者公約與開荒指南",
+      "authorId": "NP05004",
+      "authorName": "多多羅",
+      "content": "歡迎來到最後的庇護城邦。冒險者公會提醒：在城鎮內嚴禁私鬥；完成委託可獲取銀幣與聲望；若在荒野負傷請立即回醫務所求助希魯魯。",
+      "createdAt": "2026-09-01T00:00:00.000Z",
+      "updatedAt": "2026-09-01T00:00:00.000Z",
+      "postType": "guide",
+      "pushes": 99,
+      "pushCount": 99,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false
+    },
+    "post_guide_gear_skills": {
+      "id": "post_guide_gear_skills",
+      "boardId": "announcements",
+      "title": "[教學] 裝備與技能說明",
+      "authorId": "NP05006",
+      "authorName": "佛卡",
+      "content": "裝備共有13格部位（頭上、頭中、頭下、上身、下身、內著、足部、主手、副手、耳環、項鍊、飾品L、飾品R）。技能需前往訓練場向樂美或凱德拉研習。善用鍛造強化！",
+      "createdAt": "2026-09-01T00:01:00.000Z",
+      "updatedAt": "2026-09-01T00:01:00.000Z",
+      "postType": "guide",
+      "pushes": 88,
+      "pushCount": 88,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false
+    },
+    "post_guide_dispatch_rules": {
+      "id": "post_guide_dispatch_rules",
+      "boardId": "announcements",
+      "title": "[教學] 組隊委託進行需知",
+      "authorId": "NP05001",
+      "authorName": "巴尼",
+      "content": "[出發快照與城鎮無鎖鐵律]：委託出發瞬間，公會將記錄出發快照並獨立推進副本。委託期間，城鎮角色本體完全無鎖，冒險者可自由換裝、在拍賣行競標、買賣道具與研習技能，完全不干擾也不影響已出發的那次委託。",
+      "createdAt": "2026-09-01T00:02:00.000Z",
+      "updatedAt": "2026-09-01T00:02:00.000Z",
+      "postType": "guide",
+      "pushes": 120,
+      "pushCount": 120,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false
+    },
+    "post_guide_1": {
+      "id": "post_guide_1",
+      "boardId": "strategy_guides",
+      "authorId": "char_veteran_1",
+      "authorName": "巴哈姆",
+      "title": "[心得] 聖都下城區初期農鐵礦與碎金屬路線推薦",
+      "content": "佛卡那邊的筋肉支線需要大量黑鐵礦與碎金屬，建議在綠洲外圍路徑多刷幾趟，很快就能湊齊50個。",
+      "postType": "guide",
+      "pushCount": 12,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false,
+      "createdAt": "2026-10-29T05:39:26.838Z"
+    },
+    "post_auction_1": {
+      "id": "post_auction_1",
+      "boardId": "auction_bids",
+      "authorId": "char_foca",
+      "authorName": "佛卡",
+      "title": "[拍賣] 精鍛野戰短劍 (起標 300 銀幣)",
+      "content": "剛鍛造出爐的備用短劍，屬性良好，出清給需要的好友！",
+      "postType": "auction",
+      "pushCount": 5,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "auctionItemId": "WP01101",
+      "auctionItemName": "精鍛野戰短劍",
+      "startingBid": 300,
+      "currentHighestBid": 320,
+      "highestBidderId": "CH375739112864354304",
+      "highestBidderName": "館診魚",
+      "isLocked": false,
+      "createdAt": "2026-10-29T06:09:26.838Z"
+    },
+    "post_stir_1": {
+      "id": "post_stir_1",
+      "boardId": "stir_underground",
+      "authorId": "char_stir_messenger",
+      "authorName": "影之信使",
+      "title": "[機密] 關於斯提爾總體戰與克門答的過去 (甦醒者集結)",
+      "content": "據可靠情報，克門答率領的皮皮幫正在暗中集結。注意聖都的深處。",
+      "postType": "general",
+      "pushCount": 8,
+      "booCount": 0,
+      "reputationRequired": 100,
+      "isLocked": false,
+      "createdAt": "2026-10-29T06:39:26.838Z"
+    },
+    "post_recruit_1": {
+      "id": "post_recruit_1",
+      "boardId": "party_recruit",
+      "authorId": "char_scout_1",
+      "authorName": "庫特",
+      "title": "[招募] 綠洲外圍探索固定隊缺一名防衛前排",
+      "content": "目前已有獵人與急救員，預計探索提美亞拉綠洲周邊，徵求一名防衛型前排隊友，意者請留言。",
+      "postType": "recruit",
+      "pushCount": 4,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false,
+      "createdAt": "2026-10-29T05:09:26.838Z"
+    },
+    "post_lore_1": {
+      "id": "post_lore_1",
+      "boardId": "world_lore",
+      "authorId": "char_traveler_1",
+      "authorName": "席琳娜",
+      "title": "[見聞] 關於薄霧森林邊境的奇怪笛聲與古代石碑",
+      "content": "日前經過森林西側時，聽見林冠深處傳來類似笛聲的音律，附近的狂暴蔓藤似乎會隨之躁動，路過冒險者請務必當心。",
+      "postType": "general",
+      "pushCount": 15,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false,
+      "createdAt": "2026-10-29T04:39:26.838Z"
+    },
+    "post_1793651209836_kegy": {
+      "id": "post_1793651209836_kegy",
+      "boardId": "world_lore",
+      "authorId": "CH375739112864354304",
+      "authorName": "館診魚",
+      "title": "[經驗] 台南的午夜公車",
+      "content": "那天晚上在台南等車，看到一班沒有車牌的公車開過去...",
+      "postType": "general",
+      "pushCount": 0,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false,
+      "createdAt": "2026-11-02T20:26:49.836Z"
+    },
+    "post_1793652288187_bm6k": {
+      "id": "post_1793652288187_bm6k",
+      "boardId": "party_recruit",
+      "authorId": "CH375739112864354304",
+      "authorName": "館診魚",
+      "title": "緊急緊急，狂獵與雜七雜八大軍來襲",
+      "content": "狂獵大軍來襲，大家快來組隊防守！",
+      "postType": "recruit",
+      "pushCount": 0,
+      "booCount": 0,
+      "reputationRequired": 0,
+      "isLocked": false,
+      "createdAt": "2026-11-02T20:44:48.187Z"
+    }
+  },
+  "replies": {
+    "post_guide_1": [
+      {
+        "id": "reply_1",
+        "postId": "post_guide_1",
+        "authorId": "char_tester_3",
+        "authorName": "席琳娜",
+        "content": "感謝分享！那邊野獸出沒頻繁，記得帶點止血草藥。",
+        "escrowLocked": false,
+        "createdAt": "2026-10-29T06:19:26.838Z"
+      }
+    ],
+    "post_guide_gear_skills": [
+      {
+        "id": "reply_gear_1",
+        "postId": "post_guide_gear_skills",
+        "authorId": "CH375739112864354304",
+        "authorName": "館診魚",
+        "content": "太多部位啦",
+        "escrowLocked": false,
+        "createdAt": "2026-11-02T20:18:00.000Z"
+      }
+    ],
+    "post_auction_1": [
+      {
+        "id": "reply_bid_1",
+        "postId": "post_auction_1",
+        "authorId": "CH375739112864354304",
+        "authorName": "館診魚",
+        "content": "[競標出價] 出價 310 銀幣 (銀幣已託管鎖定)",
+        "bidAmount": 310,
+        "escrowLocked": true,
+        "createdAt": "2026-11-03T00:05:00.000Z"
+      },
+      {
+        "id": "reply_bid_2",
+        "postId": "post_auction_1",
+        "authorId": "CH375739112864354304",
+        "authorName": "館診魚",
+        "content": "我可以洗推耶",
+        "escrowLocked": false,
+        "createdAt": "2026-11-03T00:06:00.000Z"
+      },
+      {
+        "id": "reply_bid_3",
+        "postId": "post_auction_1",
+        "authorId": "CH375739112864354304",
+        "authorName": "館診魚",
+        "content": "什麼時候要結標",
+        "escrowLocked": false,
+        "createdAt": "2026-11-03T00:07:00.000Z"
+      },
+      {
+        "id": "reply_bid_4",
+        "postId": "post_auction_1",
+        "authorId": "CH375739112864354304",
+        "authorName": "館診魚",
+        "content": "RRRR",
+        "escrowLocked": false,
+        "createdAt": "2026-11-03T00:08:00.000Z"
+      },
+      {
+        "id": "reply_bid_5",
+        "postId": "post_auction_1",
+        "authorId": "CH375739112864354304",
+        "authorName": "館診魚",
+        "content": "[競標出價] 出價 320 銀幣 (銀幣已託管鎖定)",
+        "bidAmount": 320,
+        "escrowLocked": true,
+        "createdAt": "2026-11-03T00:10:00.000Z"
+      }
+    ],
+    "post_1793652288187_bm6k": [
+      {
+        "id": "rep_1",
+        "postId": "post_1793652288187_bm6k",
+        "authorId": "CH375739112864354304",
+        "authorName": "館診魚",
+        "content": "我可以發官方公告耶",
+        "escrowLocked": false,
+        "createdAt": "2026-11-02T20:45:00.000Z"
+      },
+      {
+        "id": "rep_2",
+        "postId": "post_1793652288187_bm6k",
+        "authorId": "CH375747756465065984",
+        "authorName": "腫猛如",
+        "content": "你誰啊，在發什麼勾八",
+        "escrowLocked": false,
+        "createdAt": "2026-11-02T20:46:00.000Z"
+      }
+    ]
+  },
+  "mails": {}
+}

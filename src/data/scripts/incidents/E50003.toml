@@ -1,0 +1,23 @@
+[metadata]
+incident_code = "E50003"
+title = "隱蔽獵獸陷坑"
+archetype = "TRAP"
+target_region_code = "R01001"
+base_trigger_weight = 15
+
+[[choices]]
+choice_id = "disarm_trap"
+label = "拆除陷阱並回收可用獵具"
+required_check_type = "ARCANE"
+required_check_value = 11
+mutation_mode = "NONE"
+
+[[choices]]
+choice_id = "bypass_carefully"
+label = "標記危險後繞道而行"
+mutation_mode = "REPLACE"
+
+[[choices.replacement_phases]]
+phase_name = "繞道行軍"
+phase_type = "MOVE"
+ticks_count = 2

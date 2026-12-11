@@ -1,0 +1,28 @@
+[metadata]
+incident_code = "E50001"
+title = "狹道密林伏擊"
+archetype = "AMBUSH"
+target_region_code = "R01001"
+base_trigger_weight = 15
+
+[[choices]]
+choice_id = "stand_and_fight"
+label = "拔劍迎戰，守護車隊！"
+required_check_type = "MIGHT"
+required_check_value = 12
+mutation_mode = "INSERT"
+
+[choices.inserted_phase]
+phase_name = "伏擊突破戰"
+phase_type = "OBJECTIVE"
+ticks_count = 2
+
+[[choices]]
+choice_id = "quick_escape"
+label = "棄車撤退，保全性命"
+mutation_mode = "REPLACE"
+
+[[choices.replacement_phases]]
+phase_name = "狼狽撤退"
+phase_type = "MOVE"
+ticks_count = 2

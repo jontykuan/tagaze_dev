@@ -1,0 +1,23 @@
+[metadata]
+incident_code = "E50004"
+title = "迷途負傷冒險者"
+archetype = "DILEMMA"
+target_region_code = "R01001"
+base_trigger_weight = 10
+
+[[choices]]
+choice_id = "treat_wounds"
+label = "消耗急救物資為其包紮，護送同行"
+required_check_type = "MIGHT"
+required_check_value = 8
+mutation_mode = "INSERT"
+
+[choices.inserted_phase]
+phase_name = "負傷護送隨行"
+phase_type = "OBJECTIVE"
+ticks_count = 2
+
+[[choices]]
+choice_id = "give_rations_and_leave"
+label = "留下乾糧與地圖，按原定計畫推進"
+mutation_mode = "NONE"
