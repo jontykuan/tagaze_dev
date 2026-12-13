@@ -1035,5 +1035,4 @@ describe('D1Store', () => {
     expect((await store.getPartyById('party_min_3'))?.rule.maxMembers).toBe(3);
     expect((await store.getPartySettings('party_min_3')).maxMembers).toBe(3);
   });
-  });
 });

@@ -36,7 +36,7 @@ describe('Seeded Incidents & Repository Integration Test', () => {
   it('should evaluate trigger against seeded incidents and produce a valid candidate', async () => {
     const incidents = await repo.getAllIncidents();
     const context: IncidentEvaluationContext = {
-      regionId: 'region_outskirts',
+      regionId: 'ankala_plains',
       commissionType: 'gathering',
       currentTick: 2,
       totalTicks: 3,

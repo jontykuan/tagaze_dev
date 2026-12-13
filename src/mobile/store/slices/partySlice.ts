@@ -360,6 +360,8 @@ export class PartySlice {
     this.partyRole = null;
     this.currentPartyId = null;
     this.currentCommissionId = null;
+    this.restUntil = null;
+    this.availableCommissions = [...SEEDED_COMMISSIONS];
     this.completedCommissionIds = [];
     this.commissionSession = null;
     this.commissionSessionSettlement = null;
