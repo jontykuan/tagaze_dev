@@ -21,7 +21,8 @@ import { SEEDED_QUEST_ACTS } from './data/storyActs';
 import { SEEDED_REGIONS } from './data/regionsAndTowns';
 import { SEEDED_FACILITIES } from './data/facilitiesAndNpcs';
 import { SEEDED_COMMISSIONS } from './data/commissions';
-import { SEEDED_ITEMS } from './data/items';
+import { SEEDED_ITEMS, findMasterItem } from './data/items';
+import { assertItemCirculationAllowed } from './domain/item/circulationGuard';
 import { SEEDED_SKILLS } from './data/skills';
 import { SEEDED_MAILS, findMasterMail } from './data/mails';
 import type { MasterMail } from './data/mails';
@@ -1902,6 +1903,17 @@ async function routeForum(
     if (postType === 'auction') {
       const seller = effectiveAuthorId ? await store.getCharacterById(effectiveAuthorId) : undefined;
       const auctionItemId = (body as { auctionItemId?: string }).auctionItemId;
+      if (auctionItemId) {
+        const itemDef = findMasterItem(auctionItemId);
+        const circulation = itemDef ? assertItemCirculationAllowed(itemDef, 'auction') : { allowed: true };
+        if (!circulation.allowed) {
+          return jsonResponse(
+            { error: 'ITEM_CIRCULATION_FORBIDDEN', message: circulation.reason ?? '該物品不可於拍賣場流通。' },
+            403,
+            extraHeaders
+          );
+        }
+      }
       if (seller && Array.isArray(seller.inventory) && seller.inventory.length > 0 && auctionItemId) {
         const itemIdx = seller.inventory.findIndex((it: any) =>
           typeof it === 'string' ? it === auctionItemId : (it?.id === auctionItemId || it?.itemId === auctionItemId)
