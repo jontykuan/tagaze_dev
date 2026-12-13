@@ -25,7 +25,9 @@ const MIGRATION_FILES = [
   '0004_step5_fks.sql',
   '0005_step6.sql',
   '0006_step8.sql',
-  '0007_incident_commission.sql'
+  '0007_incident_commission.sql',
+  '0008_party_commission_id.sql',
+  '0009_sso_tickets.sql'
 ];
 
 export function createTestD1(): D1Database {

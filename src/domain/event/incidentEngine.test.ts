@@ -16,7 +16,7 @@ import {
 const MOCK_INCIDENT_VEIN: MasterIncident = {
   id: 'inc_mock_vein',
   title: '[伴生礦脈]',
-  archetype: 'resource',
+  archetype: 'DISCOVERY',
   description: '在岩壁裂隙中發現了一處伴生礦脈。',
   applicableRegions: ['region_outskirts'],
   applicableCommissionTypes: ['gathering', 'exploration'],
@@ -68,7 +68,7 @@ const MOCK_INCIDENT_VEIN: MasterIncident = {
 const MOCK_INCIDENT_BEAST: MasterIncident = {
   id: 'inc_mock_beast',
   title: '[野獸截道]',
-  archetype: 'monster',
+  archetype: 'AMBUSH',
   description: '一群受驚的野豬擋住了前路。',
   applicableRegions: ['region_outskirts'],
   applicableCommissionTypes: ['subjugation', 'gathering'],
@@ -149,6 +149,24 @@ describe('Incident Engine TDD Suite', () => {
         'gathering'
       );
       expect(emptyForOtherRegion.length).toBe(0);
+    });
+
+    it('should intersect commissionTypes array and respect allowRandomIncidents', () => {
+      const matched = filterApplicableIncidents(
+        [MOCK_INCIDENT_VEIN, MOCK_INCIDENT_BEAST],
+        'region_outskirts',
+        ['transport', 'subjugation'],
+        true
+      );
+      expect(matched.map(i => i.id)).toEqual(['inc_mock_beast']);
+
+      const blocked = filterApplicableIncidents(
+        [MOCK_INCIDENT_VEIN, MOCK_INCIDENT_BEAST],
+        'region_outskirts',
+        ['gathering'],
+        false
+      );
+      expect(blocked).toEqual([]);
     });
 
     it('should bias weights toward beast incident when endurance or bleed attachments are high', () => {

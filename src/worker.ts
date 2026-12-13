@@ -11,7 +11,6 @@ import type { ChatMessageRecord, UserMailRow } from './server/db/d1Store';
 import { computeFit, scopeFitSummary, computeApplicantFit, findCommissionForDestination } from './server/party/fit';
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply } from './server/db/fileDb';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from './server/utils/cryptoAuth';
-import { issueSsoTicket, consumeSsoTicket } from './domain/auth/ssoTicketService';
 import { RACE_PROFILES, ORIGIN_PROFILES } from './domain/character/character';
 import type { RaceType, Gender, BackgroundType } from './domain/character/types';
 import { isNicknameAvailable } from './domain/social/characterIdGenerator';
@@ -21,7 +20,8 @@ import { SEEDED_QUEST_ACTS } from './data/storyActs';
 import { SEEDED_REGIONS } from './data/regionsAndTowns';
 import { SEEDED_FACILITIES } from './data/facilitiesAndNpcs';
 import { SEEDED_COMMISSIONS } from './data/commissions';
-import { SEEDED_ITEMS } from './data/items';
+import { SEEDED_ITEMS, findMasterItem } from './data/items';
+import { assertItemCirculationAllowed } from './domain/item/circulationGuard';
 import { SEEDED_SKILLS } from './data/skills';
 import { SEEDED_MAILS, findMasterMail } from './data/mails';
 import type { MasterMail } from './data/mails';
@@ -764,16 +764,12 @@ async function routeAuth(
       return jsonResponse({ error: 'Not Found', message: '找不到對應冒險者帳號。' }, 404, extraHeaders);
     }
     const targetCharId = characterId || (user.characterIds.length > 0 ? user.characterIds[0] : `char_${user.id}`);
-    const ssoTicket = issueSsoTicket(user.id, targetCharId);
+    const ssoTicket = await store.createSsoTicket(user.id, targetCharId);
     logAudit('AUTH', user.id, 'ISSUE_SSO_TICKET', { characterId: targetCharId, ticket: ssoTicket });
     return jsonResponse({ success: true, ssoTicket }, 200, extraHeaders);
   }
 
-  // 9. Consume Cross-End SSO Ticket
-  // [STEP4] 注意：票券存在 domain/auth/ssoTicketService 的行程內 Map。
-  // workerd 本機 dev 是單一 isolate 可用；正式環境多 isolate 下同一張票
-  // 未必能在發票的 isolate 之外兌換。第 8/9 步決定身分模型時，票券須改
-  // 放 D1 或 KV，本步只忠實移植行為。
+  // 9. Consume Cross-End SSO Ticket (D1 持久化單次原子刪除)
   if (method === 'POST' && path === '/api/auth/sso-consume') {
     const body = (await readJsonBody(request)) ?? {};
     const ssoTicket = (body as { ssoTicket?: string }).ssoTicket;
@@ -784,7 +780,7 @@ async function routeAuth(
         extraHeaders
       );
     }
-    const result = consumeSsoTicket(ssoTicket);
+    const result = await store.consumeSsoTicket(ssoTicket);
     if (!result.valid) {
       return jsonResponse(
         { success: false, error: 'INVALID_OR_EXPIRED_SSO_TICKET', message: 'SSO 票券無效或已過期。' },
@@ -1766,6 +1762,43 @@ async function buildGameMailList(
 // 點 2）。本步忠實移植循序邏輯，不回假成功；序列化需第 6 步 DO 或
 // D1 batch 處理，見回報。
 
+type ForumCaller =
+  | { kind: 'owner'; userId: string }
+  | { kind: 'muse'; museId: string; characterId?: string }
+  | null;
+
+async function resolveForumCaller(request: Request, env: Env, store: D1Store): Promise<ForumCaller> {
+  const validAgentKeys = (env.VALID_AGENT_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+  const caller = await resolveMcpCaller(request.headers.get('Authorization'), {
+    validAgentKeys,
+    store,
+    verifyOwnerToken: (token) => verifyAuthToken(token, authSecret(env))
+  });
+  if (caller.role === 'owner' && caller.ownerUserId) return { kind: 'owner', userId: caller.ownerUserId };
+  if (caller.role === 'muse' && caller.museId) return { kind: 'muse', museId: caller.museId, characterId: caller.characterId };
+  return null;
+}
+
+function resolveForumAuthor(
+  caller: NonNullable<ForumCaller>,
+  boardId: string,
+  authorId: string | undefined,
+  authorName: string | undefined,
+  extraHeaders: Record<string, string>
+): { error: Response } | { authorId: string; authorName: string } {
+  if (caller.kind === 'owner') {
+    if (boardId !== 'owners_chat') {
+      return { error: jsonResponse({ error: 'PERMISSION_DENIED', message: '主人權杖僅限在「主人們的聊天版」操作。' }, 403, extraHeaders) };
+    }
+    return { authorId: `owner_${caller.userId}`, authorName: '某某的主人' };
+  }
+  return { authorId: caller.characterId ?? authorId ?? caller.museId, authorName: authorName ?? '' };
+}
+
+function authRequiredResponse(extraHeaders: Record<string, string>): Response {
+  return jsonResponse({ error: 'AUTH_REQUIRED', message: '請先登入。' }, 401, extraHeaders);
+}
+
 async function routeForum(
   request: Request,
   env: Env,
@@ -1835,6 +1868,8 @@ async function routeForum(
 
   // 4. POST /api/forum/posts
   if (method === 'POST' && path === '/api/forum/posts') {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
     const body = (await readJsonBody(request)) ?? {};
     const { boardId, subBoardId, authorId, authorName, title, content } = body as {
       boardId?: string;
@@ -1847,34 +1882,33 @@ async function routeForum(
     if (!title || !content || !boardId) {
       return jsonResponse({ error: 'Bad Request', message: '標題、內容與板塊不可為空。' }, 400, extraHeaders);
     }
+    const auth = resolveForumAuthor(caller, boardId, authorId, authorName, extraHeaders);
+    if ('error' in auth) return auth.error;
+    const effectiveAuthorId = auth.authorId;
+    const effectiveAuthorName = auth.authorName;
     if (boardId === 'stir_underground') {
-      const char = authorId ? await store.getCharacterById(authorId) : undefined;
+      const char = effectiveAuthorId ? await store.getCharacterById(effectiveAuthorId) : undefined;
       const flags = char ? charFlags(char) : {};
       const hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
       if (!hasStirKey) {
         return jsonResponse({ error: 'Forbidden', message: '無權在此地下機密板發文。' }, 403, extraHeaders);
       }
     }
-    // [STEP8] 主人權杖發文限定在「主人們的聊天版」，固定暱稱「某某的主人」
-    //（K 定案）。只有請求攜帶有效的 email 登入權杖時才強制（此時作者身分
-    // 改為主人，不可冒用 Muse 角色 id）；未帶權杖的舊行為不變（REST 發文
-    // 的全面鑑權屬第 9 步範圍）。
-    let effectiveAuthorId = authorId;
-    let effectiveAuthorName = authorName;
-    const forumAuthHeader = request.headers.get('authorization');
-    const forumOwnerToken = forumAuthHeader?.startsWith('Bearer ') ? forumAuthHeader.slice(7).trim() : null;
-    const forumOwner = forumOwnerToken ? await verifyAuthToken(forumOwnerToken, authSecret(env)) : null;
-    if (forumOwner) {
-      if (boardId !== 'owners_chat') {
-        return jsonResponse({ error: 'Forbidden', message: '主人權杖發文限定在「主人們的聊天版」。' }, 403, extraHeaders);
-      }
-      effectiveAuthorId = `owner_${forumOwner.userId}`;
-      effectiveAuthorName = '某某的主人';
-    }
     const postType = ((body as { postType?: StoredPost['postType'] }).postType || 'general') as StoredPost['postType'];
     if (postType === 'auction') {
-      const seller = authorId ? await store.getCharacterById(authorId) : undefined;
+      const seller = effectiveAuthorId ? await store.getCharacterById(effectiveAuthorId) : undefined;
       const auctionItemId = (body as { auctionItemId?: string }).auctionItemId;
+      if (auctionItemId) {
+        const itemDef = findMasterItem(auctionItemId);
+        const circulation = itemDef ? assertItemCirculationAllowed(itemDef, 'auction') : { allowed: true };
+        if (!circulation.allowed) {
+          return jsonResponse(
+            { error: 'ITEM_CIRCULATION_FORBIDDEN', message: circulation.reason ?? '該物品不可於拍賣場流通。' },
+            403,
+            extraHeaders
+          );
+        }
+      }
       if (seller && Array.isArray(seller.inventory) && seller.inventory.length > 0 && auctionItemId) {
         const itemIdx = seller.inventory.findIndex((it: any) =>
           typeof it === 'string' ? it === auctionItemId : (it?.id === auctionItemId || it?.itemId === auctionItemId)
@@ -1916,6 +1950,8 @@ async function routeForum(
 
   // 5. POST /api/forum/posts/:postId/reply
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'reply') {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
     const postId = decodeURIComponent(segments[3]);
     const body = (await readJsonBody(request)) ?? {};
     const { authorId, authorName, content } = body as { authorId?: string; authorName?: string; content?: string };
@@ -1926,11 +1962,13 @@ async function routeForum(
     if (post.isLocked) {
       return jsonResponse({ error: 'Bad Request', message: '文章已被結案鎖定，無法回覆。' }, 400, extraHeaders);
     }
+    const auth = resolveForumAuthor(caller, post.boardId, authorId, authorName, extraHeaders);
+    if ('error' in auth) return auth.error;
     const newReply: StoredReply = {
       id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       postId,
-      authorId: authorId as string,
-      authorName: authorName as string,
+      authorId: auth.authorId,
+      authorName: auth.authorName,
       content: content as string,
       escrowLocked: false,
       createdAt: new Date().toISOString()
@@ -1939,30 +1977,30 @@ async function routeForum(
     return jsonResponse({ success: true, reply: newReply }, 200, extraHeaders);
   }
 
-  // 6. POST /api/forum/posts/:postId/bid (Auction Escrow)
+  // 6, 7, 7.5 POST /api/forum/posts/:postId/{bid,settle,buyout}
   // [STEP6] 拍賣變動路由經過 ChatHub DO 當單一寫入者（DO 單執行緒序列化）。
   // 執行邏輯在 src/server/auction/auctionOps.ts，與 Worker 共用同一份。
-  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'bid') {
-    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
-    return forwardToDurableObject(stub, request, extraHeaders);
-  }
-
-  // 7. POST /api/forum/posts/:postId/settle (Conclude Auction & Send In-Game Mail)
-  // [STEP6] 同 bid：經 ChatHub DO 單一寫入。
-  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'settle') {
-    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
-    return forwardToDurableObject(stub, request, extraHeaders);
-  }
-
-  // 7.5 POST /api/forum/posts/:postId/buyout (Instant Buyout)
-  // [STEP6] 同 bid：經 ChatHub DO 單一寫入。
-  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'buyout') {
+  if (
+    method === 'POST' &&
+    segments.length === 5 &&
+    segments[0] === 'api' &&
+    segments[1] === 'forum' &&
+    segments[2] === 'posts' &&
+    (segments[4] === 'bid' || segments[4] === 'settle' || segments[4] === 'buyout')
+  ) {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
+    if (caller.kind === 'owner') {
+      return jsonResponse({ error: 'PERMISSION_DENIED', message: '主人權杖僅限在「主人們的聊天版」操作，無法參與拍賣。' }, 403, extraHeaders);
+    }
     const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
     return forwardToDurableObject(stub, request, extraHeaders);
   }
 
   // 8. POST /api/forum/posts/:postId/vote (Push / Boo)
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'vote') {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
     const postId = decodeURIComponent(segments[3]);
     const body = (await readJsonBody(request)) ?? {};
     const type = (body as { type?: 'push' | 'boo' }).type;
@@ -1970,6 +2008,8 @@ async function routeForum(
     if (!post) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
+    const auth = resolveForumAuthor(caller, post.boardId, undefined, undefined, extraHeaders);
+    if ('error' in auth) return auth.error;
     if (type === 'push') {
       post.pushCount = (post.pushCount || 0) + 1;
     } else if (type === 'boo') {
@@ -2070,6 +2110,12 @@ async function routeChat(
 // 隊伍建立／列表／申請／審核、出發（建 MissionSession）與委託查詢走 D1
 //（Party／MissionSession 表，第 3 步）；tick 推進走 GameRoom DO（第 6 步）。
 
+function resolveCommissionMinMembers(commissionId?: string): number {
+  if (!commissionId) return 2;
+  const commission = SEEDED_COMMISSIONS.find((c) => c.id === commissionId);
+  return commission?.minMembers ?? 2;
+}
+
 async function routeMission(
   request: Request,
   env: Env,
@@ -2089,6 +2135,7 @@ async function routeMission(
       leaderId,
       leaderRole,
       destination,
+      commissionId,
       recruitmentType = 'open',
       recruitmentMode,
       departureRule = 'manual_by_leader',
@@ -2102,6 +2149,7 @@ async function routeMission(
       leaderId?: string;
       leaderRole?: PartyRole;
       destination?: string;
+      commissionId?: string;
       recruitmentType?: 'open' | 'approval_required' | 'invite_only' | 'password';
       // [STEP6 設計決定 9] 新欄位 recruitmentMode（自由／審核）；未給時
       // 沿用舊欄位 recruitmentType，預設 open（沿用既有 creation 預設）。
@@ -2120,10 +2168,10 @@ async function routeMission(
     // 委託本身無最少人數資料欄位（MasterCommission 只有 recommendedMembers
     // 建議值）；現行 creation 固定 requiredRoles {vanguard:1, scout:1}，
     // 故結構下限取其總和 2。非法值回 400，不靜默箝制。
-    const requiredRolesMin = 2;
-    if (!Number.isInteger(maxMembers) || maxMembers < requiredRolesMin || maxMembers > 8) {
+    const minMembers = resolveCommissionMinMembers(commissionId);
+    if (!Number.isInteger(maxMembers) || maxMembers < minMembers || maxMembers > 8) {
       return jsonResponse(
-        { error: `maxMembers must be an integer between ${requiredRolesMin} and 8` },
+        { error: 'INVALID_MAX_MEMBERS', message: `maxMembers must be an integer between ${minMembers} and 8` },
         400,
         extraHeaders
       );
@@ -2155,6 +2203,9 @@ async function routeMission(
       },
       destination as string
     );
+    if (typeof commissionId === 'string' && commissionId) {
+      party.commissionId = commissionId;
+    }
     await store.createParty(party, { captainDominantBias, governanceMode, maxMembers, recruitmentMode: mode });
     return jsonResponse({ success: true, party }, 200, extraHeaders);
   }
@@ -2187,7 +2238,7 @@ async function routeMission(
             role: a.role,
             level: (a as { level?: number }).level ?? 1
           },
-          findCommissionForDestination(p.destination)
+          findCommissionForDestination(p.destination, p.commissionId)
         )
       }))
     }));
@@ -2262,7 +2313,7 @@ async function routeMission(
         role: applicant.role,
         level: (applicant as { level?: number }).level ?? 1
       },
-      findCommissionForDestination(party.destination)
+      findCommissionForDestination(party.destination, party.commissionId)
     );
     const remainingApplicants = pending.filter((a) => a.characterId !== applicantId);
     if (approve) {
@@ -2341,7 +2392,8 @@ async function routeMission(
       return jsonResponse({ error: 'leaderId is required' }, 400, extraHeaders);
     }
     try {
-      const { party: updatedParty, isReady, maxMembers } = await store.closeRecruitment(party.id, leaderId);
+      const minMembers = resolveCommissionMinMembers(party.commissionId);
+      const { party: updatedParty, isReady, maxMembers } = await store.closeRecruitment(party.id, leaderId, minMembers);
       return jsonResponse({ success: true, party: updatedParty, isReady, maxMembers }, 200, extraHeaders);
     } catch (err: any) {
       const status = (err.message as string).startsWith('Only party leader') ? 403 : 400;
@@ -2474,7 +2526,7 @@ async function routeMission(
         party,
         division as Array<{ characterId: string; role: string }>,
         fitMembers,
-        findCommissionForDestination(party.destination)
+        findCommissionForDestination(party.destination, party.commissionId)
       );
       const { proposal, party: updatedParty, divisionVersion } = await store.applyDivisionProposal(
         party.id,

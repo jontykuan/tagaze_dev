@@ -10,6 +10,7 @@ const require = createRequire(process.cwd() + '/package.json');
 const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 import type { DatabaseSync as DatabaseSyncType } from 'node:sqlite';
 import { D1Store } from './d1Store';
+import worker, { type Env } from '../../worker';
 import type { StoredCharacter } from './fileDb';
 
 /**
@@ -147,6 +148,7 @@ const MIGRATIONS = [
     "id" TEXT NOT NULL PRIMARY KEY,
     "leaderId" TEXT NOT NULL,
     "destination" TEXT NOT NULL,
+    "commissionId" TEXT,
     "status" TEXT NOT NULL DEFAULT 'recruiting',
     "captainDominantBias" TEXT NOT NULL DEFAULT 'CAUTIOUS',
     "ruleJson" TEXT NOT NULL,
@@ -262,14 +264,22 @@ const MIGRATIONS = [
     "reportJson" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "CommissionReport_missionSessionId_key" UNIQUE ("missionSessionId")
+  );`,
+  // 0009：SsoTicket（取代行程內 Map）。
+  `CREATE TABLE "SsoTicket" (
+    "ticket" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "characterId" TEXT NOT NULL,
+    "expiresAt" TEXT NOT NULL
   );`
 ];
 
 describe('D1Store', () => {
   let store: D1Store;
+  let sqlite: DatabaseSyncType;
 
   beforeEach(() => {
-    const sqlite = new DatabaseSync(':memory:');
+    sqlite = new DatabaseSync(':memory:');
     for (const sql of MIGRATIONS) sqlite.exec(sql);
     store = new D1Store(createFakeD1(sqlite));
   });
@@ -502,6 +512,19 @@ describe('D1Store', () => {
     expect(await store.listRecruitingParties()).toHaveLength(1);
     await store.saveParty({ ...(party as any), status: 'in_mission' } as never);
     expect(await store.listRecruitingParties()).toHaveLength(0);
+
+    await store.createParty({
+      id: 'party_comm_1',
+      leaderId: 'char_p1',
+      destination: '聖都外圍',
+      commissionId: 'CM40201',
+      status: 'recruiting',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 8, requiredRoles: { vanguard: 1, scout: 1 } },
+      members: [{ characterId: 'char_p1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: new Date().toISOString() }],
+      pendingApplicants: [],
+      createdAt: new Date().toISOString()
+    } as never);
+    expect((await store.getPartyById('party_comm_1'))?.commissionId).toBe('CM40201');
 
     await store.createMissionSession({
       id: 'mission_test_1', partyId: 'party_test_1', destination: '綠洲外圍',
@@ -876,5 +899,140 @@ describe('D1Store', () => {
     expect((await store.getActiveMissionSessionByPartyId('party_step7_due'))?.id).toBe('mission_step7_due');
     expect(await store.getActiveMissionSessionByPartyId('party_step7_done')).toBeUndefined();
     expect(await store.getActiveMissionSessionByPartyId('party_nobody')).toBeUndefined();
+  });
+
+  it('persists SSO ticket in D1, consumes once across fresh D1Store instances, and rejects replay', async () => {
+    const now = Date.UTC(2026, 11, 13, 8, 0, 0);
+    const ticket = await store.createSsoTicket('user_1', 'CH001', 5 * 60 * 1000, now);
+    expect(ticket).toMatch(/^sso_[0-9a-f]{32}$/);
+
+    const row = sqlite.prepare('SELECT "ticket", "userId", "characterId", "expiresAt" FROM "SsoTicket" WHERE "ticket" = ?').get(ticket) as {
+      ticket: string;
+      userId: string;
+      characterId: string;
+      expiresAt: string;
+    };
+    expect(row).toEqual({
+      ticket,
+      userId: 'user_1',
+      characterId: 'CH001',
+      expiresAt: new Date(now + 5 * 60 * 1000).toISOString()
+    });
+
+    // Fresh D1Store instance sharing the same DB simulates another Worker isolate.
+    const freshStore = new D1Store(createFakeD1(sqlite));
+    const first = await freshStore.consumeSsoTicket(ticket, now + 1000);
+    expect(first).toEqual({ valid: true, userId: 'user_1', characterId: 'CH001' });
+
+    // Row must be deleted on first consume; second consume must fail.
+    const remaining = sqlite.prepare('SELECT COUNT(*) as cnt FROM "SsoTicket" WHERE "ticket" = ?').get(ticket) as { cnt: number };
+    expect(remaining.cnt).toBe(0);
+    const second = await freshStore.consumeSsoTicket(ticket, now + 2000);
+    expect(second).toEqual({ valid: false, reason: 'NOT_FOUND' });
+  });
+
+  it('rejects expired SSO ticket and deletes the expired row', async () => {
+    const now = Date.UTC(2026, 11, 13, 8, 0, 0);
+    const ticket = await store.createSsoTicket('user_2', 'CH002', 5 * 60 * 1000, now);
+
+    const expiredResult = await store.consumeSsoTicket(ticket, now + 5 * 60 * 1000 + 1);
+    expect(expiredResult).toEqual({ valid: false, reason: 'EXPIRED' });
+
+    const remaining = sqlite.prepare('SELECT COUNT(*) as cnt FROM "SsoTicket" WHERE "ticket" = ?').get(ticket) as { cnt: number };
+    expect(remaining.cnt).toBe(0);
+
+    const missingResult = await store.consumeSsoTicket('sso_nonexistent', now);
+    expect(missingResult).toEqual({ valid: false, reason: 'NOT_FOUND' });
+  });
+
+  it('12b: enforces commission minMembers bound on POST /api/parties and closeRecruitment', async () => {
+    const env = { DB: (store as unknown as { db: D1Database }).db } as unknown as Env;
+    const nowIso = new Date().toISOString();
+
+    // 1. POST /api/parties with CM40205 (minMembers: 3) and maxMembers: 2 -> 400 INVALID_MAX_MEMBERS
+    const createRes = await worker.fetch(
+      new Request('http://localhost/api/parties', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leaderId: 'char_min_1',
+          leaderRole: 'vanguard',
+          destination: '測試區域',
+          commissionId: 'CM40205',
+          maxMembers: 2
+        })
+      }),
+      env
+    );
+    expect(createRes.status).toBe(400);
+    const createBody = (await createRes.json()) as { error?: string };
+    expect(createBody.error).toBe('INVALID_MAX_MEMBERS');
+
+    // 2. Active recruiting party for CM40205 with 2 members & maxMembers: 5 -> closeRecruitment rejected (400) & maxMembers unchanged
+    await store.createParty(
+      {
+        id: 'party_min_2',
+        leaderId: 'char_min_1',
+        destination: '測試區域',
+        commissionId: 'CM40205',
+        status: 'recruiting',
+        rule: {
+          type: 'open',
+          departureRule: 'manual_by_leader',
+          maxMembers: 5,
+          requiredRoles: { vanguard: 1, scout: 1 }
+        },
+        members: [
+          { characterId: 'char_min_1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: nowIso },
+          { characterId: 'char_min_2', name: '隊員二', role: 'scout', isLeader: false, joinedAt: nowIso }
+        ],
+        pendingApplicants: [],
+        createdAt: nowIso
+      } as never,
+      { maxMembers: 5 }
+    );
+
+    await expect(store.closeRecruitment('party_min_2', 'char_min_1', 3)).rejects.toThrow();
+    const closeFailRes = await worker.fetch(
+      new Request('http://localhost/api/parties/party_min_2/close-recruitment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leaderId: 'char_min_1' })
+      }),
+      env
+    );
+    expect(closeFailRes.status).toBe(400);
+    expect((await store.getPartyById('party_min_2'))?.rule.maxMembers).toBe(5);
+    expect((await store.getPartySettings('party_min_2')).maxMembers).toBe(5);
+
+    // 3. Active recruiting party for CM40205 with 3 members & maxMembers: 5 -> closeRecruitment updates maxMembers to 3
+    await store.createParty(
+      {
+        id: 'party_min_3',
+        leaderId: 'char_min_1',
+        destination: '測試區域',
+        commissionId: 'CM40205',
+        status: 'recruiting',
+        rule: {
+          type: 'open',
+          departureRule: 'manual_by_leader',
+          maxMembers: 5,
+          requiredRoles: { vanguard: 1, scout: 1 }
+        },
+        members: [
+          { characterId: 'char_min_1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: nowIso },
+          { characterId: 'char_min_2', name: '隊員二', role: 'scout', isLeader: false, joinedAt: nowIso },
+          { characterId: 'char_min_3', name: '隊員三', role: 'vanguard', isLeader: false, joinedAt: nowIso }
+        ],
+        pendingApplicants: [],
+        createdAt: nowIso
+      } as never,
+      { maxMembers: 5 }
+    );
+
+    const closed = await store.closeRecruitment('party_min_3', 'char_min_1', 3);
+    expect(closed.maxMembers).toBe(3);
+    expect((await store.getPartyById('party_min_3'))?.rule.maxMembers).toBe(3);
+    expect((await store.getPartySettings('party_min_3')).maxMembers).toBe(3);
   });
 });

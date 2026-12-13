@@ -14,15 +14,17 @@ describe('Micro-Step Cost and Fallback Action Resolver (Ticket 05)', () => {
 
   it('selects the first executable candidate matching AG and MP', () => {
     const result = resolveExecutableOrFallbackSkill([expensiveSkill, affordableSkill], 20, 10, 'counter');
-    expect(result.id).toBe('sk_cheap');
-    expect(result.isFallback).toBe(false);
+    expect(result).not.toBeNull();
+    expect(result!.id).toBe('sk_cheap');
+    expect(result!.isFallback).toBe(false);
   });
 
   it('returns deterministic fallback when no candidate can be afforded', () => {
     const result = resolveExecutableOrFallbackSkill([expensiveSkill], 10, 0, 'counter');
-    expect(result.id).toBe('sk_fallback_counter');
-    expect(result.isFallback).toBe(true);
-    expect(result.agCost).toBeLessThanOrEqual(10);
+    expect(result).not.toBeNull();
+    expect(result!.id).toBe('sk_fallback_counter');
+    expect(result!.isFallback).toBe(true);
+    expect(result!.agCost).toBeLessThanOrEqual(10);
   });
 
   it('returns null (idle skip) when allowFallback is false and conditions or AG cannot be satisfied (Ticket 07)', () => {

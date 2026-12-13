@@ -43,13 +43,7 @@ export interface QTEResult {
 
 export type IncidentArchetype =
   | 'AMBUSH'
-  | 'DISCOVERY'
-  | 'RESCUE'
-  | 'rescue'
-  | 'HAZARD'
-  | 'monster'
-  | 'resource'
-  | 'environment';
+  | 'DISCOVERY';
 
 export type IncidentDangerTier = 'insect' | 'beast' | 'dragon';
 export type IncidentVoteStance = 'AGGRESSIVE' | 'CAUTIOUS' | 'FOLLOW';
@@ -198,12 +192,17 @@ export interface MasterIncident {
   applicableCommissionRanks?: ('F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S')[];
   applicableCommissionTypes: string[];
   weightBias?: IncidentWeightBias;
+  untriggerableReason?: string;
   choices: [IncidentChoice, IncidentChoice];
 }
+
+export type CommissionType = 'exploration' | 'gathering' | 'subjugation' | 'transport' | 'rescue';
 
 export interface IncidentEvaluationContext {
   regionId: string;
   commissionType: string;
+  commissionTypes?: string[];
+  allowRandomIncidents?: boolean;
   currentTick: number;
   totalTicks: number;
   currentMarks: Record<string, number>;

@@ -42,7 +42,7 @@ describe('Character Creation Sync Suite', () => {
     await Promise.resolve();
 
     expect(terminalStore.character.name).toBe('凱恩');
-    expect(terminalStore.characterSlots[terminalStore.currentSlotIndex].character.name).toBe('凱恩');
+    expect(terminalStore.characterSlots[terminalStore.currentSlotIndex]?.character?.name).toBe('凱恩');
     expect(savedPayload).not.toBeNull();
     expect(savedPayload.character.name).toBe('凱恩');
     expect(savedPayload.character.userId).toBe('u_sync_test');

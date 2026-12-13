@@ -122,8 +122,9 @@ describe('Ticket 05: Full Persistence Integration Audit', () => {
     // Verify slot 0 loaded the character cleanly
     const rehydratedSlot = freshStore.characterSlots[0];
     expect(rehydratedSlot).toBeDefined();
-    expect(rehydratedSlot.character.id).toBe(createdId);
-    expect(rehydratedSlot.character.name).toBe('夜刃');
+    expect(rehydratedSlot.character).not.toBeNull();
+    expect(rehydratedSlot.character!.id).toBe(createdId);
+    expect(rehydratedSlot.character!.name).toBe('夜刃');
     expect(rehydratedSlot.learnedSkills).toContain('SK10101');
   });
 });

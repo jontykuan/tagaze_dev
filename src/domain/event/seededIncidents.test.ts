@@ -11,15 +11,14 @@ import { IncidentEvaluationContext } from './types';
 describe('Seeded Incidents & Repository Integration Test', () => {
   const repo = new GameDataRepository();
 
-  it('should seed all 4 incident archetypes in the repository', async () => {
+  it('should seed only AMBUSH and DISCOVERY incident archetypes in the repository', async () => {
     const incidents = await repo.getAllIncidents();
-    expect(incidents.length).toBeGreaterThanOrEqual(4);
+    expect(incidents.length).toBeGreaterThanOrEqual(2);
 
-    const archetypes = incidents.map(i => i.archetype);
-    expect(archetypes).toContain('resource');
-    expect(archetypes).toContain('monster');
-    expect(archetypes).toContain('rescue');
-    expect(archetypes).toContain('environment');
+    const archetypes = new Set(incidents.map(i => i.archetype));
+    expect(archetypes.has('AMBUSH')).toBe(true);
+    expect(archetypes.has('DISCOVERY')).toBe(true);
+    expect(Array.from(archetypes).every(a => a === 'AMBUSH' || a === 'DISCOVERY')).toBe(true);
   });
 
   it('should retrieve individual incident by id', async () => {
@@ -37,7 +36,7 @@ describe('Seeded Incidents & Repository Integration Test', () => {
   it('should evaluate trigger against seeded incidents and produce a valid candidate', async () => {
     const incidents = await repo.getAllIncidents();
     const context: IncidentEvaluationContext = {
-      regionId: 'region_outskirts',
+      regionId: 'ankala_plains',
       commissionType: 'gathering',
       currentTick: 2,
       totalTicks: 3,

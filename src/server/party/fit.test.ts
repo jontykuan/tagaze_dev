@@ -161,4 +161,26 @@ describe('fit (Step 6 division fit, K 2026-12-11 11:01)', () => {
     expect(findCommissionForDestination('CM40001')).toBeDefined();
     expect(findCommissionForDestination('CM40001')?.recommendedMembers).toBe(2);
   });
+
+  it('findCommissionForDestination & computeFit: resolves commissionId even when destination is free text', () => {
+    const comm = findCommissionForDestination('free text', 'CM40002');
+    expect(comm).toBeDefined();
+    expect(comm?.id).toBe('CM40002');
+    expect(comm?.recommendedMembers).toBe(3);
+
+    const party = makeParty({ destination: 'free text', commissionId: 'CM40002' } as Partial<Party>);
+    const summary = computeFit(
+      party,
+      [
+        { characterId: 'char_leader', role: 'vanguard' },
+        { characterId: 'char_member', role: 'scout' }
+      ],
+      MEMBERS,
+      comm
+    );
+    expect(summary.commissionId).toBe('CM40002');
+    const sizeReq = summary.requirements.find((r) => r.id === 'size');
+    expect(sizeReq).toBeDefined();
+    expect(sizeReq?.label).toBe('建議人數 3 名');
+  });
 });

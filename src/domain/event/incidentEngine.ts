@@ -11,11 +11,17 @@ import {
 export function filterApplicableIncidents(
   incidents: MasterIncident[],
   regionId: string,
-  commissionType: string
+  commissionTypes: string | string[],
+  allowRandomIncidents = true
 ): MasterIncident[] {
+  if (!allowRandomIncidents) return [];
+  const types = Array.isArray(commissionTypes)
+    ? commissionTypes
+    : (commissionTypes ? [commissionTypes] : []);
+  if (types.length === 0) return [];
   return incidents.filter(inc =>
     inc.applicableRegions.includes(regionId) &&
-    inc.applicableCommissionTypes.includes(commissionType)
+    types.some(t => inc.applicableCommissionTypes.includes(t))
   );
 }
 
@@ -50,7 +56,7 @@ export function calculateIncidentWeight(
     }
   }
 
-  if (incident.archetype === 'AMBUSH' || incident.archetype === 'monster') {
+  if (incident.archetype === 'AMBUSH') {
     const netGreed = Math.max(0, (context.currentMarks.greed || 0) - (context.currentMarks.temperance || 0));
     weight += netGreed * 0.25;
   }
@@ -84,7 +90,8 @@ export function evaluateIncidentTrigger(
   const candidates = filterApplicableIncidents(
     availableIncidents,
     context.regionId,
-    context.commissionType
+    context.commissionTypes ?? context.commissionType,
+    context.allowRandomIncidents ?? true
   );
 
   if (candidates.length === 0) {
