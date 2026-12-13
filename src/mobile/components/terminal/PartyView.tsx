@@ -30,7 +30,10 @@ export const PartyView: React.FC<any> = () => {
   };
   const isPostTutorial = checkHiruruRescueCompleted(gatingCtx);
   const commissions = filterVisibleCommissions(terminalStore.availableCommissions, gatingCtx);
-  const currentCommission = commissions[0] || null;
+  const boardPreviewCommission = commissions[0] || null;
+  const lobbyCommission = terminalStore.currentCommissionId
+    ? (terminalStore.availableCommissions.find(c => c.id === terminalStore.currentCommissionId) || null)
+    : null;
   const [positionsQuota, setPositionsQuota] = useState<Record<PartyPosition, number>>({
     vanguard: 1,
     aider: 1,
@@ -44,7 +47,7 @@ export const PartyView: React.FC<any> = () => {
         <PartyBoardSection
           isPostTutorial={isPostTutorial}
           visibleCommissions={commissions}
-          currentCommission={currentCommission}
+          currentCommission={boardPreviewCommission}
           onConfirmCreate={(cfg) => {
             setPositionsQuota(cfg.positionsQuota);
             terminalStore.createParty(cfg.selectedCommission.id);
@@ -54,10 +57,10 @@ export const PartyView: React.FC<any> = () => {
 
       {partyState === 'lobby' && (
         <PartyLobbyStage
-          currentCommission={currentCommission}
+          currentCommission={lobbyCommission || undefined}
           isPostTutorial={isPostTutorial}
           positionsQuota={positionsQuota}
-          onStartCommission={(actions, pos) => terminalStore.startCommission(currentCommission.id, actions, pos)}
+          onStartCommission={(actions, pos) => terminalStore.startCommission(lobbyCommission?.id, actions, pos)}
           onLeaveParty={() => terminalStore.leaveParty()}
         />
       )}
