@@ -871,6 +871,7 @@ class TerminalStore {
   get partyState(): PartyState { return this._partySlice.partyState; }
   get partyRole(): PartyRole { return this._partySlice.partyRole; }
   get currentPartyId(): string | null { return this._partySlice.currentPartyId; }
+  get currentCommissionId(): string | null { return this._partySlice.currentCommissionId; }
   get availableCommissions(): Commission[] { return this._partySlice.availableCommissions; }
   get completedCommissionIds(): string[] { return this._partySlice.completedCommissionIds; }
   get recruitingParties(): RecruitingParty[] { return this._partySlice.recruitingParties; }
@@ -931,8 +932,8 @@ class TerminalStore {
     });
   }
 
-  public startCommission(qId: string = 'CM40001', playerActions?: Record<number, string[]>, playerPos?: any) {
-    this._partySlice.startCommission(this.character, this.learnedSkills, qId, playerActions, playerPos);
+  public startCommission(qId?: string, playerActions?: Record<number, string[]>, playerPos?: any) {
+    return this._partySlice.startCommission(this.character, this.learnedSkills, qId, playerActions, playerPos);
   }
   public accelerateCommissionWithCrystal(type: 'shard' | 'crystal' | 'concentrated' = 'shard') { this._partySlice.accelerateCommissionWithCrystal(type, actId => this.completeAct(actId)); }
   public checkAndAdvanceEventLock(): boolean {
