@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { executeMcpTool } from './executor';
+import { SEEDED_FACILITIES } from '../../data/facilitiesAndNpcs';
 import type { McpCaller } from './types';
 import { createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from './testUtils';
 import { hashPassword } from '../utils/cryptoAuth';
@@ -185,6 +186,34 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const unknown = await executeMcpTool('game_visit_facility', { facilityId: 'no_such_place' }, museCaller, deps);
     expect(unknown.isError).toBe(true);
     expect(parseResult(unknown).error).toBe('FACILITY_NOT_FOUND');
+  });
+
+  it('should declare explicit legacyId values on SEEDED_FACILITIES for all 7 legacy slugs', () => {
+    const expected: Record<string, string> = {
+      FC00101: 'infirmary',
+      FC00102: 'tavern',
+      FC00103: 'blacksmith',
+      FC00104: 'training_ground',
+      FC00107: 'noble_mansion',
+      FC00108: 'sanctuary',
+      FC00111: 'pigeon_hideout',
+    };
+    for (const [id, legacyId] of Object.entries(expected)) {
+      const facility = SEEDED_FACILITIES.find((f) => f.id === id);
+      expect(facility, `Missing facility ${id}`).toBeDefined();
+      expect(facility?.legacyId).toBe(legacyId);
+    }
+  });
+
+  it('should resolve pigeon_hideout to FC00111 via game_visit_facility', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('暗巷訪客');
+    const res = await executeMcpTool('game_visit_facility', { facilityId: 'pigeon_hideout' }, museCaller, deps);
+    expect(res.isError).toBe(false);
+    const parsed = parseResult(res);
+    expect(parsed.error).not.toBe('FACILITY_NOT_FOUND');
+    expect(parsed.facility.id).toBe('FC00111');
+    const saved = await store.getCharacterById(charId);
+    expect((saved as unknown as { currentFacilityId?: string }).currentFacilityId).toBe('FC00111');
   });
 
   it('should lock facilities behind their required act', async () => {

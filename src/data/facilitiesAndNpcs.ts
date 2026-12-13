@@ -38,6 +38,7 @@ export interface MasterNpcEntry {
 
 export interface MasterFacility {
   id: string;
+  legacyId?: string;
   name: string;
   districtId: 'upper' | 'lower' | 'outskirts';
   regionId: string;
@@ -52,6 +53,7 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
   // 上城區 (Upper District)
   {
     id: 'FC00108',
+    legacyId: 'sanctuary',
     name: '聖所',
     districtId: 'upper',
     regionId: 'TW01001',
@@ -89,6 +91,7 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
   },
   {
     id: 'FC00107',
+    legacyId: 'noble_mansion',
     name: '貴族宅邸',
     districtId: 'upper',
     regionId: 'TW01001',
@@ -120,6 +123,7 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
   // 下城區 (Lower District)
   {
     id: 'FC00102',
+    legacyId: 'tavern',
     name: '公會酒館',
     districtId: 'lower',
     regionId: 'TW01001',
@@ -159,6 +163,7 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
   },
   {
     id: 'FC00103',
+    legacyId: 'blacksmith',
     name: '鍛造鋪',
     districtId: 'lower',
     regionId: 'TW01001',
@@ -246,6 +251,7 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
   },
   {
     id: 'FC00104',
+    legacyId: 'training_ground',
     name: '訓練場',
     districtId: 'lower',
     regionId: 'TW01001',
@@ -322,6 +328,7 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
   // 城外 (Outskirts)
   {
     id: 'FC00101',
+    legacyId: 'infirmary',
     name: '醫護所',
     districtId: 'outskirts',
     regionId: 'TW01001',
@@ -392,6 +399,7 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
   },
   {
     id: 'FC00111',
+    legacyId: 'pigeon_hideout',
     name: '皮皮幫據點',
     districtId: 'outskirts',
     regionId: 'TW01005',
