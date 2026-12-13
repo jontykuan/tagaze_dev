@@ -206,7 +206,9 @@
        - **魔物原型 (`MO`)**：`MO` + `[1位區域][1位階級][3位流水]`。例：`MO11001`。
        - **狀態附件 (`AT`)**：`AT` + `[1位正負1正面/2負面][4位流水]`。例：`AT10001` (祝福)、`AT20001` (中毒)。
        - **受護生物原型 (`CR`)**：`CR` + 5 位流水。例：`CR01001` (獵犬隨從)。
-       - **隨機事件 (`IN`)**：`IN` + `[5位流水00001~99999]`。例：`IN00001`。類型（突襲/奇遇/救援/災害）與適用地區完全由資料層屬性宣告，不設區域碼。
+       - **隨機事件 (`IN`)**：`IN` + `[5位流水00001~99999]`。例：`IN00001`。類型（突襲/奇遇）與適用地圖 ID 完全由資料層屬性宣告，不設區域碼。
+   - **經驗值單一欄位不變量 (EXP Single-Field Invariant)**：全系統經驗值獎勵發放、屬性升級扣除與 UI 顯示統一讀寫 `character.exp`，嚴禁寫入或殘留 `unallocatedExp`。
+   - **物品流通旗標不變量 (Item Circulation Flags Invariant)**：`src/data/items.ts`（`MasterItem`）為 7 項流通旗標（`auctionable`、`mailable`、`sellableToShop`、`droppable`、`storable`、`boundOnAcquire`、`acquisition`）之唯一真理源，由純領域檢查函式 `assertItemCirculationAllowed(item, action)` 統一驗證，並先接入既有的論壇拍賣刊登（`POST /api/forum/posts`），未來郵件夾帶、商店販售、倉庫存取端點實作時共用同一函式。課金道具「海寧根之淚」（Canonical ID `CS99001`）固定宣告為 `auctionable: false`、`mailable: false`、`sellableToShop: false`、`droppable: false`、`storable: true`、`boundOnAcquire: true`、`acquisition: 'official_store_only'`。
    - **軌道二：動態實體與線上交易實例 (Track 2: Dynamic Runtime & Online Entities - 64-bit Snowflake / VARCHAR(20))**：
      - **架構原則**：底層資料庫為 `BIGINT UNSIGNED`（64-bit 分散式 Snowflake ID），應用層、記憶體與 JSON 傳輸統一採用「2 字母類別前綴 + 18 碼十進位整數字串（VARCHAR(20)）」，徹底防止 JavaScript 53-bit 浮點數精度截斷（`Number.MAX_SAFE_INTEGER` 為 9,007,199,254,740,991），確保全域唯一性與跨伺服器無衝突。
      - **帳號實體 (`US`)**：`US` + 18 碼 Snowflake ID。例：`US178954909745700001`。代表登入鑑權、帳號資產與點數持有者。
@@ -216,7 +218,7 @@
      - **動態道具/裝備實例 (`IT`)**：`IT` + 18 碼 Snowflake ID。例：`IT178954909745700003`。掛載強化等級、耐久度、客製化詞條、外鍵 `owner_character_id` 與靜態原型外鍵 `prototype_id` (`WP*` / `AR*` / `CS*` / `MT*`)。
      - **個人收件郵件實例 (`UM`)**：`UM` + 18 碼 Snowflake ID。例：`UM178954909745700004`。記錄收件角色、閱讀狀態、過期時間與單一道具附件。
      - **即時委託隊伍房間實例 (`PT`)**：`PT` + 18 碼 Snowflake ID。例：`PT178954909745700005`。代表線上組隊房間、即時副本進度與不可變出發快照實例。
-   - **禁止別名表 (No Alias Maps)**：嚴禁在 Data Tier 或 Domain 維護別名轉譯層。全系統（Store、EventLock、Server、Test）必須直接消費唯一 Canonical Prefix+Numeric ID。
+   - **禁止別名表 (No Alias Maps)**：嚴禁在 Data Tier 或 Domain 維護別名轉譯層。全系統（Store、EventLock、Server、Test）必須直接消費唯一 Canonical Prefix+Numeric ID。（例外：`src/data/facilitiesAndNpcs.ts` 中 `MasterFacility.legacyId` 與 `MasterNpcEntry.legacyId` 僅供 MCP 設施舊稱向後相容解析，避免在 `src/server/mcp/executor.ts` 硬編碼對照表。）
    - **重複物品唯一收斂**：相似或重複物品一律擇一留下（如黑鐵礦石唯一收斂為 `MT11001`，徹底銷毀雙重定義）。
 3. **武器攻擊相性光譜 (`damageSpectrum`)**：
    - 四相結構：`{ S: number, B: number, P: number, M: number }`（斬擊 Slash / 鈍擊 Blunt / 貫穿 Pierce / 魔法 Magic）。
@@ -563,17 +565,23 @@
 2. **出發前兩階段職責設定與鎖定鐵律**：
    - 隊伍組成階段，玩家僅能針對「`move`（移動階段）」與「`execution`（執行階段）」分別用選單指定擔任的崗位（`vanguard / guerrilla / aider / rearguard`），並以點選高亮方式指定在該崗位上欲執行的行動微步。
    - **跨段一致性與出發鎖定**：玩家無法在委託出發後調整職責，亦無法在不接續的相同類型階段（如第一段 `move` 與第三段 `move`）選擇不同崗位。
+3. **委託人數邊界、隊伍綁定與多標籤類型**：
+   - `MasterCommission.minMembers` 為隊伍人數下限唯一權威來源（預設等於 `recommendedMembers`，隊伍上限 8 人），建隊與提前關閉招募皆以此為準，不得寫死 `2`。
+   - 建隊與出征必須持久化儲存並使用 `commissionId`，嚴禁靜默 fallback 至看板第 `[0]` 筆委託。
+   - `MasterCommission.types` 為 5 種委託類型（`exploration`、`gathering`、`subjugation`、`transport`、`rescue`）之多標籤清單，事件過濾採交集比對；主線與支線委託預設不觸發隨機事件（`allowRandomIncidents` 僅於 D 類組隊委託且非零候選清單為 `true`）。
 
 ### 10.2 階段切換留存、隨機事件限時投票與標記注入 (Phase Transition & Incident Voting)
 1. **階段切換標記留存與清場**：
    - `protectedTokens`（保護對象）100% 留存；`currentHostiles` 僅保留 `isPursuing: true`（追擊性）者；`currentEnvironments` 依 `persistAcrossPhases` 決定；`blankTokens` 穿透檢視其底層本質決定留存；所有未採集自然資源與魔物殘骸一律清場移除。
-2. **四大正統事件原型與 Canonical ID**：
-   - **ID 規格**：`IN` + `[5位流水00001~99999]`（例：`IN00001`）。類型與適用區域完全由資料層屬性宣告，不設區域碼。
-   - **四大原型**：
+2. **二大正統隨機事件原型與 Canonical ID**：
+   - **ID 規格**：`IN` + `[5位流水00001~99999]`（例：`IN00001`）。類型與適用地圖 ID（`applicableRegions`）完全由資料層屬性宣告，不設區域碼或城鎮碼。
+   - **二大原型**：
      - `突襲` (AMBUSH)：遭遇伏擊或截道強敵，考驗應對與正面突破（若選擇迴避，強敵以 `isPursuing: true` 跨階段追擊）。
      - `奇遇` (DISCOVERY)：發現裂隙礦石、古塚、遺落的寶箱或靈木，考驗偵查揭開與作業破拆。
-     - `救援` (RESCUE)：受困採藥人、商隊向導等友方生物求援，考驗支援與護衛。
-     - `災害` (HAZARD)：落石坍塌、沙暴泥濘、瘴氣噴發等場域險境，考驗環境排除與抗性。
+   - **已移除原型**：`救援` (RESCUE) 與 `災害` (HAZARD) 隨機事件已全面硬刪除（委託類型仍保留 `rescue`，與事件原型解耦）。
+   - **礦坑事件保留註記**：`IN00026`–`IN00028` 保留於資料層並標記 `untriggerableReason`（尚無對應礦坑地圖 ID），待未來開放礦坑地圖後納入。
+   - **三階段標記觸發設計（阻塞中，未解決前不實作）**：目前仍阻塞於 (a) 地圖標記庫實體缺失、(b) 事件標記條件欄位未定義、(g) 多事件同時通過之確定性選取規則未定。
+   - **觀戰簡要快照不變量 (`buildBriefSnapshot`)**：委託進行中之主人簡要快照 `marks` 回傳全量 `pool.getCounts()`（含 `enemiesRemaining`、環境／資源／白板與結算標記），搭配成員狀態。
 3. **多維狀態與標記驅動機率管線與幾何級數衰減模型 (State & Token Driven Chance Pipeline)**：
    - **觸發時機與範圍**：全委託原生階段（含首領戰與撤離階段）一律開放判定。支援階段切換瞬間 (`ON_PHASE_TRANSITION`) 與階段中目標提早達成且標記池清空 (`ON_POOL_CLEAR`)。
    - **事件衍生階段免檢定不變量 (Incident-Origin Immunity Invariant)**：由隨機事件選項代入之 `replacementPhases`（標記 `isIncidentPhase: true`），其結束切換時**嚴格跳過事件觸發判定**，杜絕連鎖遞迴觸發。
@@ -726,7 +734,7 @@
 7. `role`：四大崗位名稱（`vanguard`, `support`, `scout`, `work`）
 8. `mark`：標記與標籤名稱（如 `might`, `grace`, `guile`, `faith`, `arcana`）
 9. `attribute`：七大維度屬性（`STR`, `DEX`, `AGI`, `INT`, `VIT`, `SPR`, `LUK`）
-10. `system_term`：系統術語與 UI 標籤（來自 `localization.ts`）
+10. `system_term`：系統術語與實體顯示對照（來自 `localization.ts`，邏輯層僅流動 ID，顯示名稱透過 `region.<mapId>.name`、`commissionType.<typeId>`、`town.<townId>.name` 對照取得）
 
 ### 11.3 解析生命週期與預編譯 (Precompilation & Resolution Lifecycle)
 1. **載入期預編譯 (Load-time Precompilation)**：
