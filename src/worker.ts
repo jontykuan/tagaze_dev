@@ -2105,6 +2105,12 @@ async function routeChat(
 // 隊伍建立／列表／申請／審核、出發（建 MissionSession）與委託查詢走 D1
 //（Party／MissionSession 表，第 3 步）；tick 推進走 GameRoom DO（第 6 步）。
 
+function resolveCommissionMinMembers(commissionId?: string): number {
+  if (!commissionId) return 2;
+  const commission = SEEDED_COMMISSIONS.find((c) => c.id === commissionId);
+  return commission?.minMembers ?? 2;
+}
+
 async function routeMission(
   request: Request,
   env: Env,
@@ -2157,10 +2163,10 @@ async function routeMission(
     // 委託本身無最少人數資料欄位（MasterCommission 只有 recommendedMembers
     // 建議值）；現行 creation 固定 requiredRoles {vanguard:1, scout:1}，
     // 故結構下限取其總和 2。非法值回 400，不靜默箝制。
-    const requiredRolesMin = 2;
-    if (!Number.isInteger(maxMembers) || maxMembers < requiredRolesMin || maxMembers > 8) {
+    const minMembers = resolveCommissionMinMembers(commissionId);
+    if (!Number.isInteger(maxMembers) || maxMembers < minMembers || maxMembers > 8) {
       return jsonResponse(
-        { error: `maxMembers must be an integer between ${requiredRolesMin} and 8` },
+        { error: 'INVALID_MAX_MEMBERS', message: `maxMembers must be an integer between ${minMembers} and 8` },
         400,
         extraHeaders
       );
@@ -2381,7 +2387,8 @@ async function routeMission(
       return jsonResponse({ error: 'leaderId is required' }, 400, extraHeaders);
     }
     try {
-      const { party: updatedParty, isReady, maxMembers } = await store.closeRecruitment(party.id, leaderId);
+      const minMembers = resolveCommissionMinMembers(party.commissionId);
+      const { party: updatedParty, isReady, maxMembers } = await store.closeRecruitment(party.id, leaderId, minMembers);
       return jsonResponse({ success: true, party: updatedParty, isReady, maxMembers }, 200, extraHeaders);
     } catch (err: any) {
       const status = (err.message as string).startsWith('Only party leader') ? 403 : 400;
