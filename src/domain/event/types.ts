@@ -201,9 +201,13 @@ export interface MasterIncident {
   choices: [IncidentChoice, IncidentChoice];
 }
 
+export type CommissionType = 'exploration' | 'gathering' | 'subjugation' | 'transport' | 'rescue';
+
 export interface IncidentEvaluationContext {
   regionId: string;
   commissionType: string;
+  commissionTypes?: string[];
+  allowRandomIncidents?: boolean;
   currentTick: number;
   totalTicks: number;
   currentMarks: Record<string, number>;

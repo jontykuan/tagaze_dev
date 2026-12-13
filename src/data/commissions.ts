@@ -1,3 +1,5 @@
+import type { CommissionType } from '../domain/event/types';
+
 /**
  * Commissions Master Seed Data
  */
@@ -28,6 +30,8 @@ export interface MasterCommission {
   category?: string;
   location?: string;
   type?: string;
+  types?: CommissionType[];
+  allowRandomIncidents?: boolean;
   rewards?: any;
   baseTicks?: number;
   environmentToken?: string;

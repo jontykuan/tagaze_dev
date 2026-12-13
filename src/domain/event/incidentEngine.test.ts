@@ -151,6 +151,24 @@ describe('Incident Engine TDD Suite', () => {
       expect(emptyForOtherRegion.length).toBe(0);
     });
 
+    it('should intersect commissionTypes array and respect allowRandomIncidents', () => {
+      const matched = filterApplicableIncidents(
+        [MOCK_INCIDENT_VEIN, MOCK_INCIDENT_BEAST],
+        'region_outskirts',
+        ['transport', 'subjugation'],
+        true
+      );
+      expect(matched.map(i => i.id)).toEqual(['inc_mock_beast']);
+
+      const blocked = filterApplicableIncidents(
+        [MOCK_INCIDENT_VEIN, MOCK_INCIDENT_BEAST],
+        'region_outskirts',
+        ['gathering'],
+        false
+      );
+      expect(blocked).toEqual([]);
+    });
+
     it('should bias weights toward beast incident when endurance or bleed attachments are high', () => {
       const contextWithInjury: IncidentEvaluationContext = {
         ...baseContext,
