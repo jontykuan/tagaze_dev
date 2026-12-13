@@ -349,10 +349,10 @@ export class D1Store {
     if (opts?.recruitmentMode !== undefined) party.rule.type = opts.recruitmentMode as Party['rule']['type'];
     await this.db
       .prepare(
-        `INSERT INTO "Party" ("id", "leaderId", "destination", "status", "captainDominantBias", "governanceMode", "maxMembers", "recruitmentMode", "isReady", "divisionVersion", "ruleJson", "membersJson", "pendingApplicantsJson", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO "Party" ("id", "leaderId", "destination", "commissionId", "status", "captainDominantBias", "governanceMode", "maxMembers", "recruitmentMode", "isReady", "divisionVersion", "ruleJson", "membersJson", "pendingApplicantsJson", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
-        party.id, party.leaderId, party.destination, party.status,
+        party.id, party.leaderId, party.destination, party.commissionId ?? null, party.status,
         opts?.captainDominantBias === 'AGGRESSIVE' ? 'AGGRESSIVE' : 'CAUTIOUS',
         opts?.governanceMode === 'captain_dictate' ? 'captain_dictate' : 'party_vote',
         opts?.maxMembers ?? party.rule.maxMembers ?? 8,
@@ -846,10 +846,10 @@ export class D1Store {
   public async saveParty(party: Party): Promise<void> {
     await this.db
       .prepare(
-        `UPDATE "Party" SET "leaderId" = ?, "destination" = ?, "status" = ?, "ruleJson" = ?, "membersJson" = ?, "pendingApplicantsJson" = ?, "updatedAt" = ? WHERE "id" = ?`
+        `UPDATE "Party" SET "leaderId" = ?, "destination" = ?, "commissionId" = ?, "status" = ?, "ruleJson" = ?, "membersJson" = ?, "pendingApplicantsJson" = ?, "updatedAt" = ? WHERE "id" = ?`
       )
       .bind(
-        party.leaderId, party.destination, party.status, JSON.stringify(party.rule),
+        party.leaderId, party.destination, party.commissionId ?? null, party.status, JSON.stringify(party.rule),
         JSON.stringify(party.members), JSON.stringify(party.pendingApplicants ?? []),
         new Date().toISOString(), party.id
       )
@@ -1548,6 +1548,7 @@ interface PartyRow {
   id: string;
   leaderId: string;
   destination: string;
+  commissionId: string | null;
   status: string;
   captainDominantBias: string;
   governanceMode: string;
@@ -1570,6 +1571,7 @@ function toParty(row: PartyRow): Party {
     id: row.id,
     leaderId: row.leaderId,
     destination: row.destination,
+    commissionId: row.commissionId ?? undefined,
     status: row.status as Party['status'],
     rule: JSON.parse(row.ruleJson) as Party['rule'],
     members: JSON.parse(row.membersJson) as Party['members'],

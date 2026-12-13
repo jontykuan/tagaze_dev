@@ -515,6 +515,8 @@ export async function executeMcpTool(
           },
           destination
         );
+        const commissionId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : undefined;
+        if (commissionId) party.commissionId = commissionId;
         await store.createParty(party, {
           captainDominantBias: a.captainDominantBias as string | undefined,
           governanceMode: a.governanceMode as string | undefined,
@@ -561,7 +563,7 @@ export async function executeMcpTool(
           current,
           current.members.map((mem) => ({ characterId: mem.characterId, role: mem.role })),
           fitMembers,
-          findCommissionForDestination(current.destination)
+          findCommissionForDestination(current.destination, current.commissionId)
         );
         return ok({
           success: true,
@@ -721,7 +723,7 @@ export async function executeMcpTool(
             party,
             division as Array<{ characterId: string; role: string }>,
             fitMembers,
-            findCommissionForDestination(party.destination)
+            findCommissionForDestination(party.destination, party.commissionId)
           );
           const { proposal, party: updatedParty, divisionVersion } = await store.applyDivisionProposal(
             party.id,
@@ -881,7 +883,7 @@ export async function executeMcpTool(
             party,
             party.members.map((mem) => ({ characterId: mem.characterId, role: mem.role })),
             fitMembers,
-            findCommissionForDestination(party.destination)
+            findCommissionForDestination(party.destination, party.commissionId)
           );
           payload.party = {
             partyId: party.id,

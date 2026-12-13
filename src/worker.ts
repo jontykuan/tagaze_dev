@@ -2089,6 +2089,7 @@ async function routeMission(
       leaderId,
       leaderRole,
       destination,
+      commissionId,
       recruitmentType = 'open',
       recruitmentMode,
       departureRule = 'manual_by_leader',
@@ -2102,6 +2103,7 @@ async function routeMission(
       leaderId?: string;
       leaderRole?: PartyRole;
       destination?: string;
+      commissionId?: string;
       recruitmentType?: 'open' | 'approval_required' | 'invite_only' | 'password';
       // [STEP6 設計決定 9] 新欄位 recruitmentMode（自由／審核）；未給時
       // 沿用舊欄位 recruitmentType，預設 open（沿用既有 creation 預設）。
@@ -2155,6 +2157,9 @@ async function routeMission(
       },
       destination as string
     );
+    if (typeof commissionId === 'string' && commissionId) {
+      party.commissionId = commissionId;
+    }
     await store.createParty(party, { captainDominantBias, governanceMode, maxMembers, recruitmentMode: mode });
     return jsonResponse({ success: true, party }, 200, extraHeaders);
   }
@@ -2187,7 +2192,7 @@ async function routeMission(
             role: a.role,
             level: (a as { level?: number }).level ?? 1
           },
-          findCommissionForDestination(p.destination)
+          findCommissionForDestination(p.destination, p.commissionId)
         )
       }))
     }));
@@ -2262,7 +2267,7 @@ async function routeMission(
         role: applicant.role,
         level: (applicant as { level?: number }).level ?? 1
       },
-      findCommissionForDestination(party.destination)
+      findCommissionForDestination(party.destination, party.commissionId)
     );
     const remainingApplicants = pending.filter((a) => a.characterId !== applicantId);
     if (approve) {
@@ -2474,7 +2479,7 @@ async function routeMission(
         party,
         division as Array<{ characterId: string; role: string }>,
         fitMembers,
-        findCommissionForDestination(party.destination)
+        findCommissionForDestination(party.destination, party.commissionId)
       );
       const { proposal, party: updatedParty, divisionVersion } = await store.applyDivisionProposal(
         party.id,
