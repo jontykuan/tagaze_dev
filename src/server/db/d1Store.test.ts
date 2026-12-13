@@ -263,14 +263,22 @@ const MIGRATIONS = [
     "reportJson" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "CommissionReport_missionSessionId_key" UNIQUE ("missionSessionId")
+  );`,
+  // 0009：SsoTicket（取代行程內 Map）。
+  `CREATE TABLE "SsoTicket" (
+    "ticket" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "characterId" TEXT NOT NULL,
+    "expiresAt" TEXT NOT NULL
   );`
 ];
 
 describe('D1Store', () => {
   let store: D1Store;
+  let sqlite: DatabaseSyncType;
 
   beforeEach(() => {
-    const sqlite = new DatabaseSync(':memory:');
+    sqlite = new DatabaseSync(':memory:');
     for (const sql of MIGRATIONS) sqlite.exec(sql);
     store = new D1Store(createFakeD1(sqlite));
   });
@@ -890,5 +898,49 @@ describe('D1Store', () => {
     expect((await store.getActiveMissionSessionByPartyId('party_step7_due'))?.id).toBe('mission_step7_due');
     expect(await store.getActiveMissionSessionByPartyId('party_step7_done')).toBeUndefined();
     expect(await store.getActiveMissionSessionByPartyId('party_nobody')).toBeUndefined();
+  });
+
+  it('persists SSO ticket in D1, consumes once across fresh D1Store instances, and rejects replay', async () => {
+    const now = Date.UTC(2026, 11, 13, 8, 0, 0);
+    const ticket = await store.createSsoTicket('user_1', 'CH001', 5 * 60 * 1000, now);
+    expect(ticket).toMatch(/^sso_[0-9a-f]{32}$/);
+
+    const row = sqlite.prepare('SELECT "ticket", "userId", "characterId", "expiresAt" FROM "SsoTicket" WHERE "ticket" = ?').get(ticket) as {
+      ticket: string;
+      userId: string;
+      characterId: string;
+      expiresAt: string;
+    };
+    expect(row).toEqual({
+      ticket,
+      userId: 'user_1',
+      characterId: 'CH001',
+      expiresAt: new Date(now + 5 * 60 * 1000).toISOString()
+    });
+
+    // Fresh D1Store instance sharing the same DB simulates another Worker isolate.
+    const freshStore = new D1Store(createFakeD1(sqlite));
+    const first = await freshStore.consumeSsoTicket(ticket, now + 1000);
+    expect(first).toEqual({ valid: true, userId: 'user_1', characterId: 'CH001' });
+
+    // Row must be deleted on first consume; second consume must fail.
+    const remaining = sqlite.prepare('SELECT COUNT(*) as cnt FROM "SsoTicket" WHERE "ticket" = ?').get(ticket) as { cnt: number };
+    expect(remaining.cnt).toBe(0);
+    const second = await freshStore.consumeSsoTicket(ticket, now + 2000);
+    expect(second).toEqual({ valid: false, reason: 'NOT_FOUND' });
+  });
+
+  it('rejects expired SSO ticket and deletes the expired row', async () => {
+    const now = Date.UTC(2026, 11, 13, 8, 0, 0);
+    const ticket = await store.createSsoTicket('user_2', 'CH002', 5 * 60 * 1000, now);
+
+    const expiredResult = await store.consumeSsoTicket(ticket, now + 5 * 60 * 1000 + 1);
+    expect(expiredResult).toEqual({ valid: false, reason: 'EXPIRED' });
+
+    const remaining = sqlite.prepare('SELECT COUNT(*) as cnt FROM "SsoTicket" WHERE "ticket" = ?').get(ticket) as { cnt: number };
+    expect(remaining.cnt).toBe(0);
+
+    const missingResult = await store.consumeSsoTicket('sso_nonexistent', now);
+    expect(missingResult).toEqual({ valid: false, reason: 'NOT_FOUND' });
   });
 });

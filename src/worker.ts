@@ -11,7 +11,6 @@ import type { ChatMessageRecord, UserMailRow } from './server/db/d1Store';
 import { computeFit, scopeFitSummary, computeApplicantFit, findCommissionForDestination } from './server/party/fit';
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply } from './server/db/fileDb';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from './server/utils/cryptoAuth';
-import { issueSsoTicket, consumeSsoTicket } from './domain/auth/ssoTicketService';
 import { RACE_PROFILES, ORIGIN_PROFILES } from './domain/character/character';
 import type { RaceType, Gender, BackgroundType } from './domain/character/types';
 import { isNicknameAvailable } from './domain/social/characterIdGenerator';
@@ -765,16 +764,12 @@ async function routeAuth(
       return jsonResponse({ error: 'Not Found', message: '找不到對應冒險者帳號。' }, 404, extraHeaders);
     }
     const targetCharId = characterId || (user.characterIds.length > 0 ? user.characterIds[0] : `char_${user.id}`);
-    const ssoTicket = issueSsoTicket(user.id, targetCharId);
+    const ssoTicket = await store.createSsoTicket(user.id, targetCharId);
     logAudit('AUTH', user.id, 'ISSUE_SSO_TICKET', { characterId: targetCharId, ticket: ssoTicket });
     return jsonResponse({ success: true, ssoTicket }, 200, extraHeaders);
   }
 
-  // 9. Consume Cross-End SSO Ticket
-  // [STEP4] 注意：票券存在 domain/auth/ssoTicketService 的行程內 Map。
-  // workerd 本機 dev 是單一 isolate 可用；正式環境多 isolate 下同一張票
-  // 未必能在發票的 isolate 之外兌換。第 8/9 步決定身分模型時，票券須改
-  // 放 D1 或 KV，本步只忠實移植行為。
+  // 9. Consume Cross-End SSO Ticket (D1 持久化單次原子刪除)
   if (method === 'POST' && path === '/api/auth/sso-consume') {
     const body = (await readJsonBody(request)) ?? {};
     const ssoTicket = (body as { ssoTicket?: string }).ssoTicket;
@@ -785,7 +780,7 @@ async function routeAuth(
         extraHeaders
       );
     }
-    const result = consumeSsoTicket(ssoTicket);
+    const result = await store.consumeSsoTicket(ssoTicket);
     if (!result.valid) {
       return jsonResponse(
         { success: false, error: 'INVALID_OR_EXPIRED_SSO_TICKET', message: 'SSO 票券無效或已過期。' },
