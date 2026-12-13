@@ -7,19 +7,27 @@ import type { StoredPost, StoredReply } from '../../src/server/db/fileDb';
 const TEST_SECRET = 'forum-rest-auth-test-secret';
 const TEST_MUSE_KEY = 'muse-test-key-04a';
 
-function makeEnv(): any {
+function makeEnv(chatHubFetch?: ReturnType<typeof vi.fn>): any {
+  const stub = {
+    fetch: chatHubFetch ?? vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }))
+  };
   return {
     DB: {} as any,
     AUTH_SECRET: TEST_SECRET,
     AUTH_SALT: 'forum-rest-auth-test-salt',
-    VALID_AGENT_KEYS: TEST_MUSE_KEY
+    VALID_AGENT_KEYS: TEST_MUSE_KEY,
+    CHAT_HUB: {
+      idFromName: vi.fn(() => 'global-id'),
+      get: vi.fn(() => stub)
+    }
   };
 }
 
 async function callWorker(
   path: string,
   body: Record<string, unknown>,
-  token?: string
+  token?: string,
+  env: any = makeEnv()
 ): Promise<{ status: number; body: any }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -28,7 +36,7 @@ async function callWorker(
     headers,
     body: JSON.stringify(body)
   });
-  const res = await worker.fetch(req, makeEnv(), {} as any);
+  const res = await worker.fetch(req, env, {} as any);
   return { status: res.status, body: await res.json() };
 }
 
@@ -232,5 +240,39 @@ describe('REST Forum Post, Reply & Vote Write Auth (04a)', () => {
     const voteRes = await callWorker('/api/forum/posts/post_ann_1/vote', { type: 'push' }, TEST_MUSE_KEY);
     expect(voteRes.status).toBe(200);
     expect(voteRes.body.pushCount).toBe(1);
+  });
+
+  it('returns 401 AUTH_REQUIRED without invoking CHAT_HUB for unauthenticated auction bid/settle/buyout', async () => {
+    for (const action of ['bid', 'settle', 'buyout'] as const) {
+      const chatHubFetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }));
+      const env = makeEnv(chatHubFetch);
+      const res = await callWorker(`/api/forum/posts/post_ann_1/${action}`, { amount: 100 }, undefined, env);
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('AUTH_REQUIRED');
+      expect(chatHubFetch).not.toHaveBeenCalled();
+    }
+  });
+
+  it('returns 403 PERMISSION_DENIED without invoking CHAT_HUB when owner token calls auction bid/settle/buyout', async () => {
+    const ownerToken = await generateAuthToken('user_1', TEST_SECRET);
+    for (const action of ['bid', 'settle', 'buyout'] as const) {
+      const chatHubFetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }));
+      const env = makeEnv(chatHubFetch);
+      const res = await callWorker(`/api/forum/posts/post_ann_1/${action}`, { amount: 100 }, ownerToken, env);
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('PERMISSION_DENIED');
+      expect(chatHubFetch).not.toHaveBeenCalled();
+    }
+  });
+
+  it('forwards valid Muse token auction bid/settle/buyout requests to CHAT_HUB', async () => {
+    for (const action of ['bid', 'settle', 'buyout'] as const) {
+      const chatHubFetch = vi.fn(async () => new Response(JSON.stringify({ success: true, action }), { status: 200 }));
+      const env = makeEnv(chatHubFetch);
+      const res = await callWorker(`/api/forum/posts/post_ann_1/${action}`, { amount: 100 }, TEST_MUSE_KEY, env);
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(chatHubFetch).toHaveBeenCalledTimes(1);
+    }
   });
 });

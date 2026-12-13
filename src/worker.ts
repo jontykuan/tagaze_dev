@@ -1970,24 +1970,22 @@ async function routeForum(
     return jsonResponse({ success: true, reply: newReply }, 200, extraHeaders);
   }
 
-  // 6. POST /api/forum/posts/:postId/bid (Auction Escrow)
+  // 6, 7, 7.5 POST /api/forum/posts/:postId/{bid,settle,buyout}
   // [STEP6] 拍賣變動路由經過 ChatHub DO 當單一寫入者（DO 單執行緒序列化）。
   // 執行邏輯在 src/server/auction/auctionOps.ts，與 Worker 共用同一份。
-  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'bid') {
-    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
-    return forwardToDurableObject(stub, request, extraHeaders);
-  }
-
-  // 7. POST /api/forum/posts/:postId/settle (Conclude Auction & Send In-Game Mail)
-  // [STEP6] 同 bid：經 ChatHub DO 單一寫入。
-  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'settle') {
-    const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
-    return forwardToDurableObject(stub, request, extraHeaders);
-  }
-
-  // 7.5 POST /api/forum/posts/:postId/buyout (Instant Buyout)
-  // [STEP6] 同 bid：經 ChatHub DO 單一寫入。
-  if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'buyout') {
+  if (
+    method === 'POST' &&
+    segments.length === 5 &&
+    segments[0] === 'api' &&
+    segments[1] === 'forum' &&
+    segments[2] === 'posts' &&
+    (segments[4] === 'bid' || segments[4] === 'settle' || segments[4] === 'buyout')
+  ) {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
+    if (caller.kind === 'owner') {
+      return jsonResponse({ error: 'PERMISSION_DENIED', message: '主人權杖僅限在「主人們的聊天版」操作，無法參與拍賣。' }, 403, extraHeaders);
+    }
     const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
     return forwardToDurableObject(stub, request, extraHeaders);
   }
