@@ -50,7 +50,7 @@ export function calculateIncidentWeight(
     }
   }
 
-  if (incident.archetype === 'AMBUSH' || incident.archetype === 'monster') {
+  if (incident.archetype === 'AMBUSH') {
     const netGreed = Math.max(0, (context.currentMarks.greed || 0) - (context.currentMarks.temperance || 0));
     weight += netGreed * 0.25;
   }

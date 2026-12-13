@@ -128,66 +128,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     ]
   },
   {
-    id: 'IN00003',
-    canonicalId: 'IN00003',
-    title: '[沉澱池受困的學徒]',
-    archetype: 'rescue',
-    displayTier: 'beast',
-    trueTier: 'beast',
-    description: '化糞沉澱池深處傳來少年微弱的呼救聲。一名私自前來黑市取貨的商會學徒陷在黏稠爛泥裡，兩隻爛泥怪正緩慢收攏泥身將他往下拖拽，管頂石樑更有毒蝠尖叫盤旋。涉入泥池救援將陷入減速苦戰，若棄之不顧則可保全隊伍節奏徑直撤離。',
-    applicableRegions: ['TW01005', 'region_sewers'],
-    applicableCommissionRanks: ['D', 'C', 'B'],
-    applicableCommissionTypes: ['exploration', 'subjugation'],
-    weightBias: {
-      marks: { mercy: 1.8, endur: 1.4 }
-    },
-    choices: [
-      {
-        id: 'choice_in00003_agg',
-        title: '[積極: 援救]',
-        description: '涉水迎戰爛泥怪，救出學徒。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '泥沼救援戰',
-            phaseType: 'battle',
-            ticks: 2,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO53001', name: '爛泥怪', currentHp: 190, isPreemptive: false, isPursuing: false }
-              ],
-              protectedEntity: {
-                id: 'prot_apprentice',
-                name: '商會學徒',
-                currentHp: 70,
-                maxHp: 70,
-                actionSpeedAg: 45,
-                behaviorType: 'panicked',
-                failureRewardPenalty: { silverPenalty: 200, reputationPenalty: 2 }
-              },
-              injectedAttachments: ['slow']
-            }
-          }
-        ],
-        bonusReward: { silver: 300, exp: 120, reputation: 3 }
-      },
-      {
-        id: 'choice_in00003_cau',
-        title: '[保守: 離開]',
-        description: '不介入險情，直接離開。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '繞道脫離',
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
     id: 'IN00004',
     canonicalId: 'IN00004',
     title: '[排污總管深處的甜腥味]',
@@ -406,54 +346,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
       }
     ]
   },
-  {
-    id: 'IN00008',
-    canonicalId: 'IN00008',
-    title: '[喀喀里希湖畔的突發塵暴]',
-    archetype: 'HAZARD',
-    displayTier: 'beast',
-    trueTier: 'beast',
-    description: '荒漠風口突然湧起數丈高的狂暴土牆，夾雜粗砂與滾燙氣浪呼嘯而來，視線瞬間被壓縮至身前兩步，呼吸乾燥如吞木炭。頂風強行突破將承受粗砂遮目與視野受損，若就地尋找背風巨岩固守避風則需空耗大量探索時程。',
-    applicableRegions: ['TW01003', 'region_desert'],
-    applicableCommissionRanks: ['D', 'C', 'B'],
-    applicableCommissionTypes: ['exploration', 'gathering'],
-    weightBias: {
-      marks: { endur: 1.5 }
-    },
-    choices: [
-      {
-        id: 'choice_in00008_agg',
-        title: '[積極: 強渡]',
-        description: '頂著風沙，強行推進。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '頂風跋涉',
-            phaseType: 'move',
-            ticks: 2,
-            tokens: {
-              injectedAttachments: ['darkness']
-            }
-          }
-        ]
-      },
-      {
-        id: 'choice_in00008_cau',
-        title: '[保守: 避險]',
-        description: '尋找岩石掩體，扎營暫避。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '防風避險',
-            phaseType: 'mission',
-            ticks: 3,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-
   // -------------------------------------------------------------
   // [森之城寨祈魯雅・大密林 TW1004]
   // -------------------------------------------------------------
@@ -503,66 +395,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
         replacementPhases: [
           {
             phaseName: '伏地疾走',
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'IN00010',
-    canonicalId: 'IN00010',
-    title: '[巨根裂隙的巡林隊哨兵]',
-    archetype: 'RESCUE',
-    displayTier: 'beast',
-    trueTier: 'beast',
-    description: '巨木深溝中傳來骨肉撕咬聲。一名半精靈巡林哨兵長弓折斷、腿部負傷受困在窄縫裡，兩頭巨狼與一頭頭狼正瘋狂刨土低吼，尖牙離哨兵僅隔半尺。突入狹窄裂隙迎擊狼群可保全傷員並獲圖紙謝禮，若不作救援迅速離開則能確保隊伍無損。',
-    applicableRegions: ['TW01004', 'region_forest'],
-    applicableCommissionRanks: ['D', 'C', 'B'],
-    applicableCommissionTypes: ['exploration', 'subjugation'],
-    weightBias: {
-      marks: { mercy: 1.6, endur: 1.5 }
-    },
-    choices: [
-      {
-        id: 'choice_in00010_agg',
-        title: '[積極: 援救]',
-        description: '迎戰狼群，解救受困哨兵。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '狼群激戰',
-            phaseType: 'battle',
-            ticks: 2,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO11006', name: '頭狼', currentHp: 240, isPreemptive: true, isPursuing: false },
-                { monsterCanonicalId: 'MO11004', name: '森林狼', currentHp: 150, isPreemptive: false, isPursuing: false }
-              ],
-              protectedEntity: {
-                id: 'prot_sentry',
-                name: '巡林哨兵',
-                currentHp: 90,
-                maxHp: 90,
-                actionSpeedAg: 50,
-                behaviorType: 'defensive',
-                failureRewardPenalty: { silverPenalty: 250, reputationPenalty: 2 }
-              }
-            }
-          }
-        ],
-        bonusReward: { silver: 450, exp: 200, reputation: 3, blueprintCanonicalId: 'MT83003' }
-      },
-      {
-        id: 'choice_in00010_cau',
-        title: '[保守: 離開]',
-        description: '不介入險情，繞道離開。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '繞道脫離',
             phaseType: 'move',
             ticks: 1,
             tokens: {}
@@ -625,60 +457,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
       }
     ]
   },
-  {
-    id: 'IN00012',
-    canonicalId: 'IN00012',
-    title: '[古樹妖覺醒與地脈動盪]',
-    archetype: 'HAZARD',
-    displayTier: 'dragon',
-    trueTier: 'dragon',
-    description: '地底傳來古老巨木撕裂的駭人轟鳴，水缸粗細的漆黑古根狂暴穿破地表，帶刺食人藤如海浪般在林間蔓延，整座密林正在閉合鎖死。強行衝擊核心將直面天災級古樹妖，即便即刻斷後狂奔，蔓生藤條與地脈震盪仍會造成重度創傷與遲滯。',
-    applicableRegions: ['TW01004', 'region_forest'],
-    applicableCommissionRanks: ['B', 'A', 'S'],
-    applicableCommissionTypes: ['subjugation', 'exploration'],
-    weightBias: {
-      marks: { endur: 2.0 }
-    },
-    choices: [
-      {
-        id: 'choice_in00012_agg',
-        title: '[積極: 迎戰]',
-        description: '正面斬擊古樹核心，死戰破障。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '地脈浩劫',
-            phaseType: 'battle',
-            ticks: 4,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO84001', name: '古樹妖核心', currentHp: 1200, isPreemptive: true, isPursuing: true }
-              ],
-              injectedAttachments: ['slow', 'vulnerable', 'poison']
-            }
-          }
-        ],
-        bonusReward: { silver: 2500, exp: 1200, reputation: 10 }
-      },
-      {
-        id: 'choice_in00012_cau',
-        title: '[保守: 撤退]',
-        description: '全員斷後逃離，撤回安全區。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '浩劫逃生',
-            phaseType: 'move',
-            ticks: 3,
-            tokens: {
-              injectedAttachments: ['vulnerable', 'paralysis']
-            }
-          }
-        ]
-      }
-    ]
-  },
-
   // -------------------------------------------------------------
   // [特殊劇本：助手、競爭者與變體 IN00013 ~ IN00020]
   // -------------------------------------------------------------
@@ -784,68 +562,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     ]
   },
   {
-    id: 'IN00015',
-    canonicalId: 'IN00015',
-    title: '[迷途的沼人草藥師]',
-    archetype: 'RESCUE',
-    displayTier: 'beast',
-    trueTier: 'beast',
-    description: '乾涸河道淤泥中，一名背著採集竹簍的沼人老學者陷進爛泥，兩隻青鉗巨蟹正圍著竹簍亂咬，老學者動彈不得。拔刀解圍救出學者可獲隨行草藥調和治療，若不作涉足直接離開則省去戰鬥風險。',
-    applicableRegions: ['TW01003', 'region_desert'],
-    applicableCommissionRanks: ['D', 'C', 'B'],
-    applicableCommissionTypes: ['exploration', 'gathering'],
-    weightBias: {
-      marks: { mercy: 1.6, endur: 1.4 }
-    },
-    choices: [
-      {
-        id: 'choice_in00015_agg',
-        title: '[積極: 援救]',
-        description: '斬殺青鉗蟹，救護草藥師。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '解圍護衛',
-            phaseType: 'battle',
-            ticks: 2,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO54001', name: '青鉗蟹', currentHp: 170, isPreemptive: false, isPursuing: false }
-              ],
-              protectedEntity: {
-                id: 'prot_herbalist',
-                name: '沼人草藥師',
-                currentHp: 80,
-                maxHp: 80,
-                actionSpeedAg: 50,
-                behaviorType: 'supportive',
-                failureRewardPenalty: { silverPenalty: 150, reputationPenalty: 2 }
-              },
-              helperTokens: [
-                { id: 'herbalist_tonic', name: '隨行草藥調和', assistanceType: 'support_heal', bonusValue: 20, durationTicks: 3 }
-              ]
-            }
-          }
-        ],
-        bonusReward: { silver: 350, exp: 180, reputation: 3 }
-      },
-      {
-        id: 'choice_in00015_cau',
-        title: '[保守: 離開]',
-        description: '不入泥潭，繞道離開。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '繞道脫離',
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
     id: 'IN00016',
     canonicalId: 'IN00016',
     title: '[荒漠奪礦的野盜傭兵]',
@@ -940,115 +656,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
         replacementPhases: [
           {
             phaseName: '徑直離開',
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'IN00018',
-    canonicalId: 'IN00018',
-    title: '[廢棄瓦斯管線爆裂]',
-    archetype: 'HAZARD',
-    displayTier: 'beast',
-    trueTier: 'beast',
-    description: '黑市排氣管道中的鐵管鏽穿斷裂，刺鼻刺眼的易燃氣體洶湧噴出，通道被劇毒白霧填滿，任何火星都可能引發毀滅殉爆。冒險涉毒擰死閥門將受腐蝕毒傷但可獲獎賞，熄火摸黑繞行則免於爆燃但通道昏暗受阻。',
-    applicableRegions: ['TW01005', 'region_sewers'],
-    applicableCommissionRanks: ['D', 'C', 'B'],
-    applicableCommissionTypes: ['exploration'],
-    weightBias: {
-      marks: { labor: 1.6, endur: 1.4 }
-    },
-    choices: [
-      {
-        id: 'choice_in00018_agg',
-        title: '[積極: 搶修]',
-        description: '強行突入毒霧，擰死閥門。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '閥門搶修',
-            phaseType: 'mission',
-            ticks: 2,
-            tokens: {
-              injectedAttachments: ['decay']
-            }
-          }
-        ],
-        bonusReward: { silver: 350, exp: 150, reputation: 2 }
-      },
-      {
-        id: 'choice_in00018_cau',
-        title: '[保守: 繞行]',
-        description: '熄滅火源，摸黑繞道前進。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '盲目跋涉',
-            phaseType: 'move',
-            ticks: 2,
-            tokens: {
-              injectedAttachments: ['darkness']
-            }
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'IN00019',
-    canonicalId: 'IN00019',
-    title: '[食人藤纏繞的巡林木車]',
-    archetype: 'RESCUE',
-    displayTier: 'beast',
-    trueTier: 'beast',
-    description: '古樹斜坡下一輛巡林糧車側翻，密密麻麻的帶刺食人藤正像蟒蛇般死死絞緊車身，車夫雙腿被藤蔓纏住發出悽厲慘叫。迎戰藤核強行救援需承受倒刺毒素但可保全糧車，若規避險情直接離開則人員安全脫險但放棄車輛物資。',
-    applicableRegions: ['TW01004', 'region_forest'],
-    applicableCommissionRanks: ['D', 'C', 'B'],
-    applicableCommissionTypes: ['exploration', 'gathering'],
-    weightBias: {
-      marks: { might: 1.5, mercy: 1.5 }
-    },
-    choices: [
-      {
-        id: 'choice_in00019_agg',
-        title: '[積極: 援救]',
-        description: '斬殺食人藤核，保全車伕與物資。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '藤蔓死鬥',
-            phaseType: 'battle',
-            ticks: 2,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO32001', name: '食人藤核', currentHp: 260, isPreemptive: true, isPursuing: false }
-              ],
-              protectedEntity: {
-                id: 'prot_supply_wagon',
-                name: '巡林補給木車',
-                currentHp: 120,
-                maxHp: 120,
-                actionSpeedAg: 30,
-                behaviorType: 'defensive'
-              },
-              injectedAttachments: ['poison']
-            }
-          }
-        ],
-        bonusReward: { silver: 450, exp: 220, reputation: 3 }
-      },
-      {
-        id: 'choice_in00019_cau',
-        title: '[保守: 離開]',
-        description: '避開危險藤蔓，直接撤出。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '避險離開',
             phaseType: 'move',
             ticks: 1,
             tokens: {}
@@ -1171,68 +778,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     ]
   },
   {
-    id: 'IN00022',
-    canonicalId: 'IN00022',
-    title: '[泥濘路坎的破板車]',
-    archetype: 'RESCUE',
-    displayTier: 'insect',
-    trueTier: 'insect',
-    description: '暴雨將土路泡成泥窪，老農運菜的雙輪車深陷泥坎車軸斷裂。兩隻肚子乾癟的野狗圍著車板狂吠撲咬，爪子直掏蜷縮在車底的老農。突前拔刀斬狗可解救老農獲贈乾糧但靴灌厚泥，若大聲呼喝驚退野狗則無損離開。',
-    applicableRegions: ['TW01001', 'region_plains'],
-    applicableCommissionRanks: ['F', 'E'],
-    applicableCommissionTypes: ['exploration', 'transport'],
-    weightBias: {
-      marks: { mercy: 1.5, labor: 1.2 }
-    },
-    choices: [
-      {
-        id: 'choice_in00022_agg',
-        title: '[積極: 援救]',
-        description: '拔刀斬殺野狗，解救老農。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '泥坎解圍',
-            phaseType: 'battle',
-            ticks: 1,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO11002', name: '竊狗', currentHp: 90, isPreemptive: false, isPursuing: false }
-              ],
-              protectedEntity: {
-                id: 'vegetable_farmer',
-                name: '送菜老農',
-                currentHp: 60,
-                maxHp: 60,
-                actionIntervalTicks: 2,
-                actionType: 'coward_flee'
-              },
-              resources: [
-                { itemCanonicalId: 'CS11001', name: '胡蘿蔔乾口糧', sellPrice: 30 }
-              ],
-              injectedAttachments: ['slow']
-            }
-          }
-        ],
-        bonusReward: { silver: 90, exp: 45, reputation: 1 }
-      },
-      {
-        id: 'choice_in00022_cau',
-        title: '[保守: 喝退]',
-        description: '大聲呼喝驚退野狗，直接離開。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '路旁戒備',
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
     id: 'IN00023',
     canonicalId: 'IN00023',
     title: '[退役斥候的篝火殘煙]',
@@ -1276,53 +821,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
             phaseName: '平原常規推進',
             phaseType: 'move',
             ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'IN00024',
-    canonicalId: 'IN00024',
-    title: '[驟雨沖垮的石板溝]',
-    archetype: 'HAZARD',
-    displayTier: 'insect',
-    trueTier: 'insect',
-    description: '午後暴雨將原本乾涸的引水渠沖成齊腰深的泥石急流，青石板橋徹底斷裂，爛泥枯枝將唯一的路口封得嚴嚴實實。結繩強渡急流可保全行進時間但受濁水滯步，沿溝上溯尋石埂繞道則乾燥穩健但耗時延長。',
-    applicableRegions: ['TW01001', 'region_plains'],
-    applicableCommissionRanks: ['F', 'E', 'D'],
-    applicableCommissionTypes: ['exploration', 'transport'],
-    weightBias: {
-      marks: { endur: 1.4 }
-    },
-    choices: [
-      {
-        id: 'choice_in00024_agg',
-        title: '[積極: 強渡]',
-        description: '結繩涉水，強渡急流。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '結繩強渡',
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {
-              injectedAttachments: ['slow']
-            }
-          }
-        ]
-      },
-      {
-        id: 'choice_in00024_cau',
-        title: '[保守: 繞行]',
-        description: '沿渠上溯，尋找窄口過水。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '上溯尋渡',
-            phaseType: 'move',
-            ticks: 2,
             tokens: {}
           }
         ]
@@ -1390,6 +888,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     canonicalId: 'IN00026',
     title: '[鑿岩坑道的拾荒矮人]',
     archetype: 'DISCOVERY',
+    untriggerableReason: '礦坑地區委託尚未實裝，現行地區池無法觸發。',
     displayTier: 'beast',
     trueTier: 'beast',
     description: '廢棄採礦面裡一名滿身煤灰的矮人正瘋狂掄鎬偷掘錫礦，頂棚的盲眼蝙蝠被金屬撞擊聲激怒，尖叫著撲向兩撥人馬。正面拔刀制伏毒蝠驅散矮人可獨佔富礦但受黑霧遮目，若不作糾纏直接離開則相安無事。',
@@ -1440,72 +939,11 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     ]
   },
   {
-    id: 'IN00027',
-    canonicalId: 'IN00027',
-    title: '[被繭化的採礦老工]',
-    archetype: 'RESCUE',
-    displayTier: 'beast',
-    trueTier: 'beast',
-    description: '豎井絞盤旁的樑木下吊著一人多高的白色絲繭，老工在繭內微弱抽搐。兩隻黑斑地穴蜘蛛正順著絲線下滑，尖牙滴著消化黏液。射絲撲救可救下採礦老工獲取礦道指引但受濺射毒傷，若不作涉足直接撤離則保全自身。',
-    applicableRegions: ['TW01002', 'region_mines'],
-    applicableCommissionRanks: ['D', 'C', 'B', 'A'],
-    applicableCommissionTypes: ['exploration', 'subjugation', 'rescue'],
-    weightBias: {
-      marks: { mercy: 1.6, aware: 1.3 }
-    },
-    choices: [
-      {
-        id: 'choice_in00027_agg',
-        title: '[積極: 援救]',
-        description: '斬斷蛛絲接下老工，迎擊毒蛛。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '懸絲接人',
-            phaseType: 'battle',
-            ticks: 2,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO26001', name: '巨蜘蛛', currentHp: 320, isPreemptive: true, isPursuing: false }
-              ],
-              protectedEntity: {
-                id: 'old_miner',
-                name: '採礦老工',
-                currentHp: 50,
-                maxHp: 50,
-                actionIntervalTicks: 3,
-                actionType: 'coward_flee'
-              },
-              helperTokens: [
-                { id: 'miner_guide', name: '老工指路', assistanceType: 'scout_reveal', bonusValue: 2, durationTicks: 2 }
-              ],
-              injectedAttachments: ['poison']
-            }
-          }
-        ],
-        bonusReward: { silver: 400, exp: 220, reputation: 3 }
-      },
-      {
-        id: 'choice_in00027_cau',
-        title: '[保守: 離開]',
-        description: '不入蛛巢，直接撤離豎井。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '避險撤離',
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
     id: 'IN00028',
     canonicalId: 'IN00028',
     title: '[晶石深處的白卵母巢]',
     archetype: 'AMBUSH',
+    untriggerableReason: '礦坑地區委託尚未實裝，現行地區池無法觸發。',
     displayTier: 'beast',
     trueTier: 'dragon',
     isDeceptiveTrap: true,
@@ -1607,59 +1045,6 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
             phaseType: 'move',
             ticks: 2,
             tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'IN00030',
-    canonicalId: 'IN00030',
-    title: '[地陷沙渦與翻騰沙蟲]',
-    archetype: 'HAZARD',
-    displayTier: 'dragon',
-    trueTier: 'dragon',
-    description: '腳下沙丘突發劇烈崩塌形成數十丈寬的流沙漏斗，一頭磨碾般粗壯的深淵巨沙蟲自地底翻江倒海衝出，巨口吞噬整座沙谷。在流沙中逆向迎戰必遭巨口吞噬，即便斬斷馱負死命逃向硬石崖，後衛仍將承受沙浪重擊與防禦崩解。',
-    applicableRegions: ['TW01003', 'region_desert'],
-    applicableCommissionRanks: ['B', 'A', 'S'],
-    applicableCommissionTypes: ['exploration', 'subjugation'],
-    weightBias: {
-      marks: { might: 2.0, endur: 2.0 }
-    },
-    choices: [
-      {
-        id: 'choice_in00030_agg',
-        title: '[積極: 迎戰]',
-        description: '逆向衝擊沙蟲，死戰迎敵。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseName: '天災沙葬',
-            phaseType: 'battle',
-            ticks: 3,
-            tokens: {
-              monsters: [
-                { monsterCanonicalId: 'MO22004', name: '深淵霸主沙蟲', currentHp: 2200, isPreemptive: true, isPursuing: true }
-              ],
-              injectedAttachments: ['vulnerable', 'slow']
-            }
-          }
-        ],
-        bonusReward: { silver: 3000, exp: 1500, reputation: 12 }
-      },
-      {
-        id: 'choice_in00030_cau',
-        title: '[保守: 撤退]',
-        description: '全員輕裝狂奔，撤向硬石崖。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseName: '狂沙死逃',
-            phaseType: 'move',
-            ticks: 2,
-            tokens: {
-              injectedAttachments: ['vulnerable']
-            }
           }
         ]
       }
@@ -1783,7 +1168,7 @@ export const LEGACY_PROTOTYPE_INCIDENTS: MasterIncident[] = [
     id: 'inc_extra_vein',
     canonicalId: 'IN00002',
     title: '[裂隙礦脈]',
-    archetype: 'resource',
+    archetype: 'DISCOVERY',
     description: '岩壁裂隙中探明裂隙礦脈。',
     applicableRegions: ['region_outskirts', 'region_sewers', 'TW01005'],
     applicableCommissionTypes: ['gathering', 'exploration'],
@@ -1837,7 +1222,7 @@ export const LEGACY_PROTOTYPE_INCIDENTS: MasterIncident[] = [
     id: 'inc_beast_pack',
     canonicalId: 'IN00005',
     title: '[魔物截道]',
-    archetype: 'monster',
+    archetype: 'AMBUSH',
     description: '前方路口遭遇狂暴野獸群截斷通道。',
     applicableRegions: ['region_outskirts', 'region_desert', 'TW01003'],
     applicableCommissionTypes: ['subjugation', 'gathering', 'exploration'],
@@ -1882,109 +1267,6 @@ export const LEGACY_PROTOTYPE_INCIDENTS: MasterIncident[] = [
           {
             phaseType: 'move',
             ticks: 2,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'inc_wounded_scout',
-    canonicalId: 'IN00010',
-    title: '[負傷的斥候]',
-    archetype: 'RESCUE',
-    description: '灌木叢中發現一名重傷昏迷的斥候。',
-    applicableRegions: ['region_outskirts', 'region_forest', 'TW01004'],
-    applicableCommissionTypes: ['exploration', 'gathering'],
-    weightBias: {
-      marks: { mercy: 2.0, aware: 1.5 }
-    },
-    choices: [
-      {
-        id: 'choice_scout_heal',
-        title: '[急救並護送]',
-        description: '使用藥品進行急救並護送回營地。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseType: 'mission',
-            ticks: 2,
-            tokens: {}
-          },
-          {
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ],
-        newPrimaryGoal: {
-          description: '護送斥候生還',
-          demandKey: 'npc_scout_rescued',
-          requiredCount: 1,
-          rewardSilver: 400,
-          rewardExp: 200
-        }
-      },
-      {
-        id: 'choice_scout_leave',
-        title: '[簡易包紮離去]',
-        description: '留下少量繃帶後繼續執行委託。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {}
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'inc_toxic_bog',
-    canonicalId: 'IN00008',
-    title: '[毒瘴泥沼]',
-    archetype: 'environment',
-    description: '前方必經之路化為毒瘴瀰漫的泥濘沼澤。',
-    applicableRegions: ['region_sewers', 'region_forest', 'TW01005'],
-    applicableCommissionTypes: ['exploration', 'subjugation'],
-    weightBias: {
-      marks: { endur: 1.5 },
-      attachments: { poison: 2.0 }
-    },
-    choices: [
-      {
-        id: 'choice_bog_wade',
-        title: '[涉水強渡]',
-        description: '頂著毒瘴強行通過沼澤。',
-        stance: 'AGGRESSIVE',
-        replacementPhases: [
-          {
-            phaseType: 'move',
-            ticks: 1,
-            tokens: {
-              environments: [
-                {
-                  id: 'env_toxic_bog',
-                  name: '毒瘴泥沼',
-                  effectType: 'attachment',
-                  effectValue: 1,
-                  injectedAttachments: ['poison']
-                }
-              ]
-            }
-          }
-        ]
-      },
-      {
-        id: 'choice_bog_detour',
-        title: '[大範圍繞道]',
-        description: '多耗費時間尋找高地乾燥路徑。',
-        stance: 'CAUTIOUS',
-        replacementPhases: [
-          {
-            phaseType: 'move',
-            ticks: 3,
             tokens: {}
           }
         ]
