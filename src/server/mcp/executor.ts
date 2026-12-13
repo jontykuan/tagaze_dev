@@ -62,18 +62,6 @@ const GAME_ACT_ALLOWED_ACTIONS = [
   'choose:1', 'choose:2'
 ];
 
-/** 舊 MCP 設施舊稱 -> 設施主檔 id（對照 src/data/facilitiesAndNpcs.ts 設施名）。 */
-const FACILITY_SLUG_MAP: Record<string, string> = {
-  blacksmith: 'FC00103',
-  tavern: 'FC00102',
-  training_ground: 'FC00104',
-  infirmary: 'FC00101',
-  noble_mansion: 'FC00107',
-  sewer_entrance: 'sewer_entrance',
-  pigeon_hideout: 'FC00111',
-  sanctuary: 'FC00108'
-};
-
 const NOTES_MAX_LENGTH = 16384;
 const AGENT_NOTES_KEY = 'agentNotes';
 
@@ -174,9 +162,8 @@ function buildSnapshot(char: StoredCharacter): Record<string, unknown> {
 }
 
 function resolveFacility(facilityId: string) {
-  const mapped = FACILITY_SLUG_MAP[facilityId] ?? facilityId;
   return (
-    SEEDED_FACILITIES.find((f) => f.id === mapped || f.id === facilityId) ??
+    SEEDED_FACILITIES.find((f) => f.id === facilityId || f.legacyId === facilityId) ??
     SEEDED_FACILITIES.find((f) => f.name === facilityId)
   );
 }
