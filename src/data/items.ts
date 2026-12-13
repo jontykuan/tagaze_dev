@@ -47,6 +47,7 @@ export interface MasterItem {
   advancedModifiers?: {
     hitBonus?: number;
     critBonus?: number;
+    critDamageBonus?: number;
     fleeBonus?: number;
     maxHpBonus?: number;
     maxSpBonus?: number;
