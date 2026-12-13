@@ -57,6 +57,8 @@ export interface MasterCommission {
 export const SEEDED_COMMISSIONS: MasterCommission[] = [
   {
     id: 'CM40001',
+    types: ['rescue'],
+    allowRandomIncidents: false,
     title: '緊急緊急！希魯魯大救援！',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -111,6 +113,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40002',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '安迦羅地下渠 (暗溝)：溝鼠與淤泥清理',
     regionId: 'ankala_sewers',
     rank: 'D',
@@ -154,6 +158,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40003',
+    types: ['gathering'],
+    allowRandomIncidents: false,
     title: '薄霧森林：魔力結晶採集',
     regionId: 'mist_forest',
     rank: 'D',
@@ -196,6 +202,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40004',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '提美亞拉沙漠：風蝕蠍群討伐',
     regionId: 'timeyara_desert',
     rank: 'C',
@@ -209,6 +217,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // Chapter 1 Main CommissionSession Commissions
   {
     id: 'CM40006',
+    types: ['exploration'],
+    allowRandomIncidents: false,
     title: '失蹤商隊調查',
     regionId: 'timeyara_desert',
     rank: 'E',
@@ -221,6 +231,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40007',
+    types: ['exploration'],
+    allowRandomIncidents: false,
     title: '異常魔力之源',
     regionId: 'mist_forest',
     rank: 'E',
@@ -233,6 +245,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40101',
+    types: ['rescue'],
+    allowRandomIncidents: false,
     title: '飛沙走石！沙漠大搜救',
     regionId: 'timeyara_desert',
     rank: 'D',
@@ -309,6 +323,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40102',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '饒不了你！偷偷摸摸大作戰',
     regionId: 'mist_forest',
     rank: 'D',
@@ -399,6 +415,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // =============================================================
   {
     id: 'CM40201',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '平原初階甘草與碎石採集',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -417,6 +435,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40202',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '城外防務原木應急伐採',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -435,6 +455,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40203',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '暗渠廢棄鐵屑與黏液打撈',
     regionId: 'ankala_sewers',
     rank: 'D',
@@ -453,6 +475,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40204',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '農莊外圍野豬群清剿',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -471,6 +495,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40205',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '暗渠工蟻巢穴與巨顎兵蟻肅清',
     regionId: 'ankala_sewers',
     rank: 'D',
@@ -489,6 +515,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40206',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '下水渠深處毒蝠與地精掃蕩',
     regionId: 'ankala_sewers',
     rank: 'D',
@@ -507,6 +535,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40207',
+    types: ['transport'],
+    allowRandomIncidents: true,
     title: '醫護所見習採藥隊伍護衛',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -525,6 +555,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40208',
+    types: ['transport'],
+    allowRandomIncidents: true,
     title: '鍛造鋪礦石運輸車隊護衛',
     regionId: 'ankala_plains',
     rank: 'D',
@@ -547,6 +579,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // =============================================================
   {
     id: 'CM40209',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '喀喀里希湖畔水草採集',
     regionId: 'sios_oasis',
     rank: 'E',
@@ -565,6 +599,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40210',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '綠洲深處純淨水源汲取',
     regionId: 'sios_oasis',
     rank: 'D',
@@ -583,6 +619,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40211',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '乾旱沙丘仙人掌肉蒐集',
     regionId: 'timeyara_desert',
     rank: 'D',
@@ -601,6 +639,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40212',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '湖畔青鉗蟹與水鳥討伐',
     regionId: 'sios_oasis',
     rank: 'E',
@@ -619,6 +659,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40213',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '流沙黑蠍群與劇毒毒蛇清剿',
     regionId: 'timeyara_desert',
     rank: 'D',
@@ -637,6 +679,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40214',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '狂沙深處巨型沙蟲獵殺',
     regionId: 'timeyara_desert',
     rank: 'C',
@@ -655,6 +699,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40215',
+    types: ['transport'],
+    allowRandomIncidents: false,
     title: '綠洲捕魚工夜間作業護衛',
     regionId: 'sios_oasis',
     rank: 'E',
@@ -673,6 +719,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40216',
+    types: ['transport'],
+    allowRandomIncidents: false,
     title: '哈奇商行沙行駱駝商隊護衛',
     regionId: 'timeyara_desert',
     rank: 'D',
@@ -695,6 +743,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // =============================================================
   {
     id: 'CM40217',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '巨木林蔭硬木與菌菇採集',
     regionId: 'mist_forest',
     rank: 'E',
@@ -713,6 +763,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40218',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '發光樹皮與古木魔晶採集',
     regionId: 'mist_forest',
     rank: 'D',
@@ -731,6 +783,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40219',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '密林深處解毒草與藤蔓採掘',
     regionId: 'mist_forest',
     rank: 'D',
@@ -749,6 +803,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40220',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '林冠赤針蜂窩剿滅',
     regionId: 'mist_forest',
     rank: 'E',
@@ -767,6 +823,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40221',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '食人藤蔓與穴居蜘蛛巢穴拔除',
     regionId: 'mist_forest',
     rank: 'D',
@@ -785,6 +843,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40222',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '密林幽靈狼群與暴熊討伐',
     regionId: 'mist_forest',
     rank: 'C',
@@ -803,6 +863,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40223',
+    types: ['transport'],
+    allowRandomIncidents: true,
     title: '巡林草藥師深林勘查護衛',
     regionId: 'mist_forest',
     rank: 'E',
@@ -821,6 +883,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40224',
+    types: ['transport'],
+    allowRandomIncidents: true,
     title: '巨木鍛造所原木運載隊護衛',
     regionId: 'mist_forest',
     rank: 'D',
@@ -841,6 +905,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // Kaidra Sidequest Special Commission (Private Party / Friends Only)
   {
     id: 'CM40301',
+    types: ['transport'],
+    allowRandomIncidents: false,
     title: '護衛被誤解的藥草師至沙漠中心',
     regionId: 'howling_canyon',
     rank: 'D',
@@ -864,6 +930,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // Tier 1: Rank F (2 Members | 4 Ticks: 1 -> 2 -> 1 | Rep: 0)
   {
     id: 'CM40401',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '菜園大危機！拔胡蘿蔔還是拔田鼠？',
     regionId: 'ankala_plains',
     rank: 'F',
@@ -911,6 +979,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40402',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '火候不夠！替鐵匠鋪收集木炭原料',
     regionId: 'ankala_plains',
     rank: 'F',
@@ -958,6 +1028,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40403',
+    types: ['transport'],
+    allowRandomIncidents: true,
     title: '路面平整！護衛市政修理工',
     regionId: 'ankala_plains',
     rank: 'F',
@@ -1005,6 +1077,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // Tier 2: Rank E (3 Members | 6 Ticks: 2 -> 2 -> 2 | Rep: 1)
   {
     id: 'CM40404',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '驅逐不速之客！幼野豬討伐',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -1054,6 +1128,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40405',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '花海中的麻煩小蟲！',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -1102,6 +1178,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40406',
+    types: ['transport'],
+    allowRandomIncidents: true,
     title: '顛簸麥浪！護送滿載小麥的搖晃牛車',
     regionId: 'ankala_plains',
     rank: 'E',
@@ -1154,6 +1232,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   // Tier 3: Rank D (3~4 Members | 6 Ticks: 2 -> 2 -> 2 | Rep: 2)
   {
     id: 'CM40407',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
     title: '黏糊糊派對！這裡好臭我聽不見',
     regionId: 'ankala_sewers',
     rank: 'D',
@@ -1204,6 +1284,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40408',
+    types: ['gathering'],
+    allowRandomIncidents: true,
     title: '漆黑中的閃光！小心陰暗潮濕爬行者',
     regionId: 'ankala_sewers',
     rank: 'D',
@@ -1254,6 +1336,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40409',
+    types: ['exploration'],
+    allowRandomIncidents: true,
     title: '人口調查！地下世界的居民',
     regionId: 'ankala_sewers',
     rank: 'D',
@@ -1304,6 +1388,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
     ]  },
   {
     id: 'CM40302',
+    types: ['transport'],
+    allowRandomIncidents: false,
     title: '安迦羅平原衛兵護衛',
     regionId: 'ankala_plains',
     rank: 'D',
@@ -1323,6 +1409,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40303',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '黑吃黑吃黑',
     regionId: 'timeyara_desert',
     rank: 'C',
@@ -1346,6 +1434,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40304',
+    types: ['subjugation'],
+    allowRandomIncidents: false,
     title: '訓練場決鬥',
     regionId: 'ankala_city',
     rank: 'C',
@@ -1367,6 +1457,8 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
   },
   {
     id: 'CM40305',
+    types: ['transport'],
+    allowRandomIncidents: false,
     title: '暗渠穿行護衛',
     regionId: 'ankala_sewers',
     rank: 'C',
