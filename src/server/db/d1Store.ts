@@ -2,6 +2,7 @@
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply, UserAccount } from './fileDb';
 import { OFFICIAL_TUTORIAL_POSTS } from '../../data/forumTutorials';
 import type { Party } from '../../domain/mission/types';
+import type { SsoConsumeResult } from '../../domain/auth/ssoTicketService';
 
 /**
  * D1Store (A 案第 4 步：持久化抽換)
@@ -349,10 +350,10 @@ export class D1Store {
     if (opts?.recruitmentMode !== undefined) party.rule.type = opts.recruitmentMode as Party['rule']['type'];
     await this.db
       .prepare(
-        `INSERT INTO "Party" ("id", "leaderId", "destination", "status", "captainDominantBias", "governanceMode", "maxMembers", "recruitmentMode", "isReady", "divisionVersion", "ruleJson", "membersJson", "pendingApplicantsJson", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO "Party" ("id", "leaderId", "destination", "commissionId", "status", "captainDominantBias", "governanceMode", "maxMembers", "recruitmentMode", "isReady", "divisionVersion", "ruleJson", "membersJson", "pendingApplicantsJson", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
-        party.id, party.leaderId, party.destination, party.status,
+        party.id, party.leaderId, party.destination, party.commissionId ?? null, party.status,
         opts?.captainDominantBias === 'AGGRESSIVE' ? 'AGGRESSIVE' : 'CAUTIOUS',
         opts?.governanceMode === 'captain_dictate' ? 'captain_dictate' : 'party_vote',
         opts?.maxMembers ?? party.rule.maxMembers ?? 8,
@@ -494,7 +495,8 @@ export class D1Store {
    */
   public async closeRecruitment(
     partyId: string,
-    leaderId: string
+    leaderId: string,
+    minMembers = 2
   ): Promise<{ party: Party; isReady: boolean; maxMembers: number }> {
     await this.checkLastMemberWaitTimeout(partyId);
     const party = await this.getPartyById(partyId);
@@ -507,8 +509,8 @@ export class D1Store {
     if (party.status !== 'recruiting') {
       throw new Error(`Party is not recruiting (status: ${party.status})`);
     }
-    if (party.members.length < 2) {
-      throw new Error('Party must have at least 2 members to close recruitment');
+    if (party.members.length < minMembers) {
+      throw new Error(`Party must have at least ${minMembers} members to close recruitment`);
     }
     party.rule.maxMembers = party.members.length;
     await this.saveParty(party);
@@ -846,10 +848,10 @@ export class D1Store {
   public async saveParty(party: Party): Promise<void> {
     await this.db
       .prepare(
-        `UPDATE "Party" SET "leaderId" = ?, "destination" = ?, "status" = ?, "ruleJson" = ?, "membersJson" = ?, "pendingApplicantsJson" = ?, "updatedAt" = ? WHERE "id" = ?`
+        `UPDATE "Party" SET "leaderId" = ?, "destination" = ?, "commissionId" = ?, "status" = ?, "ruleJson" = ?, "membersJson" = ?, "pendingApplicantsJson" = ?, "updatedAt" = ? WHERE "id" = ?`
       )
       .bind(
-        party.leaderId, party.destination, party.status, JSON.stringify(party.rule),
+        party.leaderId, party.destination, party.commissionId ?? null, party.status, JSON.stringify(party.rule),
         JSON.stringify(party.members), JSON.stringify(party.pendingApplicants ?? []),
         new Date().toISOString(), party.id
       )
@@ -1247,6 +1249,41 @@ export class D1Store {
     return parties.find((p) => p.members.some((m) => m.characterId === characterId));
   }
 
+  // --- SSO Ticket Operations ---
+
+  public async createSsoTicket(
+    userId: string,
+    characterId: string,
+    ttlMs = 5 * 60 * 1000,
+    now = Date.now()
+  ): Promise<string> {
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const ticket = `sso_${token}`;
+    const expiresAt = new Date(now + ttlMs).toISOString();
+    await this.db
+      .prepare('INSERT INTO "SsoTicket" ("ticket", "userId", "characterId", "expiresAt") VALUES (?, ?, ?, ?)')
+      .bind(ticket, userId, characterId, expiresAt)
+      .run();
+    return ticket;
+  }
+
+  public async consumeSsoTicket(ticket: string, now = Date.now()): Promise<SsoConsumeResult> {
+    const row = await this.db
+      .prepare('DELETE FROM "SsoTicket" WHERE "ticket" = ? RETURNING "ticket", "userId", "characterId", "expiresAt"')
+      .bind(ticket)
+      .first<SsoTicketRow>();
+    if (!row) {
+      return { valid: false, reason: 'NOT_FOUND' };
+    }
+    const expiresAtMs = Date.parse(row.expiresAt);
+    if (!Number.isFinite(expiresAtMs) || now > expiresAtMs) {
+      return { valid: false, reason: 'EXPIRED' };
+    }
+    return { valid: true, userId: row.userId, characterId: row.characterId };
+  }
+
   // --- Row mapping ---
 
   private async toUserAccount(row: UserRow): Promise<UserAccount> {
@@ -1313,6 +1350,13 @@ interface UserRow {
   email: string;
   passwordHash: string;
   createdAt: string;
+}
+
+interface SsoTicketRow {
+  ticket: string;
+  userId: string;
+  characterId: string;
+  expiresAt: string;
 }
 
 interface CharacterRow {
@@ -1548,6 +1592,7 @@ interface PartyRow {
   id: string;
   leaderId: string;
   destination: string;
+  commissionId: string | null;
   status: string;
   captainDominantBias: string;
   governanceMode: string;
@@ -1570,6 +1615,7 @@ function toParty(row: PartyRow): Party {
     id: row.id,
     leaderId: row.leaderId,
     destination: row.destination,
+    commissionId: row.commissionId ?? undefined,
     status: row.status as Party['status'],
     rule: JSON.parse(row.ruleJson) as Party['rule'],
     members: JSON.parse(row.membersJson) as Party['members'],

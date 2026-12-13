@@ -34,6 +34,7 @@ export class PartySlice {
   public partyState: PartyState = 'none';
   public partyRole: PartyRole = null;
   public currentPartyId: string | null = null;
+  public currentCommissionId: string | null = null;
   public restUntil: number | null = null;
   public availableCommissions: Commission[] = [...SEEDED_COMMISSIONS];
   public completedCommissionIds: string[] = [];
@@ -69,7 +70,12 @@ export class PartySlice {
   }
 
   public createParty(commissionId: string, ..._rest: any[]) {
-    const comm = this.availableCommissions.find(c => c.id === commissionId) || this.availableCommissions[0];
+    const comm = this.availableCommissions.find(c => c.id === commissionId);
+    if (!comm) {
+      this.logSystemEventFn('[錯誤] COMMISSION_NOT_SELECTED: 找不到指定的委託任務。', 'party');
+      return;
+    }
+    this.currentCommissionId = comm.id;
     this.setPartyState('lobby', 'captain', `party_${Date.now()}`);
     this.setActiveChannelFn('party');
     this.logSystemEventFn(`[委託] [${comm?.title || '委託任務'}] 已承接，請進行隊伍設定。`, 'party');
@@ -100,10 +106,38 @@ export class PartySlice {
   }
 
   public leaveParty() {
+    this.currentCommissionId = null;
     this.setPartyState('none', null, null);
     this.commissionSession = null;
     this.commissionSessionSettlement = null;
     this.notifyFn();
+  }
+
+  private resolveStartCommissionParams(
+    arg1: any,
+    arg2?: any,
+    arg3?: any,
+    arg4?: any,
+    arg5?: any
+  ) {
+    const defaultActions: Record<number, string[]> = { 1: ['搜索'], 2: ['戰鬥'], 3: ['搜索'] };
+    const isCommObj = arg1 && typeof arg1 === 'object' && ('title' in arg1 || 'rewardSilver' in arg1);
+    if (isCommObj) {
+      return {
+        questId: (arg1.id || this.currentCommissionId) as string | null,
+        character: arg2 as Character,
+        learnedSkills: (arg3 || []) as string[],
+        playerConfiguredActions: arg4 || defaultActions,
+        playerPosition: (arg5 || 'vanguard') as PartyPosition
+      };
+    }
+    return {
+      questId: (typeof arg3 === 'string' && arg3.trim()) ? arg3 : this.currentCommissionId,
+      character: arg1 as Character,
+      learnedSkills: (arg2 || []) as string[],
+      playerConfiguredActions: arg4 || defaultActions,
+      playerPosition: (arg5 || 'vanguard') as PartyPosition
+    };
   }
 
   public startCommission(
@@ -113,32 +147,25 @@ export class PartySlice {
     arg4?: any,
     arg5?: any
   ) {
-    let character: Character;
-    let learnedSkills: string[] = [];
-    let questId: string = 'CM40001';
-    let playerConfiguredActions: Record<number, string[]> = { 1: ['搜索'], 2: ['戰鬥'], 3: ['搜索'] };
-    let playerPosition: PartyPosition = 'vanguard';
+    const {
+      questId,
+      character,
+      learnedSkills,
+      playerConfiguredActions,
+      playerPosition
+    } = this.resolveStartCommissionParams(arg1, arg2, arg3, arg4, arg5);
 
-    if (arg1 && typeof arg1 === 'object' && ('title' in arg1 || 'rewardSilver' in arg1)) {
-      questId = arg1.id || 'CM40001';
-      character = arg2;
-      learnedSkills = arg3 || [];
-      playerConfiguredActions = arg4 || playerConfiguredActions;
-      playerPosition = arg5 || playerPosition;
-    } else {
-      character = arg1;
-      learnedSkills = arg2 || [];
-      questId = typeof arg3 === 'string' ? arg3 : 'CM40001';
-      playerConfiguredActions = arg4 || playerConfiguredActions;
-      playerPosition = arg5 || playerPosition;
-    }
     if (this.isResting()) {
       const mins = this.getRemainingRestMinutes();
       this.logSystemEventFn(`[委託] 隊伍全滅/委託挫敗休養中，尚需等待 ${mins} 分鐘才能再次出發。`, 'party');
-      return;
+      return { ok: false, error: 'PARTY_RESTING' };
+    }
+    const comm = questId ? this.availableCommissions.find(c => c.id === questId) : undefined;
+    if (!comm) {
+      this.logSystemEventFn('[錯誤] COMMISSION_NOT_SELECTED: 尚未選擇有效的委託任務。', 'party');
+      return { ok: false, error: 'COMMISSION_NOT_SELECTED' };
     }
     this.setPartyState('active', this.partyRole, this.currentPartyId);
-    const comm = this.availableCommissions.find(c => c.id === questId) || this.availableCommissions[0];
 
     const missionResult = UnifiedMissionEngine.executeCommission(
       comm,
@@ -173,8 +200,8 @@ export class PartySlice {
     }
 
     this.commissionSession = {
-      questId: comm?.id || 'CM40001',
-      questTitle: comm?.title || '委託任務進行中',
+      questId: comm.id,
+      questTitle: comm.title || '委託任務進行中',
       currentTick: 1,
       totalTicks,
       tokenPool: {
@@ -191,6 +218,7 @@ export class PartySlice {
 
     this.logSystemEventFn(`[委託] 第 1/${totalTicks} 時間帶 - 移動。`, 'party');
     this.notifyFn();
+    return { ok: true, questId: comm.id };
   }
 
   public accelerateCommissionWithCrystal(
@@ -274,6 +302,7 @@ export class PartySlice {
     this.partyState = 'none';
     this.partyRole = null;
     this.currentPartyId = null;
+    this.currentCommissionId = null;
     this.invitedFriends = [];
     this.commissionSession = null;
     this.commissionSessionSettlement = null;
@@ -330,6 +359,9 @@ export class PartySlice {
     this.partyState = 'none';
     this.partyRole = null;
     this.currentPartyId = null;
+    this.currentCommissionId = null;
+    this.restUntil = null;
+    this.availableCommissions = [...SEEDED_COMMISSIONS];
     this.completedCommissionIds = [];
     this.commissionSession = null;
     this.commissionSessionSettlement = null;

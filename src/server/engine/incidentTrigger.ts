@@ -129,6 +129,8 @@ function buildIncidentContext(input: IncidentEvaluationInput, triggeredIncidentC
     // 區域與類型皆原文傳入，不做詞彙對照（見模組頂部缺口 1、2）。
     regionId: commission.regionId ?? '',
     commissionType: commission.type ?? '',
+    commissionTypes: commission.types,
+    allowRandomIncidents: commission.allowRandomIncidents,
     currentTick: input.tick,
     totalTicks: input.totalTicks,
     currentMarks: input.currentMarks,
@@ -177,7 +179,12 @@ export async function evaluateIncidentAfterTick(
   }
 
   const context = buildIncidentContext(input, existing.length);
-  const candidates = filterApplicableIncidents(SEEDED_INCIDENTS, context.regionId, context.commissionType).length;
+  const candidates = filterApplicableIncidents(
+    SEEDED_INCIDENTS,
+    context.regionId,
+    context.commissionTypes ?? context.commissionType,
+    context.allowRandomIncidents ?? true
+  ).length;
   const evalResult = evaluateIncidentTrigger(context, SEEDED_INCIDENTS, input.roll);
 
   if (!evalResult.shouldTrigger || !evalResult.selectedIncident) {

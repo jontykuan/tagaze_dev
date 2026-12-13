@@ -93,11 +93,14 @@ function roleLabel(role: string): string {
  * 故目前回 undefined；對應表由後續資料層工作補。
  */
 export function findCommissionForDestination(
-  destination: string
+  destination: string,
+  commissionId?: string
 ): CommissionFitInput | undefined {
-  const found = SEEDED_COMMISSIONS.find(
-    (c) => c.id === destination || c.title === destination || (c as { location?: string }).location === destination || c.regionId === destination
-  );
+  const found =
+    (commissionId ? SEEDED_COMMISSIONS.find((c) => c.id === commissionId) : undefined) ??
+    SEEDED_COMMISSIONS.find(
+      (c) => c.id === destination || c.title === destination || (c as { location?: string }).location === destination || c.regionId === destination
+    );
   if (!found) return undefined;
   return {
     id: found.id,

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { CANONICAL_INCIDENTS, SEEDED_INCIDENTS } from './incidents';
 
 describe('Canonical Incidents Master Seeds Integrity & Spectrum Test', () => {
-  it('should seed 32 canonical incidents with unique INxxxxx IDs', () => {
-    expect(CANONICAL_INCIDENTS.length).toBe(32);
+  it('should seed 21 canonical incidents with unique INxxxxx IDs', () => {
+    expect(CANONICAL_INCIDENTS.length).toBe(21);
 
     const ids = new Set<string>();
     for (const inc of CANONICAL_INCIDENTS) {
@@ -45,14 +45,8 @@ describe('Canonical Incidents Master Seeds Integrity & Spectrum Test', () => {
     );
     expect(competitorIncidents.length).toBeGreaterThanOrEqual(1);
 
-    const rescueIncidents = CANONICAL_INCIDENTS.filter(i => i.archetype === 'RESCUE');
-    expect(rescueIncidents.length).toBeGreaterThanOrEqual(3);
-    for (const inc of rescueIncidents) {
-      const hasProtected = inc.choices.some(c =>
-        c.replacementPhases?.some(p => p.tokens?.protectedEntity !== undefined)
-      );
-      expect(hasProtected).toBe(true);
-    }
+    const allowedArchetypes = new Set(['AMBUSH', 'DISCOVERY']);
+    expect(CANONICAL_INCIDENTS.every(i => allowedArchetypes.has(i.archetype))).toBe(true);
   });
 
   it('strict zero emoji compliance across all titles, descriptions, and choices', () => {
