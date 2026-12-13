@@ -45,6 +45,29 @@ export const LOCALIZATION_DATABASE: Record<SupportedLocale, LocaleDictionary> = 
     'ui.language_zh': '繁體中文',
     'ui.language_en': 'English',
     'ui.resolve_vote': '結算多數決方針',
+
+    // Regions
+    'region.ankala_plains.name': '安迦羅平原',
+    'region.ankala_sewers.name': '安迦羅暗渠',
+    'region.mist_forest.name': '薄霧森林',
+    'region.timeyara_desert.name': '提米亞拉沙漠',
+    'region.sios_oasis.name': '希歐司綠洲',
+    'region.howling_canyon.name': '吼叫峽谷',
+    'region.ankala_city.name': '聖都安迦羅',
+
+    // Commission types
+    'commissionType.exploration': '探索',
+    'commissionType.gathering': '採集',
+    'commissionType.subjugation': '討伐',
+    'commissionType.transport': '護運',
+    'commissionType.rescue': '救援',
+
+    // Towns
+    'town.TW01001.name': '聖都安迦羅',
+    'town.TW01002.name': '下城區',
+    'town.TW01003.name': '希歐司綠洲',
+    'town.TW01004.name': '森之城寨祈魯雅',
+    'town.TW01005.name': '地下黑市',
   },
   en: {
     // Primary navigation tabs
@@ -86,6 +109,29 @@ export const LOCALIZATION_DATABASE: Record<SupportedLocale, LocaleDictionary> = 
     'ui.language_zh': '繁體中文',
     'ui.language_en': 'English',
     'ui.resolve_vote': 'Resolve Majority Vote',
+
+    // Regions
+    'region.ankala_plains.name': 'Ankala Plains',
+    'region.ankala_sewers.name': 'Ankala Sewers',
+    'region.mist_forest.name': 'Mist Forest',
+    'region.timeyara_desert.name': 'Timeyara Desert',
+    'region.sios_oasis.name': 'Sios Oasis',
+    'region.howling_canyon.name': 'Howling Canyon',
+    'region.ankala_city.name': 'Ankala City',
+
+    // Commission types
+    'commissionType.exploration': 'Exploration',
+    'commissionType.gathering': 'Gathering',
+    'commissionType.subjugation': 'Subjugation',
+    'commissionType.transport': 'Transport',
+    'commissionType.rescue': 'Rescue',
+
+    // Towns
+    'town.TW01001.name': 'Ankala City',
+    'town.TW01002.name': 'Lower District',
+    'town.TW01003.name': 'Sios Oasis',
+    'town.TW01004.name': 'Forest Stronghold Qiluya',
+    'town.TW01005.name': 'Underground Black Market',
   }
 };
 
