@@ -937,3 +937,11 @@ model McpCallLog {
   @@index([createdAt])
   @@index([toolName])
 }
+
+// 跨端 SSO 單次票券（取代行程內 Map，支援多 isolate 兌換與原子刪除）。
+model SsoTicket {
+  ticket      String @id
+  userId      String
+  characterId String
+  expiresAt   String
+}

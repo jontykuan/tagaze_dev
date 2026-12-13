@@ -2,6 +2,7 @@
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply, UserAccount } from './fileDb';
 import { OFFICIAL_TUTORIAL_POSTS } from '../../data/forumTutorials';
 import type { Party } from '../../domain/mission/types';
+import type { SsoConsumeResult } from '../../domain/auth/ssoTicketService';
 
 /**
  * D1Store (A 案第 4 步：持久化抽換)
@@ -1247,6 +1248,41 @@ export class D1Store {
     return parties.find((p) => p.members.some((m) => m.characterId === characterId));
   }
 
+  // --- SSO Ticket Operations ---
+
+  public async createSsoTicket(
+    userId: string,
+    characterId: string,
+    ttlMs = 5 * 60 * 1000,
+    now = Date.now()
+  ): Promise<string> {
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const ticket = `sso_${token}`;
+    const expiresAt = new Date(now + ttlMs).toISOString();
+    await this.db
+      .prepare('INSERT INTO "SsoTicket" ("ticket", "userId", "characterId", "expiresAt") VALUES (?, ?, ?, ?)')
+      .bind(ticket, userId, characterId, expiresAt)
+      .run();
+    return ticket;
+  }
+
+  public async consumeSsoTicket(ticket: string, now = Date.now()): Promise<SsoConsumeResult> {
+    const row = await this.db
+      .prepare('DELETE FROM "SsoTicket" WHERE "ticket" = ? RETURNING "ticket", "userId", "characterId", "expiresAt"')
+      .bind(ticket)
+      .first<SsoTicketRow>();
+    if (!row) {
+      return { valid: false, reason: 'NOT_FOUND' };
+    }
+    const expiresAtMs = Date.parse(row.expiresAt);
+    if (!Number.isFinite(expiresAtMs) || now > expiresAtMs) {
+      return { valid: false, reason: 'EXPIRED' };
+    }
+    return { valid: true, userId: row.userId, characterId: row.characterId };
+  }
+
   // --- Row mapping ---
 
   private async toUserAccount(row: UserRow): Promise<UserAccount> {
@@ -1313,6 +1349,13 @@ interface UserRow {
   email: string;
   passwordHash: string;
   createdAt: string;
+}
+
+interface SsoTicketRow {
+  ticket: string;
+  userId: string;
+  characterId: string;
+  expiresAt: string;
 }
 
 interface CharacterRow {
