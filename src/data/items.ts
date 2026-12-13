@@ -60,6 +60,13 @@ export interface MasterItem {
   };
   extraStat?: string;
   description: string;
+  auctionable?: boolean;
+  mailable?: boolean;
+  sellableToShop?: boolean;
+  droppable?: boolean;
+  storable?: boolean;
+  boundOnAcquire?: boolean;
+  acquisition?: 'any' | 'official_store_only';
 }
 
 export const SEEDED_ITEMS: MasterItem[] = [
@@ -3063,6 +3070,23 @@ export const SEEDED_ITEMS: MasterItem[] = [
     priceSilver: 100,
     weight: 2,
     description: '封裝黏油的陶瓶，投擲後附加易燃火傷。'
+  },
+  {
+    id: 'CS99001',
+    name: '海寧根之淚',
+    itemType: 'CONSUMABLE',
+    tier: 9,
+    priceSilver: 0,
+    sellPrice: 0,
+    weight: 0,
+    description: '用於轉生儀式的珍貴課金結晶。',
+    auctionable: false,
+    mailable: false,
+    sellableToShop: false,
+    droppable: false,
+    storable: true,
+    boundOnAcquire: true,
+    acquisition: 'official_store_only'
   }
 ];
 
