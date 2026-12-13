@@ -1,5 +1,8 @@
+import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
+import TestRenderer from 'react-test-renderer';
 import { terminalStore } from '../../../store/terminalStore';
+import { StatusSubTab } from '../menu/StatusSubTab';
 
 describe('Commission Settlement & EventLock Auto-Advancement Bugfixes', () => {
   beforeEach(() => {
@@ -8,7 +11,8 @@ describe('Commission Settlement & EventLock Auto-Advancement Bugfixes', () => {
 
   it('1. confirmCommissionSettlement properly ends commission, disbands party, deposits rewards, removes commission, and satisfies mission event lock', () => {
     terminalStore.character.silver = 100;
-    terminalStore.character.unallocatedExp = 50;
+    terminalStore.character.exp = 50;
+    delete (terminalStore.character as any).unallocatedExp;
     (terminalStore.character as any).reputation = 10;
     terminalStore.completedMissionsCount = 0;
 
@@ -37,7 +41,8 @@ describe('Commission Settlement & EventLock Auto-Advancement Bugfixes', () => {
 
     // 2. Rewards received
     expect(terminalStore.character.silver).toBe(100 + expectedSilver);
-    expect(terminalStore.character.unallocatedExp).toBe(50 + expectedExp);
+    expect(terminalStore.character.exp).toBe(50 + expectedExp);
+    expect(terminalStore.character.unallocatedExp).toBeUndefined();
     expect((terminalStore.character as any).reputation).toBe(10 + expectedRep);
 
     // 3. Commission removed from available list & marked completed
@@ -75,5 +80,39 @@ describe('Commission Settlement & EventLock Auto-Advancement Bugfixes', () => {
     terminalStore.equipGear(robe.id, 'bodyArmor');
 
     expect(terminalStore.currentStoryNodeIndex).toBe(3);
+  });
+
+  it('4. AC1: confirmCommissionSettlement accumulates EXP directly into character.exp and leaves unallocatedExp undefined', () => {
+    terminalStore.character.exp = 100;
+    delete (terminalStore.character as any).unallocatedExp;
+    expect(terminalStore.character.unallocatedExp).toBeUndefined();
+
+    terminalStore.startCommission('CM40001');
+    terminalStore.accelerateCommissionWithCrystal('concentrated');
+    terminalStore.commissionSessionSettlement!.rewardExp = 250;
+
+    terminalStore.confirmCommissionSettlement();
+
+    expect(terminalStore.character.exp).toBe(350);
+    expect(terminalStore.character.unallocatedExp).toBeUndefined();
+  });
+
+  it('5. AC2: StatusSubTab displays accumulated character.exp after settlement when totalStagedCost is 0', () => {
+    terminalStore.character.exp = 50;
+    expect(Object.keys(terminalStore.stagedStats).length).toBe(0);
+    delete (terminalStore.character as any).unallocatedExp;
+
+    terminalStore.startCommission('CM40001');
+    terminalStore.accelerateCommissionWithCrystal('concentrated');
+    terminalStore.commissionSessionSettlement!.rewardExp = 120;
+
+    terminalStore.confirmCommissionSettlement();
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    TestRenderer.act(() => {
+      renderer = TestRenderer.create(React.createElement(StatusSubTab));
+    });
+    const serialized = JSON.stringify(renderer.toJSON());
+    expect(serialized).toContain('"未分配經驗值 (EXP)：","170"');
   });
 });
