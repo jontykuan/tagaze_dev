@@ -147,6 +147,7 @@ const MIGRATIONS = [
     "id" TEXT NOT NULL PRIMARY KEY,
     "leaderId" TEXT NOT NULL,
     "destination" TEXT NOT NULL,
+    "commissionId" TEXT,
     "status" TEXT NOT NULL DEFAULT 'recruiting',
     "captainDominantBias" TEXT NOT NULL DEFAULT 'CAUTIOUS',
     "ruleJson" TEXT NOT NULL,
@@ -502,6 +503,19 @@ describe('D1Store', () => {
     expect(await store.listRecruitingParties()).toHaveLength(1);
     await store.saveParty({ ...(party as any), status: 'in_mission' } as never);
     expect(await store.listRecruitingParties()).toHaveLength(0);
+
+    await store.createParty({
+      id: 'party_comm_1',
+      leaderId: 'char_p1',
+      destination: '聖都外圍',
+      commissionId: 'CM40201',
+      status: 'recruiting',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 8, requiredRoles: { vanguard: 1, scout: 1 } },
+      members: [{ characterId: 'char_p1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: new Date().toISOString() }],
+      pendingApplicants: [],
+      createdAt: new Date().toISOString()
+    } as never);
+    expect((await store.getPartyById('party_comm_1'))?.commissionId).toBe('CM40201');
 
     await store.createMissionSession({
       id: 'mission_test_1', partyId: 'party_test_1', destination: '綠洲外圍',

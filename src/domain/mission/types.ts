@@ -111,6 +111,7 @@ export interface Party {
   id: string;
   leaderId: string;
   destination: string;
+  commissionId?: string;
   status: 'recruiting' | 'in_mission' | 'disbanded';
   rule: RecruitmentRule;
   members: PartyMember[];
