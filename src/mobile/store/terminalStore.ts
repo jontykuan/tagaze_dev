@@ -964,7 +964,7 @@ class TerminalStore {
     this._partySlice.confirmSettlement(
       (silver, exp, items, reputation) => {
         this.character.silver += silver;
-        this.character.unallocatedExp += exp;
+        this.character.exp += exp;
         (this.character as any).reputation = ((this.character as any).reputation || 0) + (reputation || 0);
         this.completedMissionsCount++;
         items.forEach(item => {
