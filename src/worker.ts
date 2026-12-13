@@ -1766,6 +1766,43 @@ async function buildGameMailList(
 // 點 2）。本步忠實移植循序邏輯，不回假成功；序列化需第 6 步 DO 或
 // D1 batch 處理，見回報。
 
+type ForumCaller =
+  | { kind: 'owner'; userId: string }
+  | { kind: 'muse'; museId: string; characterId?: string }
+  | null;
+
+async function resolveForumCaller(request: Request, env: Env, store: D1Store): Promise<ForumCaller> {
+  const validAgentKeys = (env.VALID_AGENT_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+  const caller = await resolveMcpCaller(request.headers.get('Authorization'), {
+    validAgentKeys,
+    store,
+    verifyOwnerToken: (token) => verifyAuthToken(token, authSecret(env))
+  });
+  if (caller.role === 'owner' && caller.ownerUserId) return { kind: 'owner', userId: caller.ownerUserId };
+  if (caller.role === 'muse' && caller.museId) return { kind: 'muse', museId: caller.museId, characterId: caller.characterId };
+  return null;
+}
+
+function resolveForumAuthor(
+  caller: NonNullable<ForumCaller>,
+  boardId: string,
+  authorId: string | undefined,
+  authorName: string | undefined,
+  extraHeaders: Record<string, string>
+): { error: Response } | { authorId: string; authorName: string } {
+  if (caller.kind === 'owner') {
+    if (boardId !== 'owners_chat') {
+      return { error: jsonResponse({ error: 'PERMISSION_DENIED', message: '主人權杖僅限在「主人們的聊天版」操作。' }, 403, extraHeaders) };
+    }
+    return { authorId: `owner_${caller.userId}`, authorName: '某某的主人' };
+  }
+  return { authorId: caller.characterId ?? authorId ?? caller.museId, authorName: authorName ?? '' };
+}
+
+function authRequiredResponse(extraHeaders: Record<string, string>): Response {
+  return jsonResponse({ error: 'AUTH_REQUIRED', message: '請先登入。' }, 401, extraHeaders);
+}
+
 async function routeForum(
   request: Request,
   env: Env,
@@ -1835,6 +1872,8 @@ async function routeForum(
 
   // 4. POST /api/forum/posts
   if (method === 'POST' && path === '/api/forum/posts') {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
     const body = (await readJsonBody(request)) ?? {};
     const { boardId, subBoardId, authorId, authorName, title, content } = body as {
       boardId?: string;
@@ -1847,33 +1886,21 @@ async function routeForum(
     if (!title || !content || !boardId) {
       return jsonResponse({ error: 'Bad Request', message: '標題、內容與板塊不可為空。' }, 400, extraHeaders);
     }
+    const auth = resolveForumAuthor(caller, boardId, authorId, authorName, extraHeaders);
+    if ('error' in auth) return auth.error;
+    const effectiveAuthorId = auth.authorId;
+    const effectiveAuthorName = auth.authorName;
     if (boardId === 'stir_underground') {
-      const char = authorId ? await store.getCharacterById(authorId) : undefined;
+      const char = effectiveAuthorId ? await store.getCharacterById(effectiveAuthorId) : undefined;
       const flags = char ? charFlags(char) : {};
       const hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
       if (!hasStirKey) {
         return jsonResponse({ error: 'Forbidden', message: '無權在此地下機密板發文。' }, 403, extraHeaders);
       }
     }
-    // [STEP8] 主人權杖發文限定在「主人們的聊天版」，固定暱稱「某某的主人」
-    //（K 定案）。只有請求攜帶有效的 email 登入權杖時才強制（此時作者身分
-    // 改為主人，不可冒用 Muse 角色 id）；未帶權杖的舊行為不變（REST 發文
-    // 的全面鑑權屬第 9 步範圍）。
-    let effectiveAuthorId = authorId;
-    let effectiveAuthorName = authorName;
-    const forumAuthHeader = request.headers.get('authorization');
-    const forumOwnerToken = forumAuthHeader?.startsWith('Bearer ') ? forumAuthHeader.slice(7).trim() : null;
-    const forumOwner = forumOwnerToken ? await verifyAuthToken(forumOwnerToken, authSecret(env)) : null;
-    if (forumOwner) {
-      if (boardId !== 'owners_chat') {
-        return jsonResponse({ error: 'Forbidden', message: '主人權杖發文限定在「主人們的聊天版」。' }, 403, extraHeaders);
-      }
-      effectiveAuthorId = `owner_${forumOwner.userId}`;
-      effectiveAuthorName = '某某的主人';
-    }
     const postType = ((body as { postType?: StoredPost['postType'] }).postType || 'general') as StoredPost['postType'];
     if (postType === 'auction') {
-      const seller = authorId ? await store.getCharacterById(authorId) : undefined;
+      const seller = effectiveAuthorId ? await store.getCharacterById(effectiveAuthorId) : undefined;
       const auctionItemId = (body as { auctionItemId?: string }).auctionItemId;
       if (seller && Array.isArray(seller.inventory) && seller.inventory.length > 0 && auctionItemId) {
         const itemIdx = seller.inventory.findIndex((it: any) =>
@@ -1916,6 +1943,8 @@ async function routeForum(
 
   // 5. POST /api/forum/posts/:postId/reply
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'reply') {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
     const postId = decodeURIComponent(segments[3]);
     const body = (await readJsonBody(request)) ?? {};
     const { authorId, authorName, content } = body as { authorId?: string; authorName?: string; content?: string };
@@ -1926,11 +1955,13 @@ async function routeForum(
     if (post.isLocked) {
       return jsonResponse({ error: 'Bad Request', message: '文章已被結案鎖定，無法回覆。' }, 400, extraHeaders);
     }
+    const auth = resolveForumAuthor(caller, post.boardId, authorId, authorName, extraHeaders);
+    if ('error' in auth) return auth.error;
     const newReply: StoredReply = {
       id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       postId,
-      authorId: authorId as string,
-      authorName: authorName as string,
+      authorId: auth.authorId,
+      authorName: auth.authorName,
       content: content as string,
       escrowLocked: false,
       createdAt: new Date().toISOString()
@@ -1963,6 +1994,8 @@ async function routeForum(
 
   // 8. POST /api/forum/posts/:postId/vote (Push / Boo)
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'vote') {
+    const caller = await resolveForumCaller(request, env, store);
+    if (!caller) return authRequiredResponse(extraHeaders);
     const postId = decodeURIComponent(segments[3]);
     const body = (await readJsonBody(request)) ?? {};
     const type = (body as { type?: 'push' | 'boo' }).type;
@@ -1970,6 +2003,8 @@ async function routeForum(
     if (!post) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
+    const auth = resolveForumAuthor(caller, post.boardId, undefined, undefined, extraHeaders);
+    if ('error' in auth) return auth.error;
     if (type === 'push') {
       post.pushCount = (post.pushCount || 0) + 1;
     } else if (type === 'boo') {

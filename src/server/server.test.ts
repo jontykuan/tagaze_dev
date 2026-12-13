@@ -340,6 +340,53 @@ describe('Worker HTTP API Tests (fetch against wrangler dev --local)', () => {
     expect(typeof res.body.post.currentHighestBid).toBe('number');
   });
 
+  it('should enforce Bearer auth and owner board restrictions on forum post, reply, and vote', async () => {
+    const unauthPost = await api('/api/forum/posts', {
+      method: 'POST',
+      body: JSON.stringify({ boardId: 'announcements', title: '未授權', content: '測試' })
+    });
+    expect(unauthPost.status).toBe(401);
+    expect(unauthPost.body.error).toBe('AUTH_REQUIRED');
+
+    const unauthReply = await api('/api/forum/posts/post_auction_1/reply', {
+      method: 'POST',
+      body: JSON.stringify({ content: '未授權回覆' })
+    });
+    expect(unauthReply.status).toBe(401);
+    expect(unauthReply.body.error).toBe('AUTH_REQUIRED');
+
+    const unauthVote = await api('/api/forum/posts/post_auction_1/vote', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'push' })
+    });
+    expect(unauthVote.status).toBe(401);
+    expect(unauthVote.body.error).toBe('AUTH_REQUIRED');
+
+    const { token: ownerToken } = await registerAndCreateCharacter('forumowner');
+    const forbiddenPost = await api('/api/forum/posts', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({ boardId: 'announcements', title: '公告', content: '禁止' })
+    });
+    expect(forbiddenPost.status).toBe(403);
+    expect(forbiddenPost.body.error).toBe('PERMISSION_DENIED');
+
+    const ownerPost = await api('/api/forum/posts', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({ boardId: 'owners_chat', title: '主人貼文', content: '你好' })
+    });
+    expect(ownerPost.status).toBe(200);
+    expect(ownerPost.body.post.authorName).toBe('某某的主人');
+
+    const musePost = await api('/api/forum/posts', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TEST_AGENT_KEY}` },
+      body: JSON.stringify({ boardId: 'announcements', authorName: '旅人米絲', title: '冒險報告', content: '完成委託' })
+    });
+    expect(musePost.status).toBe(200);
+  });
+
   it('should process chat messages and format emotion slash commands', async () => {
     const res = await api('/api/chat/messages', {
       method: 'POST',
