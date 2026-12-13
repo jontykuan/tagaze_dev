@@ -251,8 +251,8 @@ export const ForumScreen: React.FC = () => {
         id: npcMatch.id,
         name: npcMatch.name,
         level: 30,
-        title: npcMatch.title || '聖都駐紮人員',
-        bio: npcMatch.greeting || '安迦羅城邦重要成員。'
+        title: npcMatch.role || '聖都駐紮人員',
+        bio: npcMatch.defaultDialogue || '安迦羅城邦重要成員。'
       });
       return;
     }
@@ -262,7 +262,7 @@ export const ForumScreen: React.FC = () => {
         name: friendMatch.name,
         level: friendMatch.level || 15,
         title: friendMatch.role || '公會冒險者',
-        bio: friendMatch.Appearance || '活躍於安迦羅周邊的冒險同伴。'
+        bio: friendMatch.greeting || '活躍於安迦羅周邊的冒險同伴。'
       });
       return;
     }
@@ -427,7 +427,7 @@ export const ForumScreen: React.FC = () => {
         terminalStore.character.escrowSilver = (terminalStore.character.escrowSilver || 0) + bidAmount;
         terminalStore.logSystemEvent(`[拍賣所] 出價成功！出價 ${bidAmount} 銀幣已進入託管。`, 'menu');
         setBidInput('');
-        handleSelectThread(selectedThread);
+        setSelectedThread({ ...selectedThread });
       } else {
         terminalStore.logSystemEvent(`[拍賣所] 出價失敗：${data?.message || '伺服器拒絕'}`, 'menu');
       }
@@ -457,7 +457,7 @@ export const ForumScreen: React.FC = () => {
           terminalStore.character.escrowSilver = Math.max(0, terminalStore.character.escrowSilver - data.finalAmount);
         }
         terminalStore.logSystemEvent(data.message || '[拍賣所] 拍賣結標成功！', 'menu');
-        handleSelectThread(selectedThread);
+        setSelectedThread({ ...selectedThread });
       } else {
         terminalStore.logSystemEvent(`[拍賣所] 結標失敗：${data?.message || '無法結標'}`, 'menu');
       }
