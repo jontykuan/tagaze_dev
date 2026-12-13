@@ -27,7 +27,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '排查黑市暗道時腳下石板突然塌落，污水倒灌進涵洞。大群吸血水蛭混雜著赤紅眼睛的溝鼠自黑水翻湧而出，順著褲腿向上攀爬，刺骨腥臭堵死了唯一的去路。正面強行突破將遭水蛭附著噬咬，若擇路避退則需涉水穿尋其他乾燥管口。',
-    applicableRegions: ['TW01005', 'region_sewers', 'region_outskirts'],
+    applicableRegions: ['ankala_sewers', 'ankala_plains'],
     applicableCommissionRanks: ['E', 'D'],
     applicableCommissionTypes: ['exploration', 'subjugation'],
     weightBias: {
@@ -83,7 +83,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '排污管道死角的青磚被撬動過，後面露出一個塗滿防水牛油的舊木龕。木蓋鎖頭雖已鏽蝕，但鎖孔旁隱隱有細銅絲連接著壁縫暗機關。夾層內透出金屬與皮革的氣息，強行拆解恐觸發毒針反噬。',
-    applicableRegions: ['TW01005', 'region_sewers'],
+    applicableRegions: ['ankala_sewers'],
     applicableCommissionRanks: ['E', 'D', 'C'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
@@ -137,7 +137,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     isDeceptiveTrap: true,
     clueLogText: '管壁上沒有任何鼠類活動痕跡，污水泛著刺鼻的甜杏仁味，四周乾淨得過分。',
     description: '深入未標記的深水排污總管時，四周安靜得令人毛骨悚然。管壁上毫無鼠類與苔蘚痕跡，污水泛著奇異甜杏仁味，水底一整片龐大黑影正隨著呼吸律動起伏。強探巢穴必招致變異巨蝠的致命撲殺，即便當機立斷後撤，揮發的酸腐毒氣仍會灼蝕護具。',
-    applicableRegions: ['TW01005', 'region_sewers'],
+    applicableRegions: ['ankala_sewers'],
     applicableCommissionRanks: ['C', 'B', 'A'],
     applicableCommissionTypes: ['exploration', 'subjugation'],
     weightBias: {
@@ -194,7 +194,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '熱浪蒸騰的碎石沙丘下，隊伍落下的陰影驚醒了伏臥在岩片下的黑蠍。烏黑油亮的尾刺自沙礫中猛然倒豎，尖端凝著濁黃毒液，直逼前鋒腳踝。正面截擊可斬獲毒針素材但面臨中毒風險，後撤避險則需耗時翻越陡峭碎石脊。',
-    applicableRegions: ['TW01003', 'region_desert'],
+    applicableRegions: ['timeyara_desert'],
     applicableCommissionRanks: ['E', 'D'],
     applicableCommissionTypes: ['exploration', 'subjugation'],
     weightBias: {
@@ -248,7 +248,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '喀喀里希湖西側鹽灘上，一輛滿載香料與貨箱的駱駝木車正緩慢沉入漏斗狀的流沙漩渦，木架在沙層擠壓下發出沉悶斷裂聲，四周沙面微顫。冒險攀爬車軸搶運物資面臨流沙深陷與減速代價，若置之不理則可安穩避開沙窩。',
-    applicableRegions: ['TW01003', 'region_desert'],
+    applicableRegions: ['timeyara_desert', 'sios_oasis'],
     applicableCommissionRanks: ['D', 'C', 'B'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
@@ -301,7 +301,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     isDeceptiveTrap: true,
     clueLogText: '沙坑中央的水壺在陽光下反光，但四周乾淨得詭異，沒有一絲風吹過的紋理，腳下沙層深處傳來極沉悶的節奏震顫。',
     description: '乾枯沙盆正中斜插著一隻反光的黃銅水壺，壺嘴還滴著清水。然而四周平滑如鏡沒有任何風吹波紋，沙層深處每隔幾息便傳來極低沉的律動震顫。踏入盆地將直接驚醒霸主帝王蠍，即便察覺異常即刻後撤，地動引發的沙浪撕扯與外圍尾刺橫掃仍會重創後衛。',
-    applicableRegions: ['TW01003', 'region_desert'],
+    applicableRegions: ['timeyara_desert', 'sios_oasis'],
     applicableCommissionRanks: ['C', 'B', 'A'],
     applicableCommissionTypes: ['exploration', 'gathering'],
     weightBias: {
@@ -357,7 +357,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '踩過中空腐朽的倒木時，震動震碎了底部的泥窩。成群赤紅如火、指頭長短的野蜂呼嘯著從樹幹裂口衝出，尾端螫針閃著黃濁毒水，直撲後排。正面迎擊可殲滅蜂群採集毒囊但必受麻痺螫傷，壓低身形疾步脫身則能保全狀態。',
-    applicableRegions: ['TW01004', 'region_forest'],
+    applicableRegions: ['mist_forest'],
     applicableCommissionRanks: ['E', 'D'],
     applicableCommissionTypes: ['exploration', 'gathering'],
     weightBias: {
@@ -411,7 +411,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '背光的巨木樹根瘤上生長著幾株泛著清香的靈藥，而盤曲的樹根正中央伏臥著一頭黑毛暴熊，呼嚕聲如悶雷滾動，利爪深陷泥土。強取靈藥勢必驚醒暴熊展開肉搏死戰並承擔重創，悄然繞行則可遠離猛獸領地。',
-    applicableRegions: ['TW01004', 'region_forest'],
+    applicableRegions: ['mist_forest'],
     applicableCommissionRanks: ['D', 'C', 'B'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
@@ -468,7 +468,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '通風井鐵網隙縫裡卡著一隻灰背信鴿，翅膀被鐵絲割傷滴著血，小腿上緊緊綁著一截帶有皮皮幫暗記的黃銅密筒。上前救護包紮可使信鴿短暫引路加快探索，若不作停留直接前行則無後續助力。',
-    applicableRegions: ['TW01005', 'region_sewers'],
+    applicableRegions: ['ankala_sewers'],
     applicableCommissionRanks: ['E', 'D', 'C'],
     applicableCommissionTypes: ['exploration', 'gathering'],
     weightBias: {
@@ -518,7 +518,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '密林深處清泉周圍浮游著點點磷光，一隻巴掌大小的微光仙子正懸在枯竭泉眼上方，神情焦急地拍打著薄如蟬翼的雙翼。上前調動魔力滋養泉眼可得仙子祝福與視野庇護，若略過不顧則照常前進。',
-    applicableRegions: ['TW01004', 'region_forest'],
+    applicableRegions: ['mist_forest'],
     applicableCommissionRanks: ['D', 'C', 'B'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
@@ -569,7 +569,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '隊伍剛在赤銅岩壁旁探出富礦，沙丘後便轉出三名蒙面持刀的野盜傭兵，一人直奔採礦鎬，另外兩人拔刀包抄隊伍退路。正面交戰擊潰掠奪者可奪回礦脈主導權，若退讓避開則需脫離該處採礦點。',
-    applicableRegions: ['TW01003', 'region_desert'],
+    applicableRegions: ['timeyara_desert', 'sios_oasis'],
     applicableCommissionRanks: ['D', 'C', 'B'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
@@ -622,7 +622,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '下城區排污總閘前，另一支冒險小隊正將一窩巨型溝鼠逼進死角搏殺，地上丟棄著未及清理的防水物資箱。切入閘門合力圍殺可截獲高階戰利品，若不作干涉直接離開則相安無事。',
-    applicableRegions: ['TW01005', 'region_sewers'],
+    applicableRegions: ['ankala_sewers'],
     applicableCommissionRanks: ['E', 'D', 'C'],
     applicableCommissionTypes: ['exploration', 'subjugation'],
     weightBias: {
@@ -674,7 +674,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     isDeceptiveTrap: true,
     clueLogText: '湖面波紋與倒影不對稱，水邊水鳥皆面朝陸地僵立不動，空氣中沒有一絲水腥味，反而有股燒焦的以太灼熱。',
     description: '乾涸湖心憑空浮現古代祭壇的倒影，光暈散發著奇異的神聖微光。但水波與影子完全錯位，水鳥僵立不動，空氣中瀰漫著以太灼燒的焦臭。步入核心將引動狂暴以太幻象首領，即使立刻退避離開，以太激波衝擊仍會引發精神震顫與麻痺。',
-    applicableRegions: ['TW01003', 'region_desert'],
+    applicableRegions: ['timeyara_desert', 'sios_oasis'],
     applicableCommissionRanks: ['C', 'B', 'A'],
     applicableCommissionTypes: ['exploration', 'gathering'],
     weightBias: {
@@ -730,7 +730,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '穿過剛割完的麥茬地時，草垛下突然竄出一大群受驚的紅眼兔。這群野物紅著眼睛在泥埂上亂撞，尖爪直撲後排下盤。正面回防截殺可斬獲食材皮毛但陣型受衝，借田埂石壟避退則能整隊安穩脫險。',
-    applicableRegions: ['TW01001', 'region_plains', 'region_outskirts'],
+    applicableRegions: ['ankala_plains'],
     applicableCommissionRanks: ['F', 'E'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
@@ -785,7 +785,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'insect',
     description: '荒野分岔的老枯樹下飄著細煙，一名瘸腿老兵正用鐵條撥弄炭火烤硬麥餅。老兵看見隊伍佩戴的公會徽章，揚起下巴指了指身旁的石板。上前分食盤道可得老斥候指引前方捷徑，若點頭致意直接穿過則照常前行。',
-    applicableRegions: ['TW01001', 'region_plains', 'region_outskirts'],
+    applicableRegions: ['ankala_plains'],
     applicableCommissionRanks: ['F', 'E', 'D'],
     applicableCommissionTypes: ['exploration', 'gathering'],
     weightBias: {
@@ -835,7 +835,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '採掘震動震塌了坑道夾層，整面脆石壁轟然坍塌，兩隻工蟻與一隻巨顎兵蟻破壁而出，鐵鉗般的巨顎當頭咬向前鋒面門。挺盾迎戰可斬殺兵蟻繳獲大顎素材但前鋒承受挫傷流血，疾步回縮封堵破口則安全避開蟻害。',
-    applicableRegions: ['TW01002', 'region_mines', 'TW01005'],
+    applicableRegions: ['ankala_sewers'],
     applicableCommissionRanks: ['D', 'C', 'B'],
     applicableCommissionTypes: ['exploration', 'subjugation', 'gathering'],
     weightBias: {
@@ -892,7 +892,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '廢棄採礦面裡一名滿身煤灰的矮人正瘋狂掄鎬偷掘錫礦，頂棚的盲眼蝙蝠被金屬撞擊聲激怒，尖叫著撲向兩撥人馬。正面拔刀制伏毒蝠驅散矮人可獨佔富礦但受黑霧遮目，若不作糾纏直接離開則相安無事。',
-    applicableRegions: ['TW01002', 'region_mines'],
+    applicableRegions: ['region_mines'],
     applicableCommissionRanks: ['D', 'C', 'B'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
@@ -949,7 +949,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     isDeceptiveTrap: true,
     clueLogText: '壁面上泛著藍光的不是普通的螢石，而是被高濃度強酸反覆溶蝕後留下的結晶外殼；坑道地面每隔幾息便傳來磨盤轉動的節奏震動。',
     description: '晶石洞最底層堆滿半透明的白色巨卵，四周安靜得連水滴聲都沒有。壁上泛著酸蝕結晶微光，地底傳來磨盤般的沉重律動。強行深入育卵王座將直面狂暴蟻后與強酸澆淋，即使當機立斷炸坍通路撤離，後衛仍將承受飛石重擊與酸蝕傷害。',
-    applicableRegions: ['TW01002', 'region_mines'],
+    applicableRegions: ['region_mines'],
     applicableCommissionRanks: ['C', 'B', 'A'],
     applicableCommissionTypes: ['exploration', 'gathering', 'subjugation'],
     weightBias: {
@@ -1003,7 +1003,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '密林濃霧瀰漫，幾根比手指還粗的蛛絲無聲垂落。樹冠樹皮突然翻開，兩隻生著慘白人臉花紋的巨型毒蛛倒吊俯衝直撲後排。前衛回身橫盾截殺可奪取毒囊但後衛受麻痺毒毛波及，揮舞火把濃煙驅離則避開毒害但被迫繞行。',
-    applicableRegions: ['TW01004', 'region_forest'],
+    applicableRegions: ['mist_forest'],
     applicableCommissionRanks: ['C', 'B', 'A'],
     applicableCommissionTypes: ['exploration', 'subjugation'],
     weightBias: {
@@ -1058,7 +1058,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'insect',
     trueTier: 'beast',
     description: '密林迷霧遮天蔽日，指南針瘋狂打轉。迷茫間，幾丈外的樹影中無聲踱出一頭雪白公鹿，額生單角，靜靜回頭凝視眾人。兵器歸鞘跟隨白鹿可穿透迷霧獲得視野指引，若背靠巨石結陣等待霧散則穩健但耗時。',
-    applicableRegions: ['TW01004', 'region_forest'],
+    applicableRegions: ['mist_forest'],
     applicableCommissionRanks: ['D', 'C', 'B', 'A'],
     applicableCommissionTypes: ['exploration', 'gathering'],
     weightBias: {
@@ -1109,7 +1109,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
     displayTier: 'beast',
     trueTier: 'beast',
     description: '兩根削尖的倒鉤黑木矛釘在眾人腳前半寸，三名面裹黑布的非法私獵者自樹頂跳下封堵狹窄山道，亮出矛尖索要過路稅。拔刀正面衝殺可制裁私獵者繳獲獵矛但前鋒受刺傷流血，若規避交鋒繞行密林暗道則多耗時程但無傷通過。',
-    applicableRegions: ['TW01004', 'region_forest'],
+    applicableRegions: ['mist_forest'],
     applicableCommissionRanks: ['C', 'B', 'A'],
     applicableCommissionTypes: ['exploration', 'transport', 'subjugation'],
     weightBias: {
@@ -1170,7 +1170,7 @@ export const LEGACY_PROTOTYPE_INCIDENTS: MasterIncident[] = [
     title: '[裂隙礦脈]',
     archetype: 'DISCOVERY',
     description: '岩壁裂隙中探明裂隙礦脈。',
-    applicableRegions: ['region_outskirts', 'region_sewers', 'TW01005'],
+    applicableRegions: ['ankala_plains', 'ankala_sewers'],
     applicableCommissionTypes: ['gathering', 'exploration'],
     weightBias: {
       marks: { labor: 1.5, foison: 2.0 }
@@ -1224,7 +1224,7 @@ export const LEGACY_PROTOTYPE_INCIDENTS: MasterIncident[] = [
     title: '[魔物截道]',
     archetype: 'AMBUSH',
     description: '前方路口遭遇狂暴野獸群截斷通道。',
-    applicableRegions: ['region_outskirts', 'region_desert', 'TW01003'],
+    applicableRegions: ['ankala_plains', 'timeyara_desert'],
     applicableCommissionTypes: ['subjugation', 'gathering', 'exploration'],
     weightBias: {
       marks: { endur: 1.8, might: 1.5 },

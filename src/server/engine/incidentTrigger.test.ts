@@ -15,7 +15,7 @@ function syntheticCommission(overrides: Partial<MasterCommission> = {}): MasterC
     id: 'TEST_INC_1',
     title: '測試委託',
     description: '測試用',
-    regionId: 'region_sewers',
+    regionId: 'ankala_sewers',
     type: 'exploration',
     phases: [
       { phaseIndex: 1, phaseName: '去程移動', ticksCount: 1, spawnMatrix: {} },
