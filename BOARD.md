@@ -304,3 +304,31 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 ### 附帶資料缺口
 
 登記冊 40001~40007 含 CM40005 槽位，但種子無此委託，待查。
+
+## 試玩測試報告（2026-12-13，荷姆）
+
+分工（K 定案 2026-12-14）：荷姆擔任測試人員——試玩、記錄結果、寫問題、更新本檔並 commit；AGY 開 branch 實作更新，測試通過後 merge。本節以下為測試紀錄，AGY 修復後請在各項後註記修復 commit，不要刪除原始紀錄。
+
+### 測試環境與範圍
+
+- 版本：main `b487fe7`（含 AGY squash `130303d` 與逐項歷史）。
+- 環境：VM 本機 clone，`wrangler dev --local`，本機 D1 套用 migrations 0001–0009，本機假密鑰（.dev.vars，未入庫），Web UI 未 build，純 MCP/API 試玩。
+- 流程：主人註冊 → 申請 Muse token → MCP 建角（荷姆，beast_kin Lv1）→ 序章 act_10000_00–05 → 組隊 → 委託 CM40201「平原初階甘草與碎石採集」出發 → 手動觸發 Cron 快轉 8 tick（本機 D1 撥 lastTickAt）→ 結算。
+- 結果：委託 completed，標記忍耐 16／強勢 8，CommissionReport 有寫入；但獎勵為零（見 PT-05）。
+
+### 問題清單
+
+- **PT-01（高）MCP 無敘事層**：`game_advance_story` 只回 `{success, actId, completedActs}`，不回場景對白。劇情文本存在（`src/data/scripts/quests/Q10000.toml` 場景／對白／選項／jump_to_scene，`storyActs.ts` 目標設施與 NPC），但 MCP 未接。agent 推進序章六節讀不到任何故事。期望：場景封包（標題、對白、選項與其行動後果），寫入工具回傳附敘事增量與下一步。
+- **PT-02（高）行為前置邏輯未建立**：劇情推進不驗順序、不驗地點／NPC，可在廣場直接標完六節；choiceIndex 不合法時 act 已先被標記完成（驗證順序錯誤，`src/server/mcp/executor.ts` game_advance_story）。`game_get_affordances` 只列城鎮設施，不依角色／隊伍／委託／劇情狀態回傳合法行動與被擋原因。期望：行動註冊表單一真相（前置條件／效果／敘事模板），executor 強制驗證、affordances 算合法行動＋解鎖路徑、錯誤結構化回 blockedBy。
+- **PT-03（中）單人可出發**：CM40201 minMembers=2、斥候崗位未覆蓋，`game_dispatch_mission` 仍成功。fitSummary 只提示非硬性，與「隊伍下限依委託」設計不符。
+- **PT-04（中）建角數值上下限顛倒**：beast_kin 建角 rangedAtk min 16／max 15、magicAtk min 15／max 9。
+- **PT-05（高）委託結算零獎勵**：completed 後 exp 0、銀幣 500、聲望 0，與出發前相同；僅技能熟練度每 tick +1。
+- **PT-06（中）隊伍狀態未收尾**：委託 completed 後 Party 仍為 `in_mission`，未回到招募或解散。
+- **PT-07（中）採集委託全程戰鬥**：gathering 委託 8 tick 無採集行為，勤勞／收穫標記全程 0；環境標記 2 枚未被消耗。
+- **PT-08（中）隨機事件未觸發**：CM40201 allowRandomIncidents=true，階段轉換點多次經過，無 incident／投票窗口。
+- **PT-09（低）每 tick 數值完全固定**：敵方傷害恆 10、我方恆 19.5、敵 HP 恆 20，崗位／技能／裝備差異不可見。
+- **PT-10（低）log 用 ID 不用名稱**：出發 log 為「出發前往 CM40201」，應顯示委託名稱。
+
+### 通過項目
+
+- 主人註冊／登入、Muse token 認領、MCP 建角、組隊與 fitSummary、委託出發、Cron tick 冪等（未 due 不推進）、8 tick 完成與 CommissionReport 寫入，均正常。
