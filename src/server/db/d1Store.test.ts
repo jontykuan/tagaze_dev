@@ -10,6 +10,7 @@ const require = createRequire(process.cwd() + '/package.json');
 const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 import type { DatabaseSync as DatabaseSyncType } from 'node:sqlite';
 import { D1Store } from './d1Store';
+import worker, { type Env } from '../../worker';
 import type { StoredCharacter } from './fileDb';
 
 /**
@@ -942,5 +943,97 @@ describe('D1Store', () => {
 
     const missingResult = await store.consumeSsoTicket('sso_nonexistent', now);
     expect(missingResult).toEqual({ valid: false, reason: 'NOT_FOUND' });
+  });
+
+  it('12b: enforces commission minMembers bound on POST /api/parties and closeRecruitment', async () => {
+    const env = { DB: (store as unknown as { db: D1Database }).db } as unknown as Env;
+    const nowIso = new Date().toISOString();
+
+    // 1. POST /api/parties with CM40205 (minMembers: 3) and maxMembers: 2 -> 400 INVALID_MAX_MEMBERS
+    const createRes = await worker.fetch(
+      new Request('http://localhost/api/parties', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leaderId: 'char_min_1',
+          leaderRole: 'vanguard',
+          destination: '測試區域',
+          commissionId: 'CM40205',
+          maxMembers: 2
+        })
+      }),
+      env
+    );
+    expect(createRes.status).toBe(400);
+    const createBody = (await createRes.json()) as { error?: string };
+    expect(createBody.error).toBe('INVALID_MAX_MEMBERS');
+
+    // 2. Active recruiting party for CM40205 with 2 members & maxMembers: 5 -> closeRecruitment rejected (400) & maxMembers unchanged
+    await store.createParty(
+      {
+        id: 'party_min_2',
+        leaderId: 'char_min_1',
+        destination: '測試區域',
+        commissionId: 'CM40205',
+        status: 'recruiting',
+        rule: {
+          type: 'open',
+          departureRule: 'manual_by_leader',
+          maxMembers: 5,
+          requiredRoles: { vanguard: 1, scout: 1 }
+        },
+        members: [
+          { characterId: 'char_min_1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: nowIso },
+          { characterId: 'char_min_2', name: '隊員二', role: 'scout', isLeader: false, joinedAt: nowIso }
+        ],
+        pendingApplicants: [],
+        createdAt: nowIso
+      } as never,
+      { maxMembers: 5 }
+    );
+
+    await expect(store.closeRecruitment('party_min_2', 'char_min_1', 3)).rejects.toThrow();
+    const closeFailRes = await worker.fetch(
+      new Request('http://localhost/api/parties/party_min_2/close-recruitment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leaderId: 'char_min_1' })
+      }),
+      env
+    );
+    expect(closeFailRes.status).toBe(400);
+    expect((await store.getPartyById('party_min_2'))?.rule.maxMembers).toBe(5);
+    expect((await store.getPartySettings('party_min_2')).maxMembers).toBe(5);
+
+    // 3. Active recruiting party for CM40205 with 3 members & maxMembers: 5 -> closeRecruitment updates maxMembers to 3
+    await store.createParty(
+      {
+        id: 'party_min_3',
+        leaderId: 'char_min_1',
+        destination: '測試區域',
+        commissionId: 'CM40205',
+        status: 'recruiting',
+        rule: {
+          type: 'open',
+          departureRule: 'manual_by_leader',
+          maxMembers: 5,
+          requiredRoles: { vanguard: 1, scout: 1 }
+        },
+        members: [
+          { characterId: 'char_min_1', name: '隊長', role: 'vanguard', isLeader: true, joinedAt: nowIso },
+          { characterId: 'char_min_2', name: '隊員二', role: 'scout', isLeader: false, joinedAt: nowIso },
+          { characterId: 'char_min_3', name: '隊員三', role: 'vanguard', isLeader: false, joinedAt: nowIso }
+        ],
+        pendingApplicants: [],
+        createdAt: nowIso
+      } as never,
+      { maxMembers: 5 }
+    );
+
+    const closed = await store.closeRecruitment('party_min_3', 'char_min_1', 3);
+    expect(closed.maxMembers).toBe(3);
+    expect((await store.getPartyById('party_min_3'))?.rule.maxMembers).toBe(3);
+    expect((await store.getPartySettings('party_min_3')).maxMembers).toBe(3);
+  });
   });
 });

@@ -495,7 +495,8 @@ export class D1Store {
    */
   public async closeRecruitment(
     partyId: string,
-    leaderId: string
+    leaderId: string,
+    minMembers = 2
   ): Promise<{ party: Party; isReady: boolean; maxMembers: number }> {
     await this.checkLastMemberWaitTimeout(partyId);
     const party = await this.getPartyById(partyId);
@@ -508,8 +509,8 @@ export class D1Store {
     if (party.status !== 'recruiting') {
       throw new Error(`Party is not recruiting (status: ${party.status})`);
     }
-    if (party.members.length < 2) {
-      throw new Error('Party must have at least 2 members to close recruitment');
+    if (party.members.length < minMembers) {
+      throw new Error(`Party must have at least ${minMembers} members to close recruitment`);
     }
     party.rule.maxMembers = party.members.length;
     await this.saveParty(party);
