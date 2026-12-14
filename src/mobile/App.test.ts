@@ -56,7 +56,7 @@ describe('Full In-Game Flow from Title to Act 03', () => {
     const currentNode = currentAct.nodes[4];
     const lockResult = evaluateEventLock(currentNode.eventLock, terminalStore.getBlackboardContext());
     expect(lockResult.isLocked).toBe(true);
-    expect(lockResult.target?.npcId).toBe('NP05004');
+    expect(lockResult.target?.npcId).toBe('NP50040');
 
     // 6. Player goes to ActionView -> Tavern -> talks to Totoro
     terminalStore.setActiveTopTab('action');
