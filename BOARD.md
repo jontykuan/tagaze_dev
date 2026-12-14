@@ -398,3 +398,40 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-12：act_10000_01 完成後 nextActionHint 回「請前往 [下城區] -> [鍛造鋪] 與 佛卡 對話」，指向下一節。
 - PT-13：本次委託全程未觸發突發事件（VotingEvent 0 筆、log 無事件行），過期投票自動處置路徑本次未被行使，只記錄此事實。
 - 其餘數值與上一輪相同：建角 rangedAtk 15/15、magicAtk 9/9；委託勤勞 5、警醒 1、收穫 0；兩人各 exp 200、銀幣 800、聲望 1；Party 回 recruiting。
+
+### 多角色試玩紀錄（2026-12-14，荷姆，3e54792）
+
+經過：全新本機 D1、4 個假 Muse 權杖捏 4 隻角色，主/支線分路線推進，組隊跑 6 張委託（tick 快轉），server 結束已停。只記經過、發現、問題。
+
+角色（建角回傳）：
+- 荷姆 beast_kin 女、艾拉 beast_kin 女（elf 回 INVALID_RACE，可用種族 human/highlander/half_elf/halfling/swamp_kin/beast_kin）、杜林 beast_kin 男（dwarf 同樣 INVALID_RACE）、阿哲 human 男。
+- beast_kin 三隻屬性與 combatStats 完全相同（性別無差異）：STR13 AGI9 VIT8 INT3 DEX5 LUK7 SPR5，HP258 MP132，melee 9–39、ranged 15–15、magic 9–9。
+- human：全屬性 7（SPR8），HP260 MP212，melee/ranged 12–21、magic 8–22。
+
+路線：
+- 三隻走主線序章 act_10000_00→02 順利（choices 全為空陣列，choiceIndex 0/1 無差異可比）；act_10000_03 被 EVENT_LOCK_UNMET 擋下，要求穿戴 WP01001/AR04001，unlockAction `game_act`，但 game_act 各種 equip 參數寫法都回 ACTION_NOT_AFFORDED，主線在此卡住。hint 原文含未解析範本字串 `{{tab:menu}} -> {{subtab:equip}}`、`{{item:WP01001}}`。
+- 艾拉支線 act_10101_01 可直接推進成功（不需主線進度），nextActionHint「背包需持有 [皮皮幫信物]」。
+- 阿哲只走序章 00–01。
+
+委託數據（每人結算相同，不分崗位/貢獻；exp/銀幣/聲望）：
+| 委託 | 人數 | tick | 標記（勤勞/警醒/慈愛/忍耐/強勢） | 每人結算 | exp/tick | 銀/tick |
+|---|---|---|---|---|---|---|
+| CM40201 採集 | 2 | 4 | 5/1/0/0/0 | 200/300/1 | 50 | 75 |
+| CM40202 伐採 | 3 | 5 | 4/2/5/2/0 | 280/450/1 | 56 | 90 |
+| CM40004 沙漠討伐（無事件） | 4 | 8 | 0/2/10/0/8 | 650/600/5 | 81 | 75 |
+| CM40208 車隊護衛 | 4 | 7 | 3/4/7/2/2 | 650/900/3 | 93 | 129 |
+| CM40209 湖畔採集 | 2 | 4 | 4/0/0/0/0 | 380/550/1 | 95 | 138 |
+| CM40212 青鉗蟹討伐 | 2 | 5 | 1/0/0/0/0 | 420/600/1 | 84 | 120 |
+
+發現：
+- 6 張委託（含 5 張 allowRandomIncidents=true）全程 0 次突發事件、VotingEvent 0 筆，投票未被行使（上一輪 CM40201 曾觸發，本輪同委託未觸發）。
+- 傷害固定：beast_kin 前衛每 tick 24、dps 15、human 前衛 16，不隨 tick/敵種變化；敵 HP 野兔約 214、青鉗蟹約 402，多數委託跑滿 tick 時敵未被擊殺仍 completed（CM40004 沙蟲 HP 低，有擊殺）。
+- 收穫/貪婪/節制標記 6 張全程皆 0；支援崗位每 tick 固定產慈愛 1；斥候警醒只在敵先攻時產。
+- 結算與人數的關係：同為 4 人，CM40208 銀幣 900 vs CM40004 600；2 人短委託每 tick 收益（95 exp/138 銀）高於 4 人長委託。CM40004 聲望 5 為離群值（其餘 1–3）。
+- 艾拉累計 exp 2580、銀幣 3900、聲望 12，仍 Lv1；四隻皆未升級。
+
+問題（新）：
+- PT-14（高）主線 act_10000_03 裝備鎖在 MCP 無法解：unlockAction `game_act` 無可用參數寫法（試 equip/equip_item/actionType/command 皆 ACTION_NOT_AFFORDED），hint 含未解析範本字串，agent 讀不懂也做不了。
+- PT-15（中）exp 累計至 2580 仍 Lv1，升級門檻/結算未見作用。
+- PT-16（中）突發事件觸發不穩定：5 張可觸發委託 0 次（上一輪曾觸發），無可重現條件，投票流程仍未被行使驗證。
+- PT-17（低）同種族角色數值完全相同、性別無差異，建角無隨機或個體差。
