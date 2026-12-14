@@ -38,11 +38,11 @@ export function validateStoryOrderAndChoice(
 }
 
 const LOCK_TOOL_MAP: Record<string, string> = {
-    TALK_NPC: 'game_talk_npc',
-    EQUIP_GEAR: 'game_equip_item',
-    EQUIP_SKILL: 'game_equip_skill',
-    SWITCH_TAB: 'game_switch_tab',
-    COMPLETE_STANDARD_MISSION: 'game_start_commission',
+    TALK_NPC: 'game_interact_npc',
+    EQUIP_GEAR: 'game_act',
+    EQUIP_SKILL: 'game_act',
+    SWITCH_TAB: 'game_read_board',
+    COMPLETE_STANDARD_MISSION: 'game_dispatch_mission',
 };
 
 export function validateStoryAdvance(
@@ -58,7 +58,7 @@ export function validateStoryAdvance(
         const lock = node.eventLock;
         if (!lock) continue;
         if (lock.target?.facilityId && lock.target.facilityId !== ctx.currentFacilityId) {
-            return { allowed: false, blockedBy: { code: 'FACILITY_MISMATCH', reason: lock.promptText || '所在設施不符', unlockAction: 'game_enter_facility' } };
+            return { allowed: false, blockedBy: { code: 'FACILITY_MISMATCH', reason: lock.promptText || '所在設施不符', unlockAction: 'game_visit_facility' } };
         }
         const ev = evaluateEventLock(lock, ctx);
         if (ev.isLocked) {

@@ -850,6 +850,14 @@ export async function executeMcpTool(
           (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceIndex;
           await store.saveCharacter(target);
         }
+        const actIdx = SEEDED_QUEST_ACTS.indexOf(act);
+        const questPrefix = /^([a-z]+_\d+)_/.exec(actId)?.[1];
+        const nextAct = actIdx >= 0 && questPrefix
+          ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => x.id.startsWith(`${questPrefix}_`))
+          : undefined;
+        const nextActionHint = nextAct
+          ? (nextAct.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? nextAct.summary ?? null)
+          : null;
         return ok({
           success: true,
           actId,
@@ -857,7 +865,7 @@ export async function executeMcpTool(
           summary: act.summary,
           lines: act.nodes.map((n) => ({ speaker: n.speaker, text: n.text })),
           choices: act.nodes.flatMap((n) => n.choices ?? []),
-          nextActionHint: act.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? null,
+          nextActionHint,
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
           completedActs
         });

@@ -10,6 +10,7 @@ import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import { processChatContent } from '../../domain/chat/chat';
 import { handleVote } from './voteHandler';
+import { resolveVotingEvent, type VotingEvent } from '../../domain/event/voting';
 import { distributeCommissionLoot } from '../../domain/mission/lootDistributor';
 import { buildBriefSnapshot, buildCommissionReport } from './spectatorLog';
 import { jsonResponse, isWebSocketUpgrade, missionIdFromPath, eventIdFromPath } from './doUtil';
@@ -331,6 +332,28 @@ export class GameRoom {
       session.logs.push(
         `[突發事件] ${incidentInfo.title ?? ''}——請在 15 分鐘內投票決定應對方式。`
       );
+    }
+
+    const openVotes = await store.listVotingEventsForMission(row.id);
+    for (const v of openVotes) {
+      if (v.status === 'voting' && (result.completed || Date.now() > Date.parse(v.expiresAt))) {
+        const domainEvt: VotingEvent = {
+          id: v.id,
+          title: v.title,
+          description: v.description,
+          options: JSON.parse(v.optionsJson || '[]'),
+          status: 'voting',
+          votedCharacterIds: JSON.parse(v.votedCharacterIdsJson || '[]'),
+          createdAt: v.createdAt,
+          expiresAt: v.expiresAt
+        };
+        const res = resolveVotingEvent(domainEvt, v.captainDominantBias);
+        await store.saveVotingEvent({ ...v, status: 'resolved', resolvedOptionId: res.selectedOptionId });
+        const chosen = domainEvt.options.find((o) => o.id === res.selectedOptionId);
+        session.logs.push(
+          `[突發事件] 「${v.title}」投票窗口結束，依預設傾向(${v.captainDominantBias})自動決議：${chosen?.text ?? res.selectedOptionId}。`
+        );
+      }
     }
 
     const updatedRow: MissionSessionRow = {
