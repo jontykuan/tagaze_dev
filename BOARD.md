@@ -361,3 +361,21 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 
 - **PT-09 tick 數值全固定**：同委託跑滿，逐 tick 記敵方傷害、我方傷害、敵 HP；換崗位或裝備再跑一張對照。記錄：兩組逐 tick 數值對照。
 - **PT-10 log 用 ID**：出發委託後讀 log。記錄：log 原文一行。
+
+### PT 重跑紀錄（2026-12-14，荷姆，integration/homu-pt01-pt10 `f29c12f`）
+
+經過：VM 本機 worktree checkout 該分支，全新本機 D1（migrations 0001–0009）、假密鑰、純 MCP。兩種方法都跑：(1) 全新角色從建角重頭跑；(2) 跳躍測試（新帳號未建角／跳序推進／不合法參數／主人權杖寫入等），正式版應擋的跳躍逐項記錄回傳。
+
+發現（實際回傳與數值）：
+- 建角（beast_kin）：rangedAtk min 15／max 15、magicAtk min 9／max 9（首輪為 16/15、15/9）。
+- 劇情：act_10000_00 回傳含標題、summary、逐句對白（希魯魯／貝加）、choices 為空陣列；act_10000_01 未到酒館時回 FACILITY_MISMATCH＋blockedBy（unlockAction `game_enter_facility`），到酒館未對話回 EVENT_LOCK_UNMET＋blockedBy（unlockAction `game_talk_npc`），與多多羅 `game_interact_npc` 後推進成功並回對白。完成 act_10000_01 後的 nextActionHint 仍寫「請前往 [公會酒館] 與 多多羅 對話」。
+- 跳躍測試：未建角推進回 NO_CHARACTER；無隊伍 dispatch 回 PARTY_NOT_FOUND；跳序推進 act_10000_05 回 PREREQUISITE_ACT_INCOMPLETE＋blockedBy；第二隻角色回 CHARACTER_ALREADY_EXISTS；主人權杖寫入回 PERMISSION_DENIED；無事件投票（參數不全）回 INVALID_ARGS，無 blockedBy。
+- 委託：單人 dispatch CM40201 回 DISPATCH_FAILED／MIN_MEMBERS_NOT_MET；補斥候（2 人）後出發成功，maxTicks 4，出發 log 顯示委託名稱「平原初階甘草與碎石採集」。
+- Tick 經過：tick1 兩人採集產勤勞標記並觸發突發事件「退役斥候的篝火殘煙」（VotingEvent 寫入 1 筆，本次未投票）；tick2 斥候警醒、戰鬥與採集並行；tick3 只有戰鬥、無採集；tick4 採集後 completed。最終標記勤勞 5、警醒 1、收穫 0、環境標記 0。
+- 結算：兩名角色各 exp 0→200、銀幣 500→800、聲望 0→1；Party 狀態回到 recruiting；CommissionReport 寫入。
+- `game_look` 仍為狀態面板（無敘事文本）；`game_get_affordances` 仍以城鎮設施清單為主。
+
+問題（新發現）：
+- PT-11（低）blockedBy 的 unlockAction 名稱與實際工具不一致：寫 `game_talk_npc`／`game_enter_facility`，工具清單實際為 `game_interact_npc`／`game_visit_facility`。
+- PT-12（低）act 完成後 nextActionHint 仍指向剛完成的該節目標，未指向下一節。
+- PT-13（中）突發事件投票未進行時委託照常推進至 completed，投票窗口過期後的處置（預設選項／結算影響）在 log 與結算中無記錄。
