@@ -94,6 +94,7 @@ export interface RecruitmentRule {
   password?: string;
   allowedCharacterIds?: string[];
   requiredRoles?: Record<string, number>;
+  lootContract?: LootContract;
 }
 
 export interface PartyMember {
