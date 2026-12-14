@@ -21,7 +21,7 @@ import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
-import type { StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+import { validateStoryAdvance, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
 
 export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
   const t = target as any;
@@ -83,9 +83,9 @@ function ok(payload: unknown): McpExecutionResult {
   return { content: [{ type: 'text', text: JSON.stringify(payload) }], isError: false };
 }
 
-function err(code: string, message: string): McpExecutionResult {
+function err(code: string, message: string, extra?: Record<string, unknown>): McpExecutionResult {
   return {
-    content: [{ type: 'text', text: JSON.stringify({ error: code, message }) }],
+    content: [{ type: 'text', text: JSON.stringify({ ...extra, error: code, message }) }],
     isError: true
   };
 }
@@ -804,6 +804,17 @@ export async function executeMcpTool(
         }
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
+        }
+        const completedBefore = await store.getCompletedActs(target.id);
+        const v = validateStoryAdvance(
+          act,
+          SEEDED_QUEST_ACTS,
+          completedBefore,
+          a.choiceIndex as number | undefined,
+          buildStoryGuardContext(target)
+        );
+        if (!v.allowed) {
+          return err(v.blockedBy.code, v.blockedBy.reason, { blockedBy: v.blockedBy });
         }
         const completedActs = await store.markActCompleted(target.id, actId);
         if (actId === 'act_10000_05') {
