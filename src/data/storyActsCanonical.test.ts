@@ -2,19 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { SEEDED_QUEST_ACTS } from './storyActs';
 import { findMasterNpc } from './facilitiesAndNpcs';
 
-const PROLOGUE_ACTS = new Set([
-  'act_10000_00',
-  'act_10000_01',
-  'act_10000_02',
-  'act_10000_03',
-  'act_10010_01',
-  'act_10010_02',
-]);
-
-describe('storyActs prologue canonical NPC IDs', () => {
-  it('resolves all eventLock npcIds in act_10000_00..act_10010_02 via findMasterNpc without legacy NP0xxxx IDs', () => {
-    const acts = SEEDED_QUEST_ACTS.filter((a) => PROLOGUE_ACTS.has(a.id));
-    expect(acts.length).toBeGreaterThan(0);
+describe('storyActs canonical NPC IDs', () => {
+  it('resolves all eventLock npcIds in act index 0..20 (through act_10030_01) via findMasterNpc without legacy NP0xxxx IDs', () => {
+    const acts = SEEDED_QUEST_ACTS.slice(0, 21);
+    expect(acts.length).toBe(21);
+    expect(acts[20]?.id).toBe('act_10030_01');
 
     for (const act of acts) {
       for (const node of act.nodes) {
