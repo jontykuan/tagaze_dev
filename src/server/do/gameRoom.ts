@@ -3,7 +3,8 @@ import { D1Store, type MissionSessionRow } from '../db/d1Store';
 import type { MissionSession } from '../db/inMemoryDb';
 import { TickScheduler } from '../engine/tickScheduler';
 import { dispatchParty, newMissionId } from '../engine/missionDispatch';
-import { evaluateIncidentAfterTick } from '../engine/incidentTrigger';
+import { evaluateIncidentAfterTick, isPhaseTransitionTick } from '../engine/incidentTrigger';
+import { spawnMatrixToPoolTokens } from '../engine/spawnMatrixPool';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
@@ -299,6 +300,19 @@ export class GameRoom {
     const commission = row.commissionId
       ? SEEDED_COMMISSIONS.find((c) => c.id === row.commissionId)
       : undefined;
+    if (commission && isPhaseTransitionTick(commission, result.tick) && commission.phases) {
+      let acc = 0;
+      for (let i = 0; i < commission.phases.length - 1; i++) {
+        acc += commission.phases[i].ticksCount;
+        if (acc === result.tick) {
+          const nextPhase = commission.phases[i + 1];
+          for (const token of spawnMatrixToPoolTokens(nextPhase.spawnMatrix, nextPhase.phaseIndex)) {
+            session.pool.addToken(token);
+          }
+          break;
+        }
+      }
+    }
     const levels = [...characters.values()].map((ch) => (ch as { level?: number }).level ?? 1);
     const partyLevelAvg = levels.length > 0 ? levels.reduce((a, b) => a + b, 0) / levels.length : 1;
     const incidentInfo = await evaluateIncidentAfterTick(store, {
