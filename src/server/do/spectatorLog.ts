@@ -114,6 +114,7 @@ options: Array<{ id: string; text: string; voteCount: number}>;
 votedCharacterIds: string[];
 }>;
 restUntil?: string;
+pendingLeaderLoot?: Array<{ itemId: string; quantity: number }>;
 createdAt: string;
 }
 

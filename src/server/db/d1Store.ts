@@ -2,6 +2,7 @@
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply, UserAccount } from './fileDb';
 import { OFFICIAL_TUTORIAL_POSTS } from '../../data/forumTutorials';
 import type { Party } from '../../domain/mission/types';
+import type { CommissionReportData } from '../do/spectatorLog';
 import type { SsoConsumeResult } from '../../domain/auth/ssoTicketService';
 
 /**
@@ -858,6 +859,18 @@ export class D1Store {
       .run();
   }
 
+  public async resetPartyAfterMission(partyId: string): Promise<void> {
+    const party = await this.getPartyById(partyId);
+    if (!party) return;
+    const members = party.members.map(({ ready: _r, readyDivisionVersion: _v, ...rest }) => rest);
+    await this.db
+      .prepare(
+        `UPDATE "Party" SET "status" = 'recruiting', "commissionId" = NULL, "isReady" = 0, "lastMemberWaitStartedAt" = NULL, "membersJson" = ?, "updatedAt" = ? WHERE "id" = ?`
+      )
+      .bind(JSON.stringify(members), new Date().toISOString(), partyId)
+      .run();
+  }
+
   // --- MissionSession Operations (第 5 步實作；MissionSession 表見第 3 步 schema) ---
   //
   // pool 是 PhaseTokenPool 類別實例，進 D1 前序列化為 poolTokensJson
@@ -1023,6 +1036,13 @@ export class D1Store {
       .bind(missionSessionId)
       .first<CommissionReportRow>();
     return row ?? undefined;
+  }
+
+  public async updateCommissionReportData(missionSessionId: string, data: CommissionReportData): Promise<void> {
+    await this.db
+      .prepare('UPDATE "CommissionReport" SET "reportJson" = ? WHERE "missionSessionId" = ?')
+      .bind(JSON.stringify(data), missionSessionId)
+      .run();
   }
 
   // --- Game-data per-character state (第 5 步實作；gameDataRepo 的行程內 Map 改走 D1 既有表) ---
