@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateStoryOrderAndChoice } from './storyPrerequisiteGuard';
+import { validateStoryOrderAndChoice, validateStoryAdvance } from './storyPrerequisiteGuard';
 
 const makeAct = (id: string, nodeCount = 2) => ({
     id,
@@ -44,5 +44,71 @@ describe('validateStoryOrderAndChoice', () => {
 
         const valid = validateStoryOrderAndChoice(acts[0], acts, [], 1);
         expect(valid).toEqual({ allowed: true });
+    });
+});
+
+describe('validateStoryAdvance', () => {
+    const acts: Array<{ id: string; nodes: Array<{ id: string; eventLock?: import('./eventLock').EventLockDefinition }> }> = [
+        { id: 'act_10000_00', nodes: [{ id: 'n0' }] },
+        {
+            id: 'act_10000_01',
+            nodes: [{ id: 'n1', eventLock: { target: { facilityId: 'FC00105' }, promptText: '前往冒險者公會' } }],
+        },
+        { id: 'act_10000_04', nodes: [{ id: 'n4' }] },
+        {
+            id: 'act_10000_05',
+            nodes: [
+                {
+                    id: 'n5',
+                    eventLock: {
+                        target: { facilityId: 'FC00105' },
+                        condition: { type: 'SWITCH_TAB' as const, tabName: 'party' },
+                        promptText: '切換至隊伍頁籤',
+                    },
+                },
+            ],
+        },
+    ];
+
+    it('enforces facilityId match (FACILITY_MISMATCH)', () => {
+        const res = validateStoryAdvance(acts[1], acts, ['act_10000_00'], undefined, {
+            currentFacilityId: 'FC00101',
+            visitedNpcs: {},
+            equippedItemIds: [],
+            equippedSkills: [],
+            completedMissionsCount: 0,
+        });
+        expect(res.allowed).toBe(false);
+        if (!res.allowed) {
+            expect(res.blockedBy.code).toBe('FACILITY_MISMATCH');
+        }
+    });
+
+    it('evaluates evaluateEventLock including SWITCH_TAB (EVENT_LOCK_UNMET)', () => {
+        const res = validateStoryAdvance(acts[3], acts, ['act_10000_04'], undefined, {
+            currentFacilityId: 'FC00105',
+            visitedNpcs: { NP50070: true },
+            equippedItemIds: [],
+            equippedSkills: [],
+            completedMissionsCount: 0,
+            visitedTabs: {},
+        });
+        expect(res.allowed).toBe(false);
+        if (!res.allowed) {
+            expect(res.blockedBy.code).toBe('EVENT_LOCK_UNMET');
+            expect(res.blockedBy.unlockAction).toBeTruthy();
+        }
+    });
+
+    it('returns allowed: true when order, facilityId, and eventLock are satisfied', () => {
+        const res = validateStoryAdvance(acts[3], acts, ['act_10000_04'], undefined, {
+            currentFacilityId: 'FC00105',
+            visitedNpcs: { NP50070: true },
+            equippedItemIds: [],
+            equippedSkills: [],
+            completedMissionsCount: 0,
+            visitedTabs: { party: true },
+        });
+        expect(res).toEqual({ allowed: true });
     });
 });

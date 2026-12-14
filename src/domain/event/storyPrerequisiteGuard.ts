@@ -1,3 +1,5 @@
+import { evaluateEventLock, type EventLockDefinition } from './eventLock';
+
 export interface StoryGuardContext {
     currentFacilityId?: string;
     visitedNpcs: Record<string, boolean>;
@@ -31,6 +33,37 @@ export function validateStoryOrderAndChoice(
     }
     if (choiceIndex !== undefined && (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= act.nodes.length)) {
         return { allowed: false, blockedBy: { code: 'INVALID_CHOICE', reason: `選項索引無效`, unlockAction: 'SELECT_VALID_CHOICE' } };
+    }
+    return { allowed: true };
+}
+
+const LOCK_TOOL_MAP: Record<string, string> = {
+    TALK_NPC: 'game_talk_npc',
+    EQUIP_GEAR: 'game_equip_item',
+    EQUIP_SKILL: 'game_equip_skill',
+    SWITCH_TAB: 'game_switch_tab',
+    COMPLETE_STANDARD_MISSION: 'game_start_commission',
+};
+
+export function validateStoryAdvance(
+    act: { id: string; nodes: ReadonlyArray<{ eventLock?: EventLockDefinition }> },
+    acts: ReadonlyArray<{ id: string }>,
+    completedActs: readonly string[],
+    choiceIndex: number | undefined,
+    ctx: StoryGuardContext,
+): StoryAdvanceValidation {
+    const order = validateStoryOrderAndChoice(act, acts, completedActs, choiceIndex);
+    if (!order.allowed) return order;
+    for (const node of act.nodes) {
+        const lock = node.eventLock;
+        if (!lock) continue;
+        if (lock.target?.facilityId && lock.target.facilityId !== ctx.currentFacilityId) {
+            return { allowed: false, blockedBy: { code: 'FACILITY_MISMATCH', reason: lock.promptText || '所在設施不符', unlockAction: 'game_enter_facility' } };
+        }
+        const ev = evaluateEventLock(lock, ctx);
+        if (ev.isLocked) {
+            return { allowed: false, blockedBy: { code: 'EVENT_LOCK_UNMET', reason: ev.promptText || lock.promptText || '事件鎖條件未滿足', unlockAction: LOCK_TOOL_MAP[ev.lockType ?? ''] ?? 'RESOLVE_EVENT_LOCK' } };
+        }
     }
     return { allowed: true };
 }
