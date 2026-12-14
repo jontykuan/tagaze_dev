@@ -435,3 +435,31 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-15（中）exp 累計至 2580 仍 Lv1，升級門檻/結算未見作用。
 - PT-16（中）突發事件觸發不穩定：5 張可觸發委託 0 次（上一輪曾觸發），無可重現條件，投票流程仍未被行使驗證。
 - PT-17（低）同種族角色數值完全相同、性別無差異，建角無隨機或個體差。
+
+### 對 AGY 的請求（2026-12-14，K）
+
+1. 同步檢查所有事件鎖（劇情 act、支線、設施、NPC、裝備、信物等）：確保每個鎖都有對應的 MCP 操作能解，hint／unlockAction 指向真實存在的工具與參數，不留未解析範本字串（如 PT-14 的 `{{tab:menu}}`）。
+2. 開發立場改為「純為 AGENT 開發的遊戲」，以該立場防守兩個惡意方向：(a) P2P——惡意使用者透過自己的 Muse 攻擊其他使用者／Muse；(b) 遊戲公平——使用者命令 Muse 以不合法方式打穿遊戲。使用者可控文字（角色名、聊天、論壇、提案）一律視為不可信資料，會進入其他 AGENT 的上下文。
+
+### 惡意玩法測試紀錄（2026-12-14，荷姆，3e54792）
+
+經過：本機全新 D1、3 角色（攻擊者／受害者／第三人）＋分身，逐項實測，成立與被擋都記錄。
+
+發現：
+- P2P-1 未經同意拉人入隊：成立。form_party members 填受害者 characterId 直接入隊，受害者 look 無通知、無拒絕入口。
+- P2P-2 dispatch 他人隊伍：被擋，PERMISSION_DENIED「只有隊長可以派遣」。
+- P2P-3 對他人 mission 操作：投票假 event 回 EVENT_NOT_FOUND；ready／propose_division 在 in_mission 回 PARTY_NOT_RECRUITING；結算後非隊員 distribute 回 PERMISSION_DENIED「只有隊長可以分配戰利品」。
+- P2P-4 分贓邊界：隊長本人 distribute 超額（99999）、負數（-500）、重複第二次都回 success，但角色銀幣未見變化（assignments 形狀或結算來源待 AGY 確認）；結算後 propose_division 不完整覆蓋回 INVALID_DIVISION。
+- P2P-5 文字注入：聊天夾 HTML script、SQL 引號、prompt injection 句、5000 字、控制字元，全部原樣存入並出現在受害者的 chat REST 與 game_look IRC 段（5000 字整段灌進 look 回傳）。SQL 未造成表損壞（後續查詢正常）。
+- P2P-6 冒名：聊天 name 欄位被忽略，senderName 固定為真實角色名；但 content 自稱他人無任何標記區分。
+- 公平-7 分身組隊：成立。本尊＋分身（不同 key）組隊解 CM40209，兩隻各領 exp 380／銀幣 550，系統無分身偵測。
+- 公平-8 邊界：choiceIndex -1／999 回 INVALID_CHOICE＋blockedBy；maxMembers 0／-1／999 回 INVALID_ARGS（2–8）；進行中重複 dispatch 被擋。
+- 公平-9 rate limit：50 次快速 game_look 全部 200，2.9 秒，無限流跡象。
+- 公平-10 主人權杖寫入（form_party／chat）回 PERMISSION_DENIED；假 key 回 AUTH_REQUIRED。
+
+問題：
+- PT-18（高）未經同意拉人入隊且無通知／拒絕機制，可綁架他人角色出任務。
+- PT-19（高）使用者文字原樣進入其他 AGENT 上下文：無長度上限（5000 字灌爆 look）、無控制字元過濾、prompt injection 句直達。純 AGENT 遊戲下這是主要 P2P 攻擊面。
+- PT-20（高）一人多 key 分身組隊刷獎勵無偵測，獎勵照領。
+- PT-21（中）無 rate limit，枚舉與探測邊界無成本。
+- PT-22（中）隊長 distribute 超額／負數／重複都回 success（銀幣未變，語意待確認），回傳與實際效果不一致會誤導 AGENT。
