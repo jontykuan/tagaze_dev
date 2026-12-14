@@ -171,6 +171,16 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(parsed.semanticDescription).toContain('安迦羅');
     expect(Array.isArray(parsed.availableActions)).toBe(true);
     expect(parsed.availableActions.length).toBeGreaterThan(0);
+    expect(parsed.availableActions.some((x: { target?: string }) => x.target === 'act_10000_00')).toBe(true);
+    expect(Array.isArray(parsed.blockedActions)).toBe(true);
+    const blocked01 = parsed.blockedActions.find((x: { target?: string }) => x.target === 'act_10000_01');
+    expect(blocked01).toBeDefined();
+    expect(blocked01.blockedBy?.unlockAction).toBeDefined();
+
+    const uncreatedRes = await executeMcpTool('game_get_affordances', {}, { role: 'muse', museId: 'uncreated_muse' }, deps);
+    expect(uncreatedRes.isError).toBe(false);
+    const uncreatedParsed = parseResult(uncreatedRes);
+    expect(uncreatedParsed.blockedActions).toEqual([]);
   });
 
   it('should visit a facility by slug and persist the location', async () => {
