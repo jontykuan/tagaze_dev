@@ -165,6 +165,9 @@ describe('incidentTrigger (第 3 項後續：incidentEngine 接進 tick 路徑)'
     const second = await evaluateIncidentAfterTick(store, baseInput({ tick: 2, roll: 0.0 }));
     expect(second.evaluated).toBe(false);
     expect(second.skippedReason).toBe('already_triggered');
+    expect(second.candidates).toBe(0);
+    expect(second.triggerRate).toBe(0);
+    expect(second.reason).toBe('already_triggered');
     expect(await store.listVotingEventsForMission('mission_inc_1')).toHaveLength(1);
   });
 
