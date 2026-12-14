@@ -420,6 +420,12 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const parsed = parseResult(res);
     expect(parsed.completedActs).toContain('act_10000_00');
     expect(parsed.currentStoryNodeIndex).toBe(0);
+    expect(parsed.title).toBe('第零節：甦醒');
+    expect(parsed.summary).toBeDefined();
+    expect(Array.isArray(parsed.lines)).toBe(true);
+    expect(parsed.lines.length).toBe(5);
+    expect(Array.isArray(parsed.choices)).toBe(true);
+    expect('nextActionHint' in parsed).toBe(true);
     const completed = await store.getCompletedActs(charId);
     expect(completed).toContain('act_10000_00');
 

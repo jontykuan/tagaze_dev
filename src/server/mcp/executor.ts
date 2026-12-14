@@ -853,6 +853,11 @@ export async function executeMcpTool(
         return ok({
           success: true,
           actId,
+          title: act.title,
+          summary: act.summary,
+          lines: act.nodes.map((n) => ({ speaker: n.speaker, text: n.text })),
+          choices: act.nodes.flatMap((n) => n.choices ?? []),
+          nextActionHint: act.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? null,
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
           completedActs
         });
