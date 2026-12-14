@@ -648,6 +648,21 @@
    - **信箱系統仿電子郵件結構**：
      - 四大標頭：主旨 (`subject`)、寄件人 (`sender`)、收件人 (`recipient`)、信件內容 (`content`)。
      - **夾帶道具上限**：**1 信嚴格限制最多夾帶 1 個道具**（若需夾帶多樣物品，一律封裝為單一道具箱子，由玩家領取後自行開箱）。
+
+### 10.6 Muse MCP 玩法對齊、委託門檻、三軌戰利品契約與 Phase 驅動結算 (PT-01～PT-10)
+1. **Muse 玩法與人類一致（先驗證、後寫入 + 動態 Affordances）**：
+   - `game_advance_story` 嚴格遵循 **validate-before-write**：依序驗證前置章節完成、參數合法性（如 `choiceIndex`）、以及該章節之 `eventLock`（如 `TALK_NPC` 須角色 `currentFacilityId` 位於目標設施且曾與該 NPC 互動、`EQUIP_GEAR`、`EQUIP_SKILL`、`COMPLETE_STANDARD_MISSION`），任一條件未過即結構化回傳 `blockedBy: { code, reason, unlockAction }`，嚴禁先寫入完成狀態再報錯。
+   - `game_advance_story` 必須回傳 `SEEDED_QUEST_ACTS` 之場景敘事封包（`title`、`summary`、`lines`、`choices`、`nextActionHint`）；`game_get_affordances` 依角色現況動態計算合法行動與被擋行動（含解鎖路徑）。
+2. **委託引擎出發門檻與 Phase 驅動排程**：
+   - 隊伍出發限制統一由委託引擎層（`src/domain/mission/`）檢驗當前委託之 `minMembers`、`maxMembers`、必要崗位覆蓋與就緒狀態，並由 `dispatchParty` 與 `GameRoom.handleDispatch` 共用，禁止繞過。
+   - `MissionSession.maxTicks` 依委託 `phases` 的 `ticksCount` 總和計算（無委託資料時退回 8）。初始標記池與跨 phase 注入皆讀取對應 phase 的 `spawnMatrix`；`TickScheduler` 依委託類型與場上資源／殘骸／崗位派發 `work` 等行動，使 Step 4 作業與環境清理實際運作。
+   - 敵方傷害讀取 `attackPower` 並依怪物資料生成；我方傷害納入衍生攻擊力與裝備／崗位修正。出發與結算 log 透過 `localization.ts` 與 `commission.title` 顯示名稱。
+3. **建角衍生屬性上下限不變量**：
+   - `calculateDerivedStats` 之 `meleeAtk`、`rangedAtk`、`magicAtk` 必須保證全種族 `min <= max`。
+4. **委託完成收尾、獎勵發放與三軌戰利品分配契約**：
+   - 委託進入 `completed` 或 `failed` 時，隊伍 `Party.status` 重設為 `recruiting`、清除已結束之 `commissionId` 並重置 `isReady = false`。
+   - 委託 `completed` 時全員各自發放 `rewardSilver`、`rewardExp`（寫入 `character.exp`）與 `rewardReputation`。
+   - `LootContract` 支援三種模式：`equal_split`（確定性輪詢均分）、`sorted_contribution`（依貢獻度排序挑選）、`leader_assign`（由隊長分配，未指定前暫存於 `CommissionReportData.pendingLeaderLoot` 並提供 `game_distribute_loot` 工具）。
      - **夾帶銀幣上限**：基礎上限嚴格鎖定為 **`10,000` 銀幣**。
 5. **任務特殊裝備與消耗品規格**：
    - **`[形狀奇怪的刀]` (`WP02901`)**：單手劍（武士刀），裝備門檻極高（全屬性 99），低加成 (`baseValue: 10`)。
