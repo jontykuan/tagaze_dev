@@ -2,6 +2,9 @@ import { D1Store, type MissionSessionRow } from '../db/d1Store';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import type { Party } from '../../domain/mission/types';
+import { validateCommissionDispatch } from '../../domain/mission/commissionThresholdGuard';
+import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { spawnMatrixToPoolTokens } from './spawnMatrixPool';
 
 /**
  * 委託出發共用邏輯（A 案第 7 步，自 worker.ts POST /api/parties/:id/start
@@ -94,25 +97,49 @@ export async function dispatchParty(
   store: D1Store,
   party: Party,
   missionId: string = newMissionId(),
-  commissionId?: string
+  commissionId?: string,
+  options?: { requireReady?: boolean }
 ): Promise<DispatchedMission> {
   if (party.status !== 'recruiting') {
     throw new Error(`Party already started or disbanded (status: ${party.status})`);
   }
+  const effectiveId = commissionId ?? party.commissionId;
+  const commission = effectiveId ? SEEDED_COMMISSIONS.find((c) => c.id === effectiveId) : undefined;
+  if (commission) {
+    const settings = await store.getPartySettings(party.id);
+    const check = validateCommissionDispatch(party, commission, {
+      isReady: settings.isReady,
+      requireReady: options?.requireReady ?? false
+    });
+    if (!check.allowed) {
+      throw new Error(check.errorCode ?? check.reason ?? 'COMMISSION_DISPATCH_REJECTED');
+    }
+  }
   party.status = 'in_mission';
   await store.saveParty(party);
-  const pool = buildMissionPool();
+  const pool = new PhaseTokenPool();
+  if (commission?.phases?.[0]?.spawnMatrix) {
+    for (const token of spawnMatrixToPoolTokens(commission.phases[0].spawnMatrix, 1)) {
+      pool.addToken(token);
+    }
+  } else {
+    for (const token of buildMissionPool().getAllTokens()) {
+      pool.addToken(token);
+    }
+  }
+  const maxTicks = commission?.phases?.reduce((s, p) => s + p.ticksCount, 0) || 8;
+  const displayTitle = commission?.title ?? party.destination;
   const now = new Date().toISOString();
   const sessionRow: MissionSessionRow = {
     id: missionId,
     partyId: party.id,
     destination: party.destination,
-    commissionId: commissionId ?? undefined,
+    commissionId: effectiveId ?? undefined,
     currentTick: 0,
-    maxTicks: 8,
+    maxTicks,
     status: 'in_progress',
     poolTokensJson: JSON.stringify(pool.getAllTokens()),
-    logsJson: JSON.stringify([`[開始冒險] 隊伍出發前往「${party.destination}」，初始探索代幣池已生成。`]),
+    logsJson: JSON.stringify([`[開始冒險] 隊伍出發前往「${displayTitle}」，初始探索代幣池已生成。`]),
     createdAt: now,
     lastTickAt: now
   };
@@ -124,7 +151,7 @@ export async function dispatchParty(
       partyId: sessionRow.partyId,
       destination: sessionRow.destination,
       currentTick: 0,
-      maxTicks: 8,
+      maxTicks,
       status: 'in_progress',
       pool: {},
       logs: JSON.parse(sessionRow.logsJson) as string[],
