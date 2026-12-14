@@ -24,6 +24,11 @@ export interface ParticipantPlan {
     LUK: number;
     SPR: number;
   };
+  attackStats?: {
+    melee: number;
+    ranged: number;
+    magic: number;
+  };
 }
 
 export interface TickContext {
