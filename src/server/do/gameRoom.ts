@@ -187,8 +187,12 @@ export class GameRoom {
       return jsonResponse({ error: 'Party is not ready', partyId: party.id }, 400);
     }
     const missionId = body?.missionId || newMissionId();
-    const { session } = await dispatchParty(store, party, missionId);
-    return jsonResponse({ success: true, missionId, session });
+    try {
+      const { session } = await dispatchParty(store, party, missionId, party.commissionId, { requireReady: true });
+      return jsonResponse({ success: true, missionId, session });
+    } catch (e) {
+      return jsonResponse({ error: e instanceof Error ? e.message : String(e) }, 400);
+    }
   }
 
   /**
