@@ -295,6 +295,18 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(posts.every((p) => p.authorId === charId)).toBe(true);
   });
 
+  it('persists visitedNpcs and visitedTabs.forum when interacting with NPC and reading board', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('訪客');
+    const npcRes = await executeMcpTool('game_interact_npc', { npcId: 'NP50040' }, museCaller, deps);
+    expect(npcRes.isError).toBe(false);
+    const boardRes = await executeMcpTool('game_read_board', {}, museCaller, deps);
+    expect(boardRes.isError).toBe(false);
+
+    const saved = await store.getCharacterById(charId);
+    expect((saved as any)?.visitedNpcs?.['NP50040']).toBe(true);
+    expect((saved as any)?.visitedTabs?.forum).toBe(true);
+  });
+
   it('should form a real party with a fit summary and dispatch it', async () => {
     const { store, deps, museCaller, charId } = await setupMuse('隊長');
     const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));

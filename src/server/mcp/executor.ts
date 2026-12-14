@@ -21,6 +21,20 @@ import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
+import type { StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+
+export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
+  const t = target as any;
+  return {
+    currentFacilityId: t.currentFacilityId,
+    visitedNpcs: t.visitedNpcs ?? {},
+    equippedItemIds: (target.equippedItems ?? []).map((i: any) => (typeof i === 'string' ? i : String(i?.itemId ?? i?.id ?? ''))),
+    equippedSkills: (target.equippedSkills ?? []).map((s) => s.skillId),
+    completedMissionsCount: t.completedMissionsCount ?? 0,
+    visitedTabs: t.visitedTabs ?? {},
+    flags: t.flags ?? {}
+  };
+}
 
 export interface McpExecutionResult {
   content: Array<{ type: 'text'; text: string }>;
@@ -374,6 +388,8 @@ export async function executeMcpTool(
         const facility = SEEDED_FACILITIES.find((f) =>
           (f.npcs ?? []).some((n) => n.id === npc.id || n.name === npc.name)
         );
+        (target as any).visitedNpcs = { ...((target as any).visitedNpcs ?? {}), [npc.id]: true };
+        await store.saveCharacter(target);
         return ok({
           success: true,
           npc: {
@@ -429,6 +445,8 @@ export async function executeMcpTool(
               const { char } = await resolveTargetCharacter(store, caller, a.characterId);
               const flags = charFlags(char);
               hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+              (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
+              await store.saveCharacter(char);
             } catch {
               hasStirKey = false;
             }
@@ -452,6 +470,13 @@ export async function executeMcpTool(
           if (!hasStirKey) {
             return err('BOARD_NOT_FOUND', 'Board not found');
           }
+        }
+        if (caller.role !== 'anonymous') {
+          try {
+            const { char } = await resolveTargetCharacter(store, caller, a.characterId);
+            (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
+            await store.saveCharacter(char);
+          } catch { /* ignore when no character */ }
         }
         let posts = await store.getPostsByBoard(boardId, subBoardId);
         if (a.mineOnly === true) {
