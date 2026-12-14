@@ -327,25 +327,17 @@ export function calculateDerivedStats(char: Character): DerivedStats {
   const { STR, AGI, VIT, INT, DEX, LUK, SPR } = char.attributes;
 
   const agiOverspeed = Math.max(0, AGI - 15);
+  const buildAtkRange = (rawMin: number, rawMax: number, bonusPercent: number) => {
+    const max = Math.floor(rawMax);
+    return { min: Math.min(Math.floor(rawMin), max), max, bonusPercent };
+  };
 
   return {
     maxHp: Math.floor(100 + VIT * 16 + SPR * 6),
     maxMp: Math.floor(50 + INT * 14 + SPR * 8),
-    meleeAtk: {
-      min: Math.floor(DEX * 1.8),
-      max: Math.floor(STR * 3.0),
-      bonusPercent: Math.floor(LUK / 5) * 0.01
-    },
-    rangedAtk: {
-      min: Math.floor(AGI * 1.8),
-      max: Math.floor(DEX * 3.0),
-      bonusPercent: Math.floor(INT / 5) * 0.01
-    },
-    magicAtk: {
-      min: Math.floor(STR * 1.2),
-      max: Math.floor(INT * 3.2),
-      bonusPercent: Math.floor(LUK / 5) * 0.01
-    },
+    meleeAtk: buildAtkRange(DEX * 1.8, STR * 3.0, Math.floor(LUK / 5) * 0.01),
+    rangedAtk: buildAtkRange(AGI * 1.8, DEX * 3.0, Math.floor(INT / 5) * 0.01),
+    magicAtk: buildAtkRange(STR * 1.2, INT * 3.2, Math.floor(LUK / 5) * 0.01),
     physicalDef: Math.floor(VIT * 2.0 + STR * 0.6),
     magicDef: Math.floor(SPR * 2.0 + INT * 0.6),
     hitRate: Math.floor(DEX * 2.2 + LUK * 0.8 - agiOverspeed * 0.3),
