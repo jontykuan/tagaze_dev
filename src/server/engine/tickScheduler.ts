@@ -1,6 +1,8 @@
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import { TickPipeline } from '../../domain/engine/pipeline';
-import type { ParticipantPlan, TickContext, ActionType, JobRole } from '../../domain/engine/types';
+import type { ParticipantPlan, TickContext, ActionType, JobRole, PersonalScore } from '../../domain/engine/types';
+import { calculateDerivedStats } from '../../domain/character/character';
+import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import type { Party } from '../../domain/mission/types';
 import type { TokenCounts } from '../../domain/pool/types';
 import { ThresholdEvaluator, type FormulaEvaluationContext } from '../../domain/skill/thresholdEvaluator';
@@ -171,6 +173,7 @@ export class TickScheduler {
      * VotingEvent 列、寫 log、廣播）。
      */
     incident: TickIncidentInfo | null;
+    personalScores: Record<string, PersonalScore>;
   } {
     if (session.status !== 'in_progress') {
       throw new Error(`Mission ${session.id} is not in progress (status: ${session.status})`);
@@ -178,6 +181,9 @@ export class TickScheduler {
 
     session.currentTick += 1;
     const tickLogs: string[] = [`=== 第 ${session.currentTick} 輪結算 (Tick ${session.currentTick}/${session.maxTicks}) ===`];
+    const commission = session.commissionId ? SEEDED_COMMISSIONS.find(c => c.id === session.commissionId) : undefined;
+    const shouldWork = Boolean(commission?.types?.includes('gathering') || session.pool.getResources().length > 0 || session.pool.getAllTokens().some(t => t.subType === 'enemy_defeated'));
+    const mid = (r: { min: number; max: number; bonusPercent: number }) => Math.floor(((r.min + r.max) / 2) * (1 + r.bonusPercent));
 
     // Build participant plans from characters
     const participants: ParticipantPlan[] = party.members.map((member) => {
@@ -212,12 +218,14 @@ export class TickScheduler {
       else if (member.role === 'dps') actionName = 'combat';
 
       const mappedRole: JobRole = (member.role === 'scout' ? 'guerrilla' : member.role === 'dps' ? 'guerrilla' : member.role === 'support' ? 'support' : 'vanguard') as JobRole;
+      const derived = char?.attributes ? calculateDerivedStats(char) : undefined;
 
       return {
         characterId: member.characterId,
         name: member.name,
         role: mappedRole,
-        actions: [actionName],
+        actions: shouldWork ? [actionName, 'work'] : [actionName],
+        attackStats: derived ? { melee: mid(derived.meleeAtk), ranged: mid(derived.rangedAtk), magic: mid(derived.magicAtk) } : undefined,
         drawCapacity: 2,
         hp: char?.combatStats?.maxHp ?? 100,
         maxHp: char?.combatStats?.maxHp ?? 100,
@@ -310,7 +318,8 @@ export class TickScheduler {
       logs: tickLogs,
       settlementTokens: finalCounts.settlement,
       counts: finalCounts,
-      incident: null
+      incident: null,
+      personalScores: pipelineResult.personalScores
     };
   }
 }
