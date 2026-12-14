@@ -245,18 +245,37 @@ export async function executeMcpTool(
 
       case 'game_get_affordances': {
         const location = (a.location as string | undefined) || 'ankala_city';
+        const availableActions: Array<Record<string, unknown>> = [
+          { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '由鍛造大師佛卡主持，提供裝備修理、重鑄強化與防具鍛造服事。' },
+          { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
+          { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
+          { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
+          { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
+          { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
+        ];
+        const blockedActions: Array<Record<string, unknown>> = [];
+        try {
+          const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
+          const ctx = buildStoryGuardContext(char);
+          const completed = char.completedActs || [];
+          for (const act of SEEDED_QUEST_ACTS) {
+            if (!act.id.startsWith('act_10000_') || completed.includes(act.id)) continue;
+            const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
+            if (v.allowed) {
+              availableActions.push({ action: 'advance_story', target: act.id, label: act.title, purpose: act.summary });
+            } else {
+              blockedActions.push({ action: 'advance_story', target: act.id, label: act.title, blockedBy: v.blockedBy });
+            }
+          }
+        } catch {
+          // Anonymous or uncreated callers receive default town actions and blockedActions: []
+        }
         return ok({
           success: true,
           currentLocation: location,
           semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
-          availableActions: [
-            { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '由鍛造大師佛卡主持，提供裝備修理、重鑄強化與防具鍛造服事。' },
-            { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
-            { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
-            { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
-            { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
-            { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
-          ]
+          availableActions,
+          blockedActions
         });
       }
 
