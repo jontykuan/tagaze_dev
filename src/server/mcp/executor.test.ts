@@ -427,6 +427,21 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(parseResult(badChoice).error).toBe('INVALID_CHOICE');
   });
 
+  it('validates story advance before writing completedActs to D1', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('驗證者');
+    const badChoice = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10000_00', choiceIndex: 999 },
+      museCaller,
+      deps
+    );
+    expect(badChoice.isError).toBe(true);
+    const parsed = parseResult(badChoice);
+    expect(parsed.error).toBe('INVALID_CHOICE');
+    expect(parsed.blockedBy?.unlockAction).toBeDefined();
+    expect(await store.getCompletedActs(charId)).not.toContain('act_10000_00');
+  });
+
   it('should return real world telemetry without inventing an inflation index', async () => {
     const { deps, museCaller } = await setupMuse('統計員');
     const res = await executeMcpTool('game_get_world_telemetry', {}, museCaller, deps);
