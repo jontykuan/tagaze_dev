@@ -873,8 +873,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '這封信絕非惡作劇……這背後牽扯的暗流恐怕關乎整座聖都的存亡。必須立刻交給多多羅公會長。',
         eventLock: {
           id: 'lock_stir_talk_totoro',
-          condition: { type: 'TALK_NPC', npcId: 'NP05004', numericNpcId: 5004 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP05004', npcName: '多多羅', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50040', numericNpcId: 5004 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP50040', npcName: '多多羅', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [公會酒館] 與 多多羅 對話。'
         }
       },
@@ -984,7 +984,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 1,
         speaker: '沙奈‧巴巴利',
         text: '勇敢的冒險者，感謝您前來。我們家族世代相傳的一條極東工法項鍊日前遭竊，據傳流入了地下黑市。',
-        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP05010', promptText: '請前往 [上城區] -> [貴族宅邸] 拜訪 沙奈' }
+        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50010', promptText: '請前往 [上城區] -> [貴族宅邸] 拜訪 沙奈' }
       },
       {
         nodeOrder: 2,
@@ -1080,7 +1080,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 4,
         speaker: '劇情旁白',
         text: '(嘔吐)\n\n一陣手忙腳亂整理好後，穆姆才滿臉通紅地坦承，因為整天聆聽信徒告解壓力太大，染上了酗酒的習慣；她雙手合十，拜託你替她向醫護所的貝加要一些解酒的藥。',
-        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP05002', promptText: '請前往 [城外] -> [醫護所] 向 貝加 求取解酒藥' }
+        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50020', promptText: '請前往 [城外] -> [醫護所] 向 貝加 求取解酒藥' }
       }
     ]
   },
@@ -1133,7 +1133,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 4,
         speaker: '劇情旁白',
         text: '看著她慢慢平復，你才終於放心；隨後低頭看了下瓶子，裡頭飄著淡淡的酒味。你決定再去找貝加。',
-        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP05002', promptText: '請前往 [城外] -> [醫護所] 向 貝加 回報' }
+        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50020', promptText: '請前往 [城外] -> [醫護所] 向 貝加 回報' }
       }
     ]
   },
