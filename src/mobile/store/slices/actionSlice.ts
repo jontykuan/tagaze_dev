@@ -2,6 +2,7 @@ import { BlackboardContext } from '../../../domain/event/eventLock';
 import { MasterFacility, MasterNpcEntry, SEEDED_FACILITIES } from '../../../server/db/gameData';
 import { worldRepo } from '../../../domain/world/WorldRepository';
 import { StoryDialogueEngine, NpcDialogueResponse } from '../../../domain/story/storyDialogueEngine';
+import { findMasterNpc } from '../../../data/facilitiesAndNpcs';
 
 export class ActionSlice {
   public visitedNpcs: Record<string, boolean> = {};
@@ -31,6 +32,13 @@ export class ActionSlice {
     };
     if (npcAliasMap[npcId]) {
       this.visitedNpcs[npcAliasMap[npcId]] = true;
+    }
+    const canonical = findMasterNpc(npcId) ?? (npcAliasMap[npcId] ? findMasterNpc(npcAliasMap[npcId]) : undefined);
+    if (canonical) {
+      this.visitedNpcs[canonical.id] = true;
+      if (canonical.numericId !== undefined) {
+        this.visitedNpcs[String(canonical.numericId)] = true;
+      }
     }
     this.notifyFn();
   }

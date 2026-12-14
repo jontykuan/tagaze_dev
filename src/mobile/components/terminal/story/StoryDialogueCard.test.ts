@@ -73,6 +73,8 @@ describe('StoryDialogueCard Advancement & Act Transition Test', () => {
     // Verify Totoro is marked visited in blackboard context
     ctx = terminalStore.getBlackboardContext();
     expect(ctx.visitedNpcs['totoro']).toBe(true);
+    expect(ctx.visitedNpcs['NP05004']).toBe(true);
+    expect(ctx.visitedNpcs['NP50040']).toBe(true);
 
     // Verify event lock unlocked and automatically smoothly transitioned to next act (act_02)
     expect(terminalStore.completedActs).toContain('act_10000_01');
