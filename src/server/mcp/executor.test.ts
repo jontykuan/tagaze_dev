@@ -867,4 +867,53 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const lv = parseResult(leaderVote);
     expect(lv.event.options.find((o: { id: string }) => o.id === 'opt_a')?.voteCount).toBe(2);
   });
+
+  it('should allow party leader to distribute pendingLeaderLoot to party members', async () => {
+    const { store, deps, museCaller, memberCaller, ownerCaller, partyId, memberId } = await setupParty();
+    const missionId = 'm1';
+    await store.saveCommissionReport({
+      id: `report_${missionId}`,
+      missionSessionId: missionId,
+      partyId,
+      status: 'completed',
+      destination: 'DST_01',
+      reportJson: JSON.stringify({
+        pendingLeaderLoot: [{ itemId: 'MT21014', quantity: 2 }]
+      }),
+      createdAt: new Date().toISOString()
+    });
+
+    const ownerRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      ownerCaller,
+      deps
+    );
+    expect(ownerRes.isError).toBe(true);
+
+    const memberRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      memberCaller,
+      deps
+    );
+    expect(memberRes.isError).toBe(true);
+    expect(parseResult(memberRes).error).toBe('PERMISSION_DENIED');
+
+    const leaderRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      museCaller,
+      deps
+    );
+    expect(leaderRes.isError).toBe(false);
+
+    const updatedMember = await store.getCharacterById(memberId);
+    const inv = updatedMember?.inventory ?? [];
+    expect(inv.some((i) => i.itemId === 'MT21014' && i.quantity >= 2)).toBe(true);
+
+    const reportRow = await store.getCommissionReportByMission(missionId);
+    const parsedReport = JSON.parse(reportRow!.reportJson);
+    expect(parsedReport.pendingLeaderLoot).toEqual([]);
+  });
 });

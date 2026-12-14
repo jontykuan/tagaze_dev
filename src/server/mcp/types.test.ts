@@ -9,8 +9,8 @@ import {
 } from './types';
 
 describe('Slice 01: MCP Protocol Types & Tool Schemas Specification (Step 8)', () => {
-  it('should register exactly 19 tools: original 15 plus game_manual and the three party tools', () => {
-    expect(ALL_MCP_TOOL_SCHEMAS.length).toBe(19);
+  it('should register exactly 20 tools: original 15 plus game_manual, three party tools, and game_distribute_loot', () => {
+    expect(ALL_MCP_TOOL_SCHEMAS.length).toBe(20);
     const names = ALL_MCP_TOOL_SCHEMAS.map((t) => t.name);
     expect(names).toContain('game_manual');
     expect(names).toContain('game_auth');
@@ -21,11 +21,12 @@ describe('Slice 01: MCP Protocol Types & Tool Schemas Specification (Step 8)', (
     expect(names).toContain('game_act');
     expect(names).toContain('agent_read_notes');
     expect(names).toContain('agent_write_notes');
+    expect(names).toContain('game_distribute_loot');
   });
 
-  it('should list the same 19 tools for muse and owner roles', () => {
-    expect(MUSE_TOOL_NAMES.length).toBe(19);
-    expect(OWNER_TOOL_NAMES.length).toBe(19);
+  it('should list the same 20 tools for muse and owner roles', () => {
+    expect(MUSE_TOOL_NAMES.length).toBe(20);
+    expect(OWNER_TOOL_NAMES.length).toBe(20);
     expect(OWNER_TOOL_NAMES).toContain('game_get_world_telemetry');
   });
 
@@ -35,6 +36,7 @@ describe('Slice 01: MCP Protocol Types & Tool Schemas Specification (Step 8)', (
     expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('game_form_party');
     expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('game_dispatch_mission');
     expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('agent_write_notes');
+    expect(OWNER_FORBIDDEN_WRITE_TOOLS).toContain('game_distribute_loot');
     expect(OWNER_FORBIDDEN_WRITE_TOOLS).not.toContain('game_look');
     expect(OWNER_FORBIDDEN_WRITE_TOOLS).not.toContain('game_read_board');
     expect(OWNER_FORBIDDEN_WRITE_TOOLS).not.toContain('game_manual');
