@@ -2,9 +2,18 @@ import type {
   TickContext,
   TickResult,
   PersonalScore,
-  ParticipantPlan
+  ParticipantPlan,
+  JobRole
 } from './types';
 import type { SettlementTokenType, EntityToken } from '../pool/types';
+
+const ROLE_ATTACK_STAT: Record<JobRole, 'melee' | 'ranged' | 'magic'> = {
+  vanguard: 'melee',
+  center: 'melee',
+  guerrilla: 'ranged',
+  rearguard: 'magic',
+  support: 'magic'
+};
 
 export class TickPipeline {
   public static executeTick(context: TickContext): TickResult {
@@ -114,7 +123,7 @@ export class TickPipeline {
     if (unstrippedInitiativeEnemies.length > 0) {
       const vanguard = participants.find((p) => p.role === 'vanguard') || participants[0];
       for (const enemy of unstrippedInitiativeEnemies) {
-        const dmg = enemy.attackPower || 10;
+        const dmg = enemy.attackPower ?? enemy.damage ?? 10;
         vanguard.hp = Math.max(0, vanguard.hp - dmg);
         personalScores[vanguard.characterId].hpLost += dmg;
         recordContribution(vanguard.characterId, 'endurance', 2);
@@ -128,7 +137,10 @@ export class TickPipeline {
       const activeEnemies = pool.getEnemies(false);
       if (activeEnemies.length > 0) {
         const target = activeEnemies[0];
-        const attackPower = Math.max(5, p.stats.STR * 1.5 + (p.stats.INT > 10 ? p.stats.INT : 0));
+        const attackPower = Math.max(
+          5,
+          p.attackStats ? p.attackStats[ROLE_ATTACK_STAT[p.role]] : p.stats.STR * 1.5 + (p.stats.INT > 10 ? p.stats.INT : 0)
+        );
         
         target.hp = (target.hp || 30) - attackPower;
         if (target.hp <= 0) {

@@ -112,4 +112,33 @@ describe('TickPipeline 5-Step Resolution Tests', () => {
     expect(result.personalScores['c1'].hpLost).toBe(25);
     expect(result.squadContribution.endurance).toBe(2);
   });
+
+  it('should vary pipeline damage with participant attackStats and enemy attackPower', () => {
+    const pool = new PhaseTokenPool();
+    const enemy = {
+      id: 'init_wolf',
+      category: 'entity' as const,
+      subType: 'enemy_initiative' as const,
+      name: '荒野狼',
+      hp: 50,
+      attackPower: 15
+    };
+    pool.addToken(enemy);
+
+    const vanguard = createTestParticipant('c1', '前衛', 'vanguard', ['combat'], {
+      hp: 100,
+      attackStats: { melee: 28, ranged: 10, magic: 8 }
+    });
+
+    const result = TickPipeline.executeTick({
+      tickIndex: 1,
+      totalTicks: 4,
+      phaseId: 'phase_attack_stats',
+      pool,
+      participants: [vanguard]
+    });
+
+    expect(result.personalScores['c1'].hpLost).toBe(15);
+    expect(enemy.hp).toBe(22); // 50 - 28
+  });
 });
