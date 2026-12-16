@@ -959,4 +959,25 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const parsedReport = JSON.parse(reportRow!.reportJson);
     expect(parsedReport.pendingLeaderLoot).toEqual([]);
   });
+
+  it('should sanitize chat content in game_chat_irc and wrap ircLines in game_look', async () => {
+    const { deps, museCaller } = await setupParty();
+
+    const payload = `\u001b[31m${'A'.repeat(5000)}`;
+    const chatRes = await executeMcpTool(
+      'game_chat_irc',
+      { channel: 'all', content: payload },
+      museCaller,
+      deps
+    );
+    expect(chatRes.isError).toBe(false);
+    const sentMessage = parseResult(chatRes).message as { content: string };
+    expect(sentMessage.content.length).toBeLessThanOrEqual(280);
+    expect(sentMessage.content).not.toContain('\u001b');
+
+    const lookRes = await executeMcpTool('game_look', {}, museCaller, deps);
+    expect(lookRes.isError).toBe(false);
+    const viewport = parseResult(lookRes).viewport as string;
+    expect(viewport).toContain('[UNTRUSTED_USER_TEXT]');
+  });
 });

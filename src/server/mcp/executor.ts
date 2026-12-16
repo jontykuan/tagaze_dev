@@ -22,6 +22,7 @@ import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
 import { validateStoryAdvance, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
 
 export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
   const t = target as any;
@@ -283,7 +284,8 @@ export async function executeMcpTool(
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
         const museId = caller.museId as string;
-        const playerName = a.playerName as string | undefined;
+        const rawPlayerName = a.playerName as string | undefined;
+        const playerName = rawPlayerName ? sanitizeUntrustedText(rawPlayerName, 24) : undefined;
         const race = a.race as string | undefined;
         const gender = a.gender as Gender | undefined;
         if (!playerName || !race || !gender) {
@@ -446,7 +448,7 @@ export async function executeMcpTool(
             channelId: channel,
             senderId: target.id,
             senderName: displayName(target),
-            content
+            content: sanitizeUntrustedText(content, 280)
           });
           return ok({ success: true, message });
         } catch (e: any) {
@@ -912,7 +914,7 @@ export async function executeMcpTool(
         const facility = facilityId ? SEEDED_FACILITIES.find((f) => f.id === facilityId) : undefined;
         const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
         const recent = await store.getChatMessages();
-        const ircLines = recent.slice(-3).map((m) => `[${m.channelId}] ${m.senderName}: ${m.content}`);
+        const ircLines = recent.slice(-3).map((m) => `[${m.channelId}] ${formatUntrustedChatLine(m.senderName, m.content)}`);
         const viewport = formatCompressedViewport({
           statusText: `冒險者: ${displayName(target)} | 等級 ${target.level ?? 1} | 體力上限: ${derived.maxHp} | 魔力上限: ${derived.maxMp} | 銀幣: ${target.silver ?? 0}`,
           locationText,
