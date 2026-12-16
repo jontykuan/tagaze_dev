@@ -579,3 +579,18 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - act_10101_01 完成時伺服器有發信物（grantedItems AR13001 寫入背包），但判定 act_10101_02 HOLD_ITEM 鎖時 buildStoryGuardContext 未帶 inventory/inventoryItemCounts，StoryGuardContext 型別亦無此欄位，求值永遠數到 0，信物在背包也解不開，MCP 路徑死鎖。
 - 同類四處：(1) HOLD_ITEM（皮皮幫信物 AR13001）；(2) HAVE_ITEM_QTY 菌菇 MT21006×30；(3) HAVE_ITEM_QTY 晨星淚 MT21004×1——皆因 guard context 無 inventory 而永遠不解；(4) NOT_IN_PARTY 永遠不鎖（isInParty 從未供應）；另 COMPLETE_STANDARD_MISSION 只看 completedMissionsCount>=1 不比對委託 ID，act_10101_03 指定的 CM40004 被丟掉，任何委託皆可解。
 - 修法方向：guard context 補 inventory（或 inventoryItemCounts）與 isInParty；COMPLETE_STANDARD_MISSION 帶委託 ID 比對。屬「同步檢查所有事件鎖」範圍：鎖的判定輸入須與實際狀態來源逐一對齊。
+
+### PT-36~40 重跑紀錄（2026-12-16，荷姆子代理，`19e74c0`）
+
+經過：全新 D1、純 MCP，序章＋支線 act_10101。詳細紀錄：荷姆本機 dnd-retest-19e74c0.md。
+
+發現：
+- 主線 act_10000_00→06 兩角色完成，無回歸。
+- 支線 01→02 完成，HOLD_ITEM 信物鎖解開；四人跑完 CM40004 後 04 完成；05 卡死，06/07 choices 有回傳但前置未完成。HAVE_ITEM_QTY（菌菇／晨星淚）與 NOT_IN_PARTY 未被行使到。
+- PT-36：邀請傳 action:'accept' 回 INVALID_ARGS「decision must be "accept" or "reject"」；decision:'accept' 正常入隊。
+- PT-38/39：affordances 含「前往道具店 (FC00105)」與大量支線；貴族宅邸未列入。
+
+問題：
+- PT-41（中）COMPLETE_STANDARD_MISSION 未比對委託 ID，act_10101_03 指定 CM40004 被 CM40201 誤解。
+- PT-42（中）affordances 道具店 target=item_shop 與 visit_facility 可接受值不一致（FACILITY_NOT_FOUND，需 FC00105），hint 只給中文名。
+- PT-43（高）act_10101_05 沙奈拜訪鎖：前往貴族宅邸（noble_mansion／FC00107 皆試）並與沙奈 NP50100 對話後仍 EVENT_LOCK_UNMET，支線卡死。
