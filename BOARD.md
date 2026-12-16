@@ -594,3 +594,19 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-41（中）COMPLETE_STANDARD_MISSION 未比對委託 ID，act_10101_03 指定 CM40004 被 CM40201 誤解。
 - PT-42（中）affordances 道具店 target=item_shop 與 visit_facility 可接受值不一致（FACILITY_NOT_FOUND，需 FC00105），hint 只給中文名。
 - PT-43（高）act_10101_05 沙奈拜訪鎖：前往貴族宅邸（noble_mansion／FC00107 皆試）並與沙奈 NP50100 對話後仍 EVENT_LOCK_UNMET，支線卡死。
+
+### PT-41~43 重跑紀錄（2026-12-16，荷姆子代理，`f17b222`）
+
+經過：全新 D1、純 MCP，序章＋支線全程＋主線後段。詳細紀錄：荷姆本機 dnd-retest-f17b222.md。
+
+發現：
+- 支線 act_10101 全程完成（01→13a 與 13b 雙分支皆跑完）；主線後段 act_10010_01→06、act_10020_01→02 推進，卡 act_10020_03 菌菇鎖與 act_10030_01 NOT_IN_PARTY 鎖。
+- PT-42：affordances 道具店 target 已是 FC00105，可直接 visit，label 帶 ID。PT-43：act_10101_05 拜訪沙奈後推進成功。
+- HAVE_ITEM_QTY 菌菇×30（act_10020_03）正確擋下，unlockAction=game_dispatch_mission；晨星淚鎖未行使到。
+- 道具店：進店、泰納對話正常；MCP 無買/賣/商品清單操作（buy_item/sell_item/shop_list 皆 ACTION_NOT_AFFORDED），manual 無 shop 主題。
+
+問題：
+- PT-44（中）PT-41 誤解仍在：只完成 CM40201（未跑 CM40004）act_10101_03 即 success；eventLock 僅在 completedIds 為陣列時比對，欄位缺失直接放行。
+- PT-45（中）支線 a/b 分支未互斥，同一角色 08a→13a 與 08b→13b 全完成。
+- PT-46（中）道具店無 MCP 交易操作，act_10000_05「道具買賣」只能拜訪＋對話。
+- PT-47（高）act_10030_01 NOT_IN_PARTY：已在隊伍時擋下、unlockAction=game_look，且 MCP 無 leave/disband/quit party 操作，在隊角色無解。
