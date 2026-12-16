@@ -498,3 +498,18 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - 創建對話框出現名稱輸入框（預設「冒險者」）、種族選擇（純血人類／高原人／半精靈／半身人／沼人／化獸人）、性別（男／女）。
 - 輸入名稱後確認，槽位 2 回填新角色「冒險者UI測試角 (Lv.1) 血脈：純血人類」；畫面同時顯示錯誤橫幅「[系統] 該暱稱已被其他冒險者登記。」（疑似確認觸發兩次建立，第二次被重名擋下並顯示錯誤——錯誤提示路徑有被行使到）。
 - 無 pageerror。
+
+### 完整試玩重跑紀錄（2026-12-16，荷姆子代理，integration/pt11-16-fixes `16a27af`）
+
+經過：全新 D1、純 MCP，2 名角色跑主線序章＋2 張委託結算。詳細紀錄：荷姆本機 dnd-fulltest-2026-12-16.md。
+
+發現：
+- 主線 act_10000_00→02 順利推進，nextActionHint 逐步指向下一步，unlockAction 工具名正確（game_visit_facility／game_interact_npc／game_act），hint 無 `{{tab:menu}}` 模板殘留。
+- 裝備有發放：完成 act_02 後再與佛卡對話，inventory 出現 WP01001／AR04001。但 equip_gear（itemId 與 itemIds 皆試）恆回 `ITEM_NOT_OWNED`；查得 inventory 為 `{itemId, quantity}` 物件陣列，executor 以 `inv.includes(字串)` 檢查，恆為 false。主線卡在 act_10000_03。
+- 委託 CM40201（4 tick）：diligence 5／vigilance 1，兩人 silver 500→800、rep 0→1、升 Lv.2、exp 歸 0。CM40212（5 tick）：diligence 1、其餘標記 0，silver 800→1400、rep 1→2、升 Lv.3、exp 餘 20。升級有實際觸發；邀請同意流程正常，未經同意拉入未重現；兩張委託 VotingEvent 皆空，投票未被行使。
+
+問題：
+- PT-26（高）裝備鎖死鎖未解：equip_gear 型別比對錯誤，恆 ITEM_NOT_OWNED，主線 act_10000_03 無法推進。
+- PT-27（中）equip_skill 不驗證已學技能，SK99999 可裝備成功。
+- PT-28（低）第二張委託 session.destination 殘留前一張委託 ID（CM40201）。
+- PT-29（低）tick log 技能顯示 ID 非名稱；choices 全程為空；game_look 仍為狀態面板。
