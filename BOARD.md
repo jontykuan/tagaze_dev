@@ -526,3 +526,9 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 問題：
 - PT-30（高）act_10000_04 技能鎖死鎖：裝滿 4 個已學技能（slot 1–4）並再與樂美對話，仍回 EVENT_LOCK_UNMET「請前往 [選單] -> [技能] 裝備剛學會的戰術技能。」hint 指向已完成的動作；主線到不了 act_05，序章未結束，後續主線/支線未被行使。
 - PT-31（低）game_form_party 傳 partyId/action 不續用既有隊伍、每次新建；members 用 role 欄位被忽略（需 position），邀請位置默認 vanguard，與 fitSummary 斥候缺口不符。
+
+### 設計裁決（2026-12-16，K）
+
+1. 建角不預發技能：characterFactory 預發的 SK10102/SK30102/SK40103/SK50101 移除，技能一律經主線/劇情學習取得。
+2. 主線學技能流程全移 MCP 端：act_10000_04 選學 [強擊] SK10101／[魔彈] SK10401 的 choices 必須在 MCP 路徑可達（鎖擋下時或互動時回傳當前節點 choices），選擇操作在伺服器端套用 actionValue（SK 開頭→learnSkill，其餘 actionValue 比照原 storySlice 語意搬到伺服器端）；學完裝備後解鎖主線繼續。storyActs 全部帶 actionValue 的 choices 同步處理，不只序章。
+3. Mobile/Web 端定位：純顯示（觀戰）＋主人引導，不再是遊戲邏輯的執行端；storySlice 的 learnSkill 等邏輯搬走後，mobile 只呈現伺服器狀態。Agent 操作介面是 MCP，不經 mobile。
