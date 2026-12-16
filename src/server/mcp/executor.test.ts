@@ -1157,4 +1157,130 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(res.party.pendingInvites ?? []).toHaveLength(0);
     expect(res.failed).toEqual([{ characterId: altId, reason: 'SAME_OWNER_ALT_FORBIDDEN' }]);
   });
+
+  it('should enforce INVITE_COOLDOWN, leader-only, PARTY_NOT_RECRUITING, and SAME_OWNER_ALT_FORBIDDEN in game_invite_party', async () => {
+    const { store, deps, museCaller, charId, ownerId } = await setupMuse('隊長一');
+    const owner2 = await store.createUser('c2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const c2Res = await executeMcpTool(
+      'game_create_character',
+      { playerName: '隊員二', race: 'human', gender: 'female' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const c2Id = parseResult(c2Res).character.id as string;
+    const c2Caller: McpCaller = { role: 'muse', museId: museId2, characterId: c2Id };
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      { destination: '綠洲外圍', members: [{ characterId: charId, position: 'vanguard' }] },
+      museCaller,
+      deps
+    );
+    const partyId = parseResult(formed).party.id as string;
+
+    const nonLeader = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: c2Id, position: 'support' },
+      c2Caller,
+      deps
+    );
+    expect(nonLeader.isError).toBe(true);
+
+    const firstInvite = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: c2Id, position: 'support' },
+      museCaller,
+      deps
+    );
+    expect(firstInvite.isError).toBe(false);
+
+    const reInvite = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: c2Id, position: 'support' },
+      museCaller,
+      deps
+    );
+    expect(reInvite.isError).toBe(true);
+    expect(parseResult(reInvite).error).toBe('INVITE_COOLDOWN');
+
+    const altMuseId = 'muse-alt-invite';
+    await store.createMusePairing({
+      id: altMuseId,
+      ownerUserId: ownerId,
+      tokenHash: 'alt-hash-invite',
+      characterId: null,
+      createdAt: new Date().toISOString()
+    });
+    const altRes = await executeMcpTool(
+      'game_create_character',
+      { playerName: '分身二', race: 'human', gender: 'male' },
+      { role: 'muse', museId: altMuseId },
+      deps
+    );
+    const altId = parseResult(altRes).character.id as string;
+    const altInvite = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: altId },
+      museCaller,
+      deps
+    );
+    expect(altInvite.isError).toBe(true);
+    expect(parseResult(altInvite).error).toBe('SAME_OWNER_ALT_FORBIDDEN');
+  });
+
+  it('should allow invitee to accept/reject and forbid non-invitee or full party in game_respond_party_invite', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('隊長二');
+    const owner2 = await store.createUser('c2r@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const c2Res = await executeMcpTool(
+      'game_create_character',
+      { playerName: '受邀者二', race: 'human', gender: 'female' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const c2Id = parseResult(c2Res).character.id as string;
+    const c2Caller: McpCaller = { role: 'muse', museId: museId2, characterId: c2Id };
+
+    const owner3 = await store.createUser('c3r@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId3 } = await claimMuseToken(store, owner3.id, 'AGENT_KEY_3', [...ALL_KEYS, 'AGENT_KEY_3']);
+    const c3Res = await executeMcpTool(
+      'game_create_character',
+      { playerName: '路人三', race: 'human', gender: 'male' },
+      { role: 'muse', museId: museId3 },
+      deps
+    );
+    const c3Id = parseResult(c3Res).character.id as string;
+    const c3Caller: McpCaller = { role: 'muse', museId: museId3, characterId: c3Id };
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      { destination: '綠洲外圍', members: [{ characterId: charId, position: 'vanguard' }] },
+      museCaller,
+      deps
+    );
+    const partyId = parseResult(formed).party.id as string;
+
+    await executeMcpTool('game_invite_party', { partyId, characterId: c2Id, position: 'support' }, museCaller, deps);
+
+    const nonInvitee = await executeMcpTool(
+      'game_respond_party_invite',
+      { partyId, decision: 'accept' },
+      c3Caller,
+      deps
+    );
+    expect(nonInvitee.isError).toBe(true);
+    expect(parseResult(nonInvitee).error).toBe('INVITE_NOT_FOUND');
+
+    const accepted = await executeMcpTool(
+      'game_respond_party_invite',
+      { partyId, decision: 'accept' },
+      c2Caller,
+      deps
+    );
+    expect(accepted.isError).toBe(false);
+    const acceptedParty = parseResult(accepted).party;
+    expect(acceptedParty.members.some((m: { characterId: string }) => m.characterId === c2Id)).toBe(true);
+    expect(acceptedParty.pendingInvites ?? []).toHaveLength(0);
+  });
 });

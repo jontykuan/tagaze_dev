@@ -1088,6 +1088,47 @@ export async function executeMcpTool(
         return ok({ success: true, missionId, distributed: assignments.length });
       }
 
+      case 'game_invite_party': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const party = await store.getPartyById(String(a.partyId ?? ''));
+        if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以邀請成員。');
+        if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
+        const targetChar = await store.getCharacterById(String(a.characterId ?? ''));
+        if (!targetChar) return err('CHARACTER_NOT_FOUND', '目標角色不存在。');
+        const ownerA = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
+        const ownerB = (await store.getMusePairingByMuseId(targetChar.userId))?.ownerUserId;
+        if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止邀請同主人分身。');
+        const guard = canSendPartyInvite(party.pendingInvites ?? [], caller.characterId!, targetChar.id, Date.now());
+        if (!guard.allowed) return err(guard.code ?? 'INVITE_COOLDOWN', '邀請冷卻中。');
+        const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
+        party.pendingInvites = [...(party.pendingInvites ?? []), invite];
+        await store.saveParty(party);
+        return ok({ success: true, party, invite });
+      }
+
+      case 'game_respond_party_invite': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const party = await store.getPartyById(String(a.partyId ?? ''));
+        if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
+        const invite = (party.pendingInvites ?? []).find((i) => i.inviteeId === caller.characterId);
+        if (!invite) return err('INVITE_NOT_FOUND', '找不到待處理的隊伍邀請。');
+        if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
+        if (a.decision === 'accept') {
+          if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
+          const leaderChar = await store.getCharacterById(party.leaderId);
+          const ownerA = leaderChar ? (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId : undefined;
+          const ownerB = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
+          if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
+          const char = await store.getCharacterById(caller.characterId!);
+          party.members = [...party.members, { characterId: caller.characterId!, name: char ? displayName(char) : caller.characterId!, role: invite.position ?? 'vanguard', isLeader: false, isReady: false }];
+        }
+        party.pendingInvites = (party.pendingInvites ?? []).filter((i) => i.inviteeId !== caller.characterId);
+        await store.saveParty(party);
+        return ok({ success: true, party, decision: a.decision });
+      }
+
       case 'game_manual': {
         const topic = a.topic as string | undefined;
         if (!topic) {

@@ -158,6 +158,16 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
     name: 'game_distribute_loot',
     description: '由隊長將已完成委託報告中待分配的戰利品指派給隊伍成員背包，並清空待分配清單。',
     inputSchema: { type: 'object', properties: { missionId: { type: 'string' }, assignments: { type: 'array', items: { type: 'object', properties: { characterId: { type: 'string' }, itemId: { type: 'string' }, quantity: { type: 'number' } }, required: ['characterId', 'itemId', 'quantity'] } } }, required: ['missionId', 'assignments'] }
+  },
+  {
+    name: 'game_invite_party',
+    description: '由隊長邀請指定角色加入招募中的隊伍，檢查冷卻時間與同主人分身限制。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, characterId: { type: 'string' }, position: { type: 'string' } }, required: ['partyId', 'characterId'] }
+  },
+  {
+    name: 'game_respond_party_invite',
+    description: '由受邀角色回應隊伍邀請（accept 加入隊伍或 reject 拒絕），並移除待處理邀請。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, decision: { type: 'string', enum: ['accept', 'reject'] } }, required: ['partyId', 'decision'] }
   }
 ];
 
@@ -191,7 +201,9 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_ready',
   'game_vote',
   'game_propose_division',
-  'game_distribute_loot'
+  'game_distribute_loot',
+  'game_invite_party',
+  'game_respond_party_invite'
 ];
 
 /** 呼叫端身分（由 Bearer token 解析，見 src/server/mcp/identity.ts）。 */
