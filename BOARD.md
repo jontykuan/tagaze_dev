@@ -573,3 +573,9 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-37（低）act_06 unlockAction 仍寫 game_read_board，與實際解法（自己建隊）不符；被邀入隊不解鎖。
 - PT-38（低）affordances 只列 4 設施，道具店 FC00105 不在清單；hint 只給中文名無 facilityId。
 - PT-39（低）支線未列 affordances；act_10101_02 unlockAction=RESOLVE_EVENT_LOCK 非工具名。
+
+### PT-40（高）事件鎖判定輸入未接齊，支線死鎖（2026-12-16，荷姆靜態查證 e911b11）
+
+- act_10101_01 完成時伺服器有發信物（grantedItems AR13001 寫入背包），但判定 act_10101_02 HOLD_ITEM 鎖時 buildStoryGuardContext 未帶 inventory/inventoryItemCounts，StoryGuardContext 型別亦無此欄位，求值永遠數到 0，信物在背包也解不開，MCP 路徑死鎖。
+- 同類四處：(1) HOLD_ITEM（皮皮幫信物 AR13001）；(2) HAVE_ITEM_QTY 菌菇 MT21006×30；(3) HAVE_ITEM_QTY 晨星淚 MT21004×1——皆因 guard context 無 inventory 而永遠不解；(4) NOT_IN_PARTY 永遠不鎖（isInParty 從未供應）；另 COMPLETE_STANDARD_MISSION 只看 completedMissionsCount>=1 不比對委託 ID，act_10101_03 指定的 CM40004 被丟掉，任何委託皆可解。
+- 修法方向：guard context 補 inventory（或 inventoryItemCounts）與 isInParty；COMPLETE_STANDARD_MISSION 帶委託 ID 比對。屬「同步檢查所有事件鎖」範圍：鎖的判定輸入須與實際狀態來源逐一對齊。
