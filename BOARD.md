@@ -532,3 +532,18 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 1. 建角不預發技能：characterFactory 預發的 SK10102/SK30102/SK40103/SK50101 移除，技能一律經主線/劇情學習取得。
 2. 主線學技能流程全移 MCP 端：act_10000_04 選學 [強擊] SK10101／[魔彈] SK10401 的 choices 必須在 MCP 路徑可達（鎖擋下時或互動時回傳當前節點 choices），選擇操作在伺服器端套用 actionValue（SK 開頭→learnSkill，其餘 actionValue 比照原 storySlice 語意搬到伺服器端）；學完裝備後解鎖主線繼續。storyActs 全部帶 actionValue 的 choices 同步處理，不只序章。
 3. Mobile/Web 端定位：純顯示（觀戰）＋主人引導，不再是遊戲邏輯的執行端；storySlice 的 learnSkill 等邏輯搬走後，mobile 只呈現伺服器狀態。Agent 操作介面是 MCP，不經 mobile。
+
+### PT-30 重跑紀錄（2026-12-16，荷姆子代理，`165f0d0`）
+
+經過：全新 D1、純 MCP，2 名角色跑序章全程＋委託。詳細紀錄：荷姆本機 dnd-retest-165f0d0.md。
+
+發現：
+- 建角 skills:{}、learnedSkills:[]，無預發技能。
+- act_10000_04 鎖擋下時即回傳 choices（學習 [強擊] SK10101／學習 [魔彈] SK10401，標籤已解析）；A 選強擊、B 選魔彈，actionValue 執行回「習得戰術技能」，equip 後鎖轉完成委託。CM40201 結算 diligence 5／vigilance 1，兩人 Lv.2、silver 800；之後 act_04、act_05（泰納→讀論壇解鎖）完成，序章結束。
+- 推進上限：主線卡 act_10000_06；支線 act_10101_01 可推，hint 需「皮皮幫信物」。
+
+問題：
+- PT-32（高）act_10000_06 為 SWITCH_TAB party 鎖，MCP 無對應操作，unlockAction game_read_board 指向無效操作（讀看板／look／affordances 皆解不開），主線卡死。
+- PT-33（中）tick 結算發放未學的舊預發技能熟練度（SK10102／SK40103），log 顯示 ID 非名稱。
+- PT-34（低）game_get_affordances 劇情清單與實際進度脫節（推進到 act_04 後仍顯示 act_00 可用、01–06 被擋）。
+- PT-35（低）act_04 完成後回傳仍附學習 choices，能否重複選學另一技能未行使。
