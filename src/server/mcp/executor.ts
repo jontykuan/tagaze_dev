@@ -1036,7 +1036,18 @@ export async function executeMcpTool(
           const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
           if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
           const inv = target.inventory ?? [];
-          const missing = ids.find((id) => !inv.includes(id));
+          const hasItem = (id: string) =>
+            inv.some((entry: unknown) =>
+              typeof entry === 'string'
+                ? entry === id
+                : Boolean(
+                    entry &&
+                    typeof entry === 'object' &&
+                    (entry as { itemId?: string; quantity?: number }).itemId === id &&
+                    ((entry as { quantity?: number }).quantity ?? 1) > 0
+                  )
+            );
+          const missing = ids.find((id) => !hasItem(id));
           if (missing) return err('ITEM_NOT_OWNED', `背包中沒有道具 ${missing}。`);
           target.equippedItems = [...new Set([...(target.equippedItems ?? []), ...ids])];
           await store.saveCharacter(target);
@@ -1046,6 +1057,10 @@ export async function executeMcpTool(
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
           const skillId = a.skillId as string | undefined;
           if (!skillId) return err('INVALID_ARGS', 'skillId 為必填。');
+          const learned = target.learnedSkills ?? [];
+          const skillMap = (target as { skills?: Record<string, number> }).skills ?? {};
+          const isLearned = learned.includes(skillId) || (skillMap[skillId] ?? 0) > 0;
+          if (!isLearned) return err('SKILL_NOT_LEARNED', `尚未習得技能 ${skillId}。`);
           const skills = target.equippedSkills ?? [];
           if (!skills.some((s) => s.skillId === skillId)) {
             target.equippedSkills = [...skills, { slot: skills.length + 1, skillId }];

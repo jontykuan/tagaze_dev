@@ -619,8 +619,14 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(parseResult(emptyRes).error).toBe('INVALID_ARGS');
   });
 
-  it('should equip skill via game_act and reject missing skillId', async () => {
-    const { deps, museCaller, charId } = await setupMuse('技能裝備者');
+  it('should equip skill via game_act and reject missing or unlearned skillId', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('技能裝備者');
+    const char = await store.getCharacterById(charId);
+    if (char) {
+      char.learnedSkills = ['SK01001'];
+      await store.saveCharacter(char);
+    }
+
     const okRes = await executeMcpTool(
       'game_act',
       { action: 'equip_skill', skillId: 'SK01001' },
@@ -630,6 +636,15 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(okRes.isError).toBe(false);
     const updated = await deps.store.getCharacterById(charId);
     expect(updated?.equippedSkills?.some((s) => s.skillId === 'SK01001')).toBe(true);
+
+    const unlearnedRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK99999' },
+      museCaller,
+      deps
+    );
+    expect(unlearnedRes.isError).toBe(true);
+    expect(parseResult(unlearnedRes).error).toBe('SKILL_NOT_LEARNED');
 
     const emptyRes = await executeMcpTool('game_act', { action: 'equip_skill' }, museCaller, deps);
     expect(emptyRes.isError).toBe(true);
