@@ -29,7 +29,7 @@ import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/sec
 import type { RateLimiter } from '../../domain/security/rateLimiter';
 import { validateLootAssignments } from '../../domain/mission/lootDistributor';
 
-export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
+export function buildStoryGuardContext(target: StoredCharacter, isInParty: boolean = false): StoryGuardContext {
   const t = target as any;
   return {
     currentFacilityId: t.currentFacilityId,
@@ -37,6 +37,9 @@ export function buildStoryGuardContext(target: StoredCharacter): StoryGuardConte
     equippedItemIds: (target.equippedItems ?? []).map((i: any) => (typeof i === 'string' ? i : String(i?.itemId ?? i?.id ?? ''))),
     equippedSkills: (target.equippedSkills ?? []).map((s) => s.skillId),
     completedMissionsCount: t.completedMissionsCount ?? 0,
+    completedMissionIds: t.completedMissionIds ?? [],
+    inventory: target.inventory ?? [],
+    isInParty,
     visitedTabs: t.visitedTabs ?? {},
     flags: t.flags ?? {}
   };
@@ -278,16 +281,18 @@ export async function executeMcpTool(
           { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
           { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
           { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
+          { action: 'visit_facility', target: 'item_shop', label: '前往道具店 (FC00105)', purpose: '購買藥水、補給與雜貨。' },
           { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
           { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
-          const ctx = buildStoryGuardContext(char);
+          const inParty = Boolean(await store.findPartyForCharacter(char.id));
+          const ctx = buildStoryGuardContext(char, inParty);
           const completed = await store.getCompletedActs(char.id);
           for (const act of SEEDED_QUEST_ACTS) {
-            if (!act.id.startsWith('act_10000_') || completed.includes(act.id)) continue;
+            if (completed.includes(act.id)) continue;
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
             if (v.allowed) {
               availableActions.push({ action: 'advance_story', target: act.id, label: act.title, purpose: act.summary });
@@ -936,7 +941,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedAfterChoice,
             undefined,
-            buildStoryGuardContext(target)
+            buildStoryGuardContext(target, Boolean(await store.findPartyForCharacter(target.id)))
           );
           if (!vAfter.allowed) {
             const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
@@ -958,7 +963,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedBefore,
             a.choiceIndex as number | undefined,
-            buildStoryGuardContext(target)
+            buildStoryGuardContext(target, Boolean(await store.findPartyForCharacter(target.id)))
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
@@ -1251,6 +1256,9 @@ export async function executeMcpTool(
       case 'game_respond_party_invite': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
+        if (a.decision !== 'accept' && a.decision !== 'reject') {
+          return err('INVALID_ARGS', 'decision must be "accept" or "reject".');
+        }
         const party = await store.getPartyById(String(a.partyId ?? ''));
         if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
         const invite = (party.pendingInvites ?? []).find((i) => i.inviteeId === caller.characterId);
@@ -1263,6 +1271,10 @@ export async function executeMcpTool(
           const ownerB = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
           if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
           const char = await store.getCharacterById(caller.characterId!);
+          if (char) {
+            (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), party: true };
+            await store.saveCharacter(char);
+          }
           party.members = [...party.members, { characterId: caller.characterId!, name: char ? displayName(char) : caller.characterId!, role: invite.position ?? 'vanguard', isLeader: false, isReady: false }];
         }
         party.pendingInvites = (party.pendingInvites ?? []).filter((i) => i.inviteeId !== caller.characterId);

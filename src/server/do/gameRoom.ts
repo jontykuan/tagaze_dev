@@ -377,6 +377,10 @@ export class GameRoom {
         }
         ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
         ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
+        const prevIds = Array.isArray(ch.completedMissionIds) ? ch.completedMissionIds : [];
+        if (session.destination && !prevIds.includes(session.destination)) {
+          ch.completedMissionIds = [...prevIds, session.destination];
+        }
         ch.inventory = [...(ch.inventory ?? []), ...(lootRes.perMemberLoot[ch.id] ?? []).map((i) => ({ itemId: i.itemId, quantity: i.quantity }))];
         await store.saveCharacter(ch);
       }

@@ -202,12 +202,17 @@ export function evaluateAtomicCondition(
       }
       return true;
 
-    case 'COMPLETE_STANDARD_MISSION':
+    case 'COMPLETE_STANDARD_MISSION': {
       if ((ctx.completedMissionsCount || 0) < 1) return false;
       if (condition.missionType && ctx.lastCompletedMissionType !== condition.missionType) {
         return false;
       }
+      const completedIds = (ctx as { completedMissionIds?: string[] }).completedMissionIds ?? ctx.completedCommissions;
+      if (condition.commissionId && Array.isArray(completedIds)) {
+        if (!completedIds.includes(condition.commissionId)) return false;
+      }
       return true;
+    }
 
     case 'COMPLETE_QUEST': {
       const qCode = condition.questCode || (condition.numericQuestId ? `Q${condition.numericQuestId}` : undefined);
