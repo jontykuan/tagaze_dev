@@ -100,11 +100,21 @@ export class D1Store {
   }
 
   public async getCharactersForUser(userId: string): Promise<StoredCharacter[]> {
-    const res = await this.db
-      .prepare('SELECT * FROM "Character" WHERE "userId" = ? ORDER BY "createdAt" ASC')
-      .bind(userId)
-      .all<CharacterRow>();
-    return (res.results ?? []).map((row) => this.toStoredCharacter(row));
+    try {
+      const res = await this.db
+        .prepare(
+          'SELECT * FROM "Character" WHERE "userId" = ? OR "id" IN (SELECT "characterId" FROM "MusePairing" WHERE "ownerUserId" = ? AND "characterId" IS NOT NULL) ORDER BY "createdAt" ASC'
+        )
+        .bind(userId, userId)
+        .all<CharacterRow>();
+      return (res.results ?? []).map((row) => this.toStoredCharacter(row));
+    } catch {
+      const res = await this.db
+        .prepare('SELECT * FROM "Character" WHERE "userId" = ? ORDER BY "createdAt" ASC')
+        .bind(userId)
+        .all<CharacterRow>();
+      return (res.results ?? []).map((row) => this.toStoredCharacter(row));
+    }
   }
 
   /**

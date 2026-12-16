@@ -176,6 +176,8 @@ class TerminalStore {
     return true;
   }
 
+  public characterCreateError: string | null = null;
+
   public async createCharacterInSlot(
     slotIndex: number,
     race: RaceType = 'human',
@@ -183,6 +185,7 @@ class TerminalStore {
     name: string = '未知的冒險者',
     gender: 'male' | 'female' | 'other' = 'male'
   ): Promise<Character> {
+    this.characterCreateError = null;
     this.currentSlotIndex = slotIndex;
     const newChar: Character = createUninitializedCharacter();
     newChar.name = name;
@@ -237,6 +240,17 @@ class TerminalStore {
           }
           this.saveToStorage();
         }
+      } else {
+        let errMsg = `創建角色失敗 (${res.status})`;
+        try {
+          const errData = await res.json();
+          errMsg = errData?.message || errData?.error || errMsg;
+        } catch {}
+        this.characterCreateError = errMsg;
+        this.characterSlots[slotIndex] = createEmptySlotData(slotIndex);
+        this.appScreen = 'character_select';
+        this.saveToStorage();
+        this.notify();
       }
     } catch {}
 
