@@ -10,8 +10,9 @@ import { isNicknameAvailable } from '../../domain/social/characterIdGenerator';
 import { checkActionAffordance } from '../../domain/affordance/actionPermissionGate';
 import { formatCompressedViewport } from '../../domain/viewport/viewportFormatter';
 import { freezeCombatSnapshot } from '../../domain/social/characterCardSnapshot';
-import { createPartyHelper, applyToPartyHelper } from '../routes/mission';
-import type { Party, PartyRole } from '../../domain/mission/types';
+import { createPartyHelper } from '../routes/mission';
+import type { Party, PartyInvite, PartyRole } from '../../domain/mission/types';
+import { canSendPartyInvite } from '../../domain/party/partyInviteGuard';
 import { dispatchParty } from '../engine/missionDispatch';
 import { handleVote } from '../do/voteHandler';
 import { computeFit, scopeFitSummary, findCommissionForDestination } from '../party/fit';
@@ -577,6 +578,7 @@ export async function executeMcpTool(
         let current: Party = party;
         const added: Array<{ characterId: string; name: string; role?: string; pending?: boolean }> = [];
         const failed: Array<{ characterId: string; reason: string }> = [];
+        const ownerA = (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId;
         for (const m of members) {
           if (!m.characterId || m.characterId === leaderId) continue;
           const char = await store.getCharacterById(m.characterId);
@@ -584,21 +586,26 @@ export async function executeMcpTool(
             failed.push({ characterId: m.characterId, reason: 'Character not found' });
             continue;
           }
-          try {
-            current = applyToPartyHelper(
-              current,
-              m.characterId,
-              displayName(char),
-              (m.position as PartyRole | undefined) ?? 'vanguard',
-              char.level || 1,
-              a.password as string | undefined
-            );
-            await store.saveParty(current);
-            const pending = (current.pendingApplicants ?? []).some((p) => p.characterId === m.characterId);
-            added.push({ characterId: m.characterId, name: displayName(char), role: m.position, pending });
-          } catch (e: any) {
-            failed.push({ characterId: m.characterId, reason: e?.message || 'Apply failed' });
+          const ownerB = (await store.getMusePairingByMuseId(char.userId))?.ownerUserId;
+          if (ownerA && ownerB && ownerA === ownerB) {
+            failed.push({ characterId: m.characterId, reason: 'SAME_OWNER_ALT_FORBIDDEN' });
+            continue;
           }
+          const guard = canSendPartyInvite(current.pendingInvites ?? [], leaderId, m.characterId, Date.now());
+          if (!guard.allowed) {
+            failed.push({ characterId: m.characterId, reason: guard.code ?? 'INVITE_COOLDOWN' });
+            continue;
+          }
+          const invite: PartyInvite = {
+            partyId: current.id,
+            inviterId: leaderId,
+            inviteeId: m.characterId,
+            position: (m.position as PartyRole | undefined) ?? 'vanguard',
+            createdAt: new Date().toISOString()
+          };
+          current.pendingInvites = [...(current.pendingInvites ?? []), invite];
+          await store.saveParty(current);
+          added.push({ characterId: m.characterId, name: displayName(char), role: m.position, pending: true });
         }
         const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
         for (const mem of current.members) {
@@ -943,6 +950,10 @@ export async function executeMcpTool(
           actionList: GAME_ACT_ALLOWED_ACTIONS
         });
         const payload: Record<string, unknown> = { view: 'full', viewport };
+        const recruiting = await store.listRecruitingParties();
+        payload.pendingPartyInvites = recruiting.flatMap((p) =>
+          (p.pendingInvites ?? []).filter((inv) => inv.inviteeId === target.id)
+        );
         const party = await store.findPartyForCharacter(target.id);
         if (party) {
           const settings = await store.getPartySettings(party.id);
