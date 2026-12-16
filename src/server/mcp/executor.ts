@@ -25,6 +25,7 @@ import { validateStoryAdvance, type StoryGuardContext } from '../../domain/event
 import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
 import type { RateLimiter } from '../../domain/security/rateLimiter';
+import { validateLootAssignments } from '../../domain/mission/lootDistributor';
 
 export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
   const t = target as any;
@@ -1064,14 +1065,9 @@ export async function executeMcpTool(
         if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以分配戰利品。');
         const reportData = JSON.parse(reportRow.reportJson || '{}');
         const pending: Array<{ itemId: string; quantity: number }> = Array.isArray(reportData.pendingLeaderLoot) ? reportData.pendingLeaderLoot : [];
-        const pool = new Map(pending.map((p) => [p.itemId, p.quantity]));
-        for (const item of assignments) {
-          if (!party.members.some((m) => m.characterId === item.characterId) || item.quantity <= 0 || (pool.get(item.itemId) ?? 0) < item.quantity) {
-            return err('INVALID_ASSIGNMENT', '分配項目不符待分配清單或對象非隊伍成員。');
-          }
-          pool.set(item.itemId, (pool.get(item.itemId) ?? 0) - item.quantity);
-        }
-        for (const item of assignments) {
+        const check = validateLootAssignments(pending, a.assignments, party.members.map((m) => m.characterId));
+        if (!check.valid) return err(check.code, check.reason);
+        for (const item of check.normalized) {
           const char = await store.getCharacterById(item.characterId);
           if (!char) return err('CHARACTER_NOT_FOUND', '目標角色不存在。');
           char.inventory = [...(char.inventory ?? []), { itemId: item.itemId, quantity: item.quantity }];
