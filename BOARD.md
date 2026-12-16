@@ -557,3 +557,19 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 
 - log 目前顯示技能 ID 可能是名稱連結錯誤，但 ID 本身保留有意義：未來要能一鍵換語系，ID 是跨語系的穩定鍵。
 - 做法：log 條目同時帶 ID 與依當前語系解析的名稱（或由前端以 ID 查語系表渲染），不得只剩名稱字串；名稱解析不到時才退回顯示 ID 並視為連結錯誤待修。
+
+### PT-32~35 重跑紀錄（2026-12-16，荷姆子代理，`e911b11`）
+
+經過：全新 D1、純 MCP，2 名角色序章全程＋2 張委託。詳細紀錄：荷姆本機 dnd-retest-e911b11.md。
+
+發現：
+- act_10000_06 以自己 game_form_party 建隊解鎖，兩角色序章 act_00→06 皆完成；act_10000_07 回 ACT_NOT_FOUND（主線到 06 為止）。支線 act_10101_01 完成，02 卡「皮皮幫信物」。
+- PT-33：CM40201＋CM40212 熟練度只發已學且已裝備技能（A 強擊 SK10101、B 魔彈 SK10401，每 tick +1.0），log 顯示「名稱 (ID)」；未學舊預發技能未再發放。兩人 Lv.3、exp 20、silver 1400。
+- PT-35：選後與 act_04 完成後重複選學皆回 CHOICE_ALREADY_MADE、choices=[]。
+- PT-34：act_04 進行中 affordances 與進度一致；act_06 完成後支線未列入 affordances，雖可實際推進。
+
+問題：
+- PT-36（中）game_respond_party_invite 傳 action:'accept' 回 success 但實際當拒絕（邀請消失、未入隊）；正確參數 decision:'accept'，錯誤參數無 INVALID_ARGS 提示。
+- PT-37（低）act_06 unlockAction 仍寫 game_read_board，與實際解法（自己建隊）不符；被邀入隊不解鎖。
+- PT-38（低）affordances 只列 4 設施，道具店 FC00105 不在清單；hint 只給中文名無 facilityId。
+- PT-39（低）支線未列 affordances；act_10101_02 unlockAction=RESOLVE_EVENT_LOCK 非工具名。
