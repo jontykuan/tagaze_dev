@@ -959,4 +959,46 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const parsedReport = JSON.parse(reportRow!.reportJson);
     expect(parsedReport.pendingLeaderLoot).toEqual([]);
   });
+
+  it('game_distribute_loot rejects over-allocated, negative, empty assignments, and repeat distribution', async () => {
+    const { store, deps, museCaller, partyId, memberId } = await setupParty();
+    const missionId = 'MSN_LOOT_STRICT';
+    await store.saveCommissionReport({
+      id: 'RPT_LOOT_STRICT',
+      missionSessionId: missionId,
+      partyId,
+      status: 'completed',
+      destination: 'DST_01',
+      reportJson: JSON.stringify({ pendingLeaderLoot: [{ itemId: 'MT21014', quantity: 2 }] }),
+      createdAt: new Date().toISOString(),
+    });
+
+    for (const badAssignments of [
+      [{ characterId: memberId, itemId: 'MT21014', quantity: 99999 }],
+      [{ characterId: memberId, itemId: 'MT21014', quantity: -500 }],
+      [],
+    ]) {
+      const badRes = await executeMcpTool('game_distribute_loot', { missionId, assignments: badAssignments }, museCaller, deps);
+      expect(badRes.isError).toBe(true);
+      expect(parseResult(badRes).error).toBe('INVALID_ASSIGNMENT');
+    }
+    expect((await store.getCharacterById(memberId))?.inventory ?? []).toEqual([]);
+
+    const okRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      museCaller,
+      deps,
+    );
+    expect(okRes.isError).toBe(false);
+
+    const repeatRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 1 }] },
+      museCaller,
+      deps,
+    );
+    expect(repeatRes.isError).toBe(true);
+    expect(parseResult(repeatRes).error).toBe('NO_PENDING_LOOT');
+  });
 });
