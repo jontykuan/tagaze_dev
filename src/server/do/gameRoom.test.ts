@@ -158,16 +158,21 @@ describe('GameRoom.advanceOneTick', () => {
     );
     expect(res.status).toBe(200);
 
-    const p1 = (await store.getCharacterById('char_p1')) as { exp: number; silver: number; reputation: number; completedMissionsCount?: number };
-    const p2 = (await store.getCharacterById('char_p2')) as { exp: number; silver: number; reputation: number; completedMissionsCount?: number };
-    expect(p1.exp).toBe(200);
+    const p1 = (await store.getCharacterById('char_p1')) as { level?: number; exp: number; silver: number; reputation: number; completedMissionsCount?: number };
+    const p2 = (await store.getCharacterById('char_p2')) as { level?: number; exp: number; silver: number; reputation: number; completedMissionsCount?: number };
+    expect(p1.level).toBe(2);
+    expect(p1.exp).toBe(0);
     expect(p1.silver).toBe(400);
     expect(p1.reputation).toBe(1);
     expect(p1.completedMissionsCount).toBe(1);
-    expect(p2.exp).toBe(200);
+    expect(p2.level).toBe(2);
+    expect(p2.exp).toBe(0);
     expect(p2.silver).toBe(400);
     expect(p2.reputation).toBe(1);
     expect(p2.completedMissionsCount).toBe(1);
+
+    const report = await store.getCommissionReportByMission('m_cm40201_done');
+    expect(report?.reportJson).toContain('Lv.2');
 
     const resetParty = await store.getPartyById('party_cm40201_done');
     expect(resetParty?.status).toBe('recruiting');
