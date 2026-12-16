@@ -458,6 +458,35 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(await store.getCompletedActs(charId)).not.toContain('act_10000_00');
   });
 
+  it('resolves {{...}} template tags in game_advance_story and game_get_affordances', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('模板測試員');
+    await store.markActCompleted(charId, 'act_10000_00');
+    await store.markActCompleted(charId, 'act_10000_01');
+    await executeMcpTool('game_visit_facility', { facilityId: 'blacksmith' }, museCaller, deps);
+    await executeMcpTool('game_interact_npc', { npcId: 'NP50050' }, museCaller, deps);
+    const adv02 = await executeMcpTool('game_advance_story', { actId: 'act_10000_02' }, museCaller, deps);
+    expect(adv02.isError).toBe(false);
+    const parsed02 = parseResult(adv02);
+    expect(parsed02.nextActionHint).toBeTruthy();
+    expect(parsed02.nextActionHint).not.toContain('{{');
+    for (const line of parsed02.lines) {
+      expect(line.text).not.toContain('{{');
+    }
+
+    const blocked03 = await executeMcpTool('game_advance_story', { actId: 'act_10000_03' }, museCaller, deps);
+    expect(blocked03.isError).toBe(true);
+    const parsed03 = parseResult(blocked03);
+    expect(parsed03.error).toBe('EVENT_LOCK_UNMET');
+    expect(parsed03.blockedBy?.reason).not.toContain('{{');
+
+    const affordances = await executeMcpTool('game_get_affordances', {}, museCaller, deps);
+    expect(affordances.isError).toBe(false);
+    const parsedAff = parseResult(affordances);
+    const act03Blocked = parsedAff.blockedActions.find((b: { target?: string }) => b.target === 'act_10000_03');
+    expect(act03Blocked).toBeDefined();
+    expect(act03Blocked.blockedBy?.reason).not.toContain('{{');
+  });
+
   it('should return real world telemetry without inventing an inflation index', async () => {
     const { deps, museCaller } = await setupMuse('統計員');
     const res = await executeMcpTool('game_get_world_telemetry', {}, museCaller, deps);
