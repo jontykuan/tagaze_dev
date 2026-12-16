@@ -5,6 +5,9 @@ import { handleMcpJsonRpc, mcpInfoResponse } from './server/mcp/jsonRpc';
 import type { McpExecutorDeps } from './server/mcp/executor';
 import { resolveMcpCaller, claimMuseToken, describeOwnerPairings } from './server/mcp/identity';
 import { buildMcpCallLogEntry, logMcpCall, pruneMcpCallLog } from './server/mcp/mcpLog';
+import { RateLimiter } from './domain/security/rateLimiter';
+
+const mcpRateLimiter = new RateLimiter();
 import { buildFullCharacter } from './server/character/characterFactory';
 import { D1Store } from './server/db/d1Store';
 import type { ChatMessageRecord, UserMailRow } from './server/db/d1Store';
@@ -1321,6 +1324,7 @@ async function routeMcp(
   });
   const deps: McpExecutorDeps = {
     store,
+    rateLimiter: mcpRateLimiter,
     authSalt: authSalt(env),
     authSecret: authSecret(env),
     boards: BOARDS,
