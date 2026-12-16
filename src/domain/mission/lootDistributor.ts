@@ -32,3 +32,38 @@ export function distributeCommissionLoot(
   }
   return { perMemberLoot, pendingLeaderLoot: [] };
 }
+
+export type LootValidationResult =
+  | { valid: true; normalized: Array<{ characterId: string; itemId: string; quantity: number }> }
+  | { valid: false; code: 'NO_PENDING_LOOT' | 'INVALID_ASSIGNMENT'; reason: string };
+
+export function validateLootAssignments(
+  pending: LootItemGrant[],
+  assignments: unknown,
+  memberIds: string[],
+): LootValidationResult {
+  if (pending.length === 0) return { valid: false, code: 'NO_PENDING_LOOT', reason: 'No pending loot to distribute' };
+  if (!Array.isArray(assignments) || assignments.length === 0) {
+    return { valid: false, code: 'INVALID_ASSIGNMENT', reason: 'Assignments must be a non-empty array' };
+  }
+  const remaining = new Map(pending.map((p) => [p.itemId, p.quantity]));
+  const members = new Set(memberIds);
+  const normalized: Array<{ characterId: string; itemId: string; quantity: number }> = [];
+  for (const entry of assignments) {
+    const { characterId, itemId, quantity } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof characterId !== 'string' || !members.has(characterId)) {
+      return { valid: false, code: 'INVALID_ASSIGNMENT', reason: 'Invalid or non-member characterId' };
+    }
+    if (typeof itemId !== 'string' || !remaining.has(itemId)) {
+      return { valid: false, code: 'INVALID_ASSIGNMENT', reason: 'Unknown itemId' };
+    }
+    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity <= 0) {
+      return { valid: false, code: 'INVALID_ASSIGNMENT', reason: 'Quantity must be a positive integer' };
+    }
+    const left = remaining.get(itemId)! - quantity;
+    if (left < 0) return { valid: false, code: 'INVALID_ASSIGNMENT', reason: 'Over-allocated item quantity' };
+    remaining.set(itemId, left);
+    normalized.push({ characterId, itemId, quantity });
+  }
+  return { valid: true, normalized };
+}
