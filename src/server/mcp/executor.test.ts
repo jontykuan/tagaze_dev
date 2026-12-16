@@ -9,6 +9,7 @@ import { createVotingEvent } from '../../domain/event/voting';
 import { D1Store } from '../db/d1Store';
 import type { StoredCharacter } from '../db/fileDb';
 import type { McpExecutorDeps } from './executor';
+import { applyToPartyHelper } from '../routes/mission';
 
 const KEY_1 = 'MUSE_TEST_KEY_ALPHA';
 const KEY_2 = 'MUSE_TEST_KEY_BETA';
@@ -345,13 +346,15 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(formed.isError).toBe(false);
     const partyRes = parseResult(formed);
     expect(partyRes.party.id).toBeDefined();
-    expect(partyRes.party.members.length).toBe(2);
-    expect(partyRes.fitSummary).toBeDefined();
-    expect(partyRes.fitSummary.scope).toBe('party');
-    expect(Array.isArray(partyRes.fitSummary.requirements)).toBe(true);
+    expect(partyRes.party.members.length).toBe(1);
+    expect(partyRes.party.pendingInvites.length).toBe(1);
     const partyId = partyRes.party.id as string;
     const savedParty = await store.getPartyById(partyId);
     expect(savedParty?.status).toBe('recruiting');
+    await store.saveParty(applyToPartyHelper(savedParty!, memberId, '隊員甲', 'support', 1));
+    expect(partyRes.fitSummary).toBeDefined();
+    expect(partyRes.fitSummary.scope).toBe('party');
+    expect(Array.isArray(partyRes.fitSummary.requirements)).toBe(true);
 
     const badCommission = await executeMcpTool(
       'game_dispatch_mission',
@@ -621,6 +624,8 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     );
     expect(formed.isError).toBe(false);
     const partyId = parseResult(formed).party.id as string;
+    const formedParty = await store.getPartyById(partyId);
+    await store.saveParty(applyToPartyHelper(formedParty!, memberId, '隊員乙', 'support', 1));
     return { ...base, memberCaller, memberId, partyId };
   }
 
@@ -958,5 +963,81 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const reportRow = await store.getCommissionReportByMission(missionId);
     const parsedReport = JSON.parse(reportRow!.reportJson);
     expect(parsedReport.pendingLeaderLoot).toEqual([]);
+  });
+
+  it('should create pendingInvites instead of auto-joining non-leader members and surface them in game_look', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('邀請隊長');
+    const owner2 = await store.createUser('invitee@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const inviteeCharRes = await executeMcpTool(
+      'game_create_character',
+      { playerName: '受邀者', race: 'human', gender: 'female' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const inviteeId = parseResult(inviteeCharRes).character.id as string;
+    const inviteeCaller: McpCaller = { role: 'muse', museId: museId2, characterId: inviteeId };
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      {
+        destination: '綠洲外圍',
+        members: [
+          { characterId: charId, position: 'vanguard' },
+          { characterId: inviteeId, position: 'support' }
+        ]
+      },
+      museCaller,
+      deps
+    );
+    expect(formed.isError).toBe(false);
+    const res = parseResult(formed);
+    expect(res.party.members).toHaveLength(1);
+    expect(res.party.pendingInvites).toHaveLength(1);
+    expect(res.party.pendingInvites[0].inviteeId).toBe(inviteeId);
+
+    const look = await executeMcpTool('game_look', {}, inviteeCaller, deps);
+    expect(look.isError).toBe(false);
+    const lookRes = parseResult(look);
+    expect(lookRes.pendingPartyInvites).toHaveLength(1);
+    expect(lookRes.pendingPartyInvites[0].partyId).toBe(res.party.id);
+  });
+
+  it('should forbid inviting an alt character sharing the same non-empty ownerUserId', async () => {
+    const { store, deps, museCaller, charId, ownerId } = await setupMuse('本尊隊長');
+    const altMuseId = 'muse-alt-test';
+    await store.createMusePairing({
+      id: altMuseId,
+      ownerUserId: ownerId,
+      tokenHash: 'alt-hash-test',
+      characterId: null,
+      createdAt: new Date().toISOString()
+    });
+    const altCharRes = await executeMcpTool(
+      'game_create_character',
+      { playerName: '分身隊員', race: 'human', gender: 'male' },
+      { role: 'muse', museId: altMuseId },
+      deps
+    );
+    expect(altCharRes.isError).toBe(false);
+    const altId = parseResult(altCharRes).character.id as string;
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      {
+        destination: '綠洲外圍',
+        members: [
+          { characterId: charId, position: 'vanguard' },
+          { characterId: altId, position: 'support' }
+        ]
+      },
+      museCaller,
+      deps
+    );
+    expect(formed.isError).toBe(false);
+    const res = parseResult(formed);
+    expect(res.party.members).toHaveLength(1);
+    expect(res.party.pendingInvites ?? []).toHaveLength(0);
+    expect(res.failed).toEqual([{ characterId: altId, reason: 'SAME_OWNER_ALT_FORBIDDEN' }]);
   });
 });

@@ -360,7 +360,7 @@ export class D1Store {
         opts?.maxMembers ?? party.rule.maxMembers ?? 8,
         opts?.recruitmentMode ?? party.rule.type ?? 'open',
         0, 1,
-        JSON.stringify(party.rule), JSON.stringify(party.members),
+        JSON.stringify({ ...party.rule, pendingInvites: party.pendingInvites ?? [] }), JSON.stringify(party.members),
         JSON.stringify(party.pendingApplicants ?? []), party.createdAt, new Date().toISOString()
       )
       .run();
@@ -852,7 +852,7 @@ export class D1Store {
         `UPDATE "Party" SET "leaderId" = ?, "destination" = ?, "commissionId" = ?, "status" = ?, "ruleJson" = ?, "membersJson" = ?, "pendingApplicantsJson" = ?, "updatedAt" = ? WHERE "id" = ?`
       )
       .bind(
-        party.leaderId, party.destination, party.commissionId ?? null, party.status, JSON.stringify(party.rule),
+        party.leaderId, party.destination, party.commissionId ?? null, party.status, JSON.stringify({ ...party.rule, pendingInvites: party.pendingInvites ?? [] }),
         JSON.stringify(party.members), JSON.stringify(party.pendingApplicants ?? []),
         new Date().toISOString(), party.id
       )
@@ -1631,14 +1631,16 @@ interface PartyRow {
 }
 
 function toParty(row: PartyRow): Party {
+  const { pendingInvites, ...rule } = JSON.parse(row.ruleJson) as Party['rule'] & { pendingInvites?: Party['pendingInvites'] };
   return {
     id: row.id,
     leaderId: row.leaderId,
     destination: row.destination,
     commissionId: row.commissionId ?? undefined,
     status: row.status as Party['status'],
-    rule: JSON.parse(row.ruleJson) as Party['rule'],
+    rule,
     members: JSON.parse(row.membersJson) as Party['members'],
+    pendingInvites: Array.isArray(pendingInvites) ? pendingInvites : [],
     pendingApplicants: JSON.parse(row.pendingApplicantsJson || '[]') as Party['pendingApplicants'],
     createdAt: row.createdAt
   };
