@@ -285,7 +285,7 @@ export async function executeMcpTool(
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
           const ctx = buildStoryGuardContext(char);
-          const completed = char.completedActs || [];
+          const completed = await store.getCompletedActs(char.id);
           for (const act of SEEDED_QUEST_ACTS) {
             if (!act.id.startsWith('act_10000_') || completed.includes(act.id)) continue;
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
@@ -535,7 +535,10 @@ export async function executeMcpTool(
         if (caller.role !== 'anonymous') {
           try {
             const { char } = await resolveTargetCharacter(store, caller, a.characterId);
-            (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
+            (char as any).visitedTabs = {
+              ...((char as any).visitedTabs ?? {}),
+              [board.id === 'party' ? 'party' : 'forum']: true
+            };
             await store.saveCharacter(char);
           } catch { /* ignore when no character */ }
         }
@@ -573,6 +576,8 @@ export async function executeMcpTool(
         const members = Array.isArray(a.members) ? (a.members as Array<{ characterId?: string; position?: string }>) : [];
         const leaderEntry = members.find((m) => m.characterId === leaderId);
         const leaderRole = (leaderEntry?.position as PartyRole | undefined) ?? 'vanguard';
+        (leaderChar as any).visitedTabs = { ...((leaderChar as any).visitedTabs ?? {}), party: true };
+        await store.saveCharacter(leaderChar);
         const party = createPartyHelper(
           leaderId,
           displayName(leaderChar),
@@ -873,12 +878,18 @@ export async function executeMcpTool(
           return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
         }
         const completedBefore = await store.getCompletedActs(target.id);
-        const actChoices = act.nodes.flatMap((n) => n.choices ?? []).map((c) => ({
+        const chosenMap = (((target as any).flags ??= {}).chosen_choices ??= {}) as Record<string, string>;
+        const alreadyChosen = Boolean(chosenMap[actId]) || completedBefore.includes(actId);
+        const rawChoices = act.nodes.flatMap((n) => n.choices ?? []).map((c) => ({
           ...c,
           label: resolveNarrativeText(c.label)
         }));
+        const actChoices = alreadyChosen ? [] : rawChoices;
         let selectedActionValue: string | undefined;
         if (typeof a.actionValue === 'string' && a.actionValue.length > 0) {
+          if (alreadyChosen) {
+            return err('CHOICE_ALREADY_MADE', '此章節選項已完成選擇，無法重複選擇。', { choices: [] });
+          }
           const matched = actChoices.find((c) => c.actionValue === a.actionValue);
           if (!matched) {
             return err('INVALID_CHOICE', `找不到劇情選項 "${a.actionValue}"。`, { choices: actChoices });
@@ -905,6 +916,7 @@ export async function executeMcpTool(
           if (!choiceRes.applied) {
             return err('CHOICE_PRECONDITION_UNMET', choiceRes.error || choiceRes.message, { choices: actChoices });
           }
+          chosenMap[actId] = selectedActionValue;
           if (choiceRes.nextActId) {
             (target as unknown as Record<string, unknown>).currentStoryActId = choiceRes.nextActId;
           }
@@ -984,7 +996,7 @@ export async function executeMcpTool(
           title: act.title,
           summary: act.summary,
           lines: act.nodes.map((n) => ({ speaker: n.speaker, text: resolveNarrativeText(n.text) })),
-          choices: actChoices,
+          choices: [],
           nextActionHint,
           ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),

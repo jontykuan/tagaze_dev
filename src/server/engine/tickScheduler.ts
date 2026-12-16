@@ -9,6 +9,7 @@ import { ThresholdEvaluator, type FormulaEvaluationContext } from '../../domain/
 import { SkillPipeline } from '../../domain/skill/skillPipeline';
 import { ActionGaugeEngine } from '../../domain/skill/actionGauge';
 import { ProficiencyEngine } from '../../domain/proficiency/proficiencyEngine';
+import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { db, type MissionSession } from '../db/inMemoryDb';
 import type { TickIncidentInfo } from './incidentTrigger';
 
@@ -263,15 +264,25 @@ export class TickScheduler {
       }
     }
 
-    // Pandora usage-based proficiency increments
+    // Pandora usage-based proficiency increments (only for learned & equipped skills)
     for (const p of participants) {
       const char = characters.get(p.characterId);
       if (char) {
-        const skillId = p.actions[0] === 'combat' ? 'SK10102' : p.actions[0] === 'support' ? 'SK30102' : 'SK40103';
+        const equipped = (char.equippedSkills ?? []) as Array<{ skillId: string } | string>;
+        const learned = new Set<string>([
+          ...(char.learnedSkills ?? []),
+          ...Object.keys(char.skills ?? {})
+        ]);
+        const skillId = equipped
+          .map((s) => (typeof s === 'string' ? s : s.skillId))
+          .find((id) => learned.has(id));
+        if (!skillId) continue;
+
+        const skillName = resolveNarrativeText(`{{skill:${skillId}}}`);
         const currentProf = (char.skills || {})[skillId] || 1;
         const record = {
           skillId,
-          name: skillId,
+          name: skillName,
           rank: 1,
           currentProficiency: currentProf,
           maxProficiencyForRank: 100,
@@ -280,9 +291,10 @@ export class TickScheduler {
         };
         const category = p.actions[0] === 'combat' ? 'attack' : p.actions[0] === 'support' ? 'support' : 'recon';
         const profResult = ProficiencyEngine.recordUsage(char, record, true, category);
-        (char.skills || {})[skillId] = profResult.newProficiency;
+        if (!char.skills) char.skills = {};
+        char.skills[skillId] = profResult.newProficiency;
         if (profResult.gainedProficiency > 0) {
-          tickLogs.push(`[系統] ${char.name} 獲得「${skillId}」，技能熟練度增加 ${profResult.gainedProficiency.toFixed(1)}`);
+          tickLogs.push(`[系統] ${char.name} 獲得「${skillName} (${skillId})」，技能熟練度增加 ${profResult.gainedProficiency.toFixed(1)}`);
         }
       }
     }
