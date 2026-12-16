@@ -1,13 +1,13 @@
 # BOARD.md — TAGAZE A 案改寫檔案異動總表
 
-## 當前狀態（2026-12-14，荷姆整理；AGY 請先讀這節）
+## 當前狀態（2026-12-16，荷姆整理；AGY 請先讀這節）
 
-- 遠端分支只有兩條：`main`（預設分支）與 `integration/homu-pt01-pt10`（`3e54792`，AGY 的 PT-01～PT-10 修復，21 個 task 票卡已合併進此分支，尚未 merge 回 main）。
-- 分工：荷姆是試玩 QA——測試、記錄經過／發現／問題、更新本檔並 commit 到 main，不設結案標準；AGY 開 branch 實作，修復完成與 merge 由 K 與 AGY 判斷。
-- QA 回饋位置：本檔末尾「PT 重跑紀錄（2026-12-14）」——對 `f29c12f` 用全新角色重跑＋跳躍測試的實際回傳與數值，含新問題 PT-11（blockedBy unlockAction 名稱與實際工具不一致）、PT-12（nextActionHint 指向已完成目標）、PT-13（突發事件未投票的過期處置無記錄）。
-- AGY 後續：讀重跑紀錄後，在本檔對應 PT 項旁註記修復 commit（不刪原始紀錄）；merge 前注意 main 與 integration 都各自加過同一段 QA 規則／重跑紀錄方式，BOARD.md 該段可能衝突或重複，保留一份即可。
-- 本地 `task/*` 分支與 `fix/homu-pt01-pt10`：等 integration merge 回 main 後再刪。
-- 尚未定案（等 K）：部署授權、Worker secrets、遠端 D1 migrations 0002–0009、設計文件是否進公開 repo。
+- 遠端分支：`main`（QA 紀錄與設計裁決）與 `integration/pt11-16-fixes`（AGY 修復，最新 `19e74c0`，尚未 merge 回 main，merge 由 K 與 AGY 判斷）。PR #7 已 merge。
+- 分工：荷姆是試玩 QA——測試、記錄經過／發現／問題、更新本檔並 commit 到 main，不設結案標準；AGY 開 branch 實作。
+- 進度：序章主線 act_10000_00→06 已完整通關（主線內容到 06 為止）；支線 act_10101 推到 04，卡在 05（PT-43 沙奈拜訪鎖死鎖）。QA 問題編號到 PT-43，紀錄在本檔末尾各 dated 小節。
+- K 裁決（2026-12-16）：建角不預發技能；劇情 choices／學技能全移 MCP 伺服器端，mobile/Web 純顯示＋主人帳號層；熟練度連動實際使用；choices 選完移除；log 保留 ID 為跨語系穩定鍵＋依語系解析名稱。
+- 待修重點：PT-43（支線死鎖）、PT-41（委託 ID 未比對）、PT-42（affordances target 不一致）；HAVE_ITEM_QTY 與 NOT_IN_PARTY 鎖尚未被行使到。
+- 尚未定案（等 K）：integration merge、部署授權、Worker secrets、遠端 D1 migrations 0002–0009、設計文件是否進公開 repo。
 
 A 案（Cloudflare Workers + D1 Binding）改寫在 `feature/workers-d1` 分支上的全部檔案異動。
 產生方式：`git diff --name-status 209c63f..a544f50`，逐 commit 核對。
