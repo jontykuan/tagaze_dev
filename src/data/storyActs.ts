@@ -181,8 +181,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '對了正事！多多羅會長在酒館等你！糟糕吧台抹布還泡在桶子裡——出了醫護所右轉，街角掛著雙劍招牌那間就是！我先衝回去了快跟上喔！',
         eventLock: {
           id: 'lock_act01_visit_totoro',
-          condition: { type: 'TALK_NPC', npcId: 'NP05004', numericNpcId: 5004 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP05004', npcName: '多多羅', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50040', numericNpcId: 5004 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP50040', npcName: '多多羅', tabLink: 'action' },
           promptText: '請前往 [公會酒館] 與 多多羅 對話。'
         }
       }
@@ -214,8 +214,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '鍛造鋪的佛卡稍早把你的隨身裝備整修完畢，剛才托人帶話要你過去領取。沿著下城區街道往東走就是 [鍛造鋪]，去見見他吧。',
         eventLock: {
           id: 'lock_act02_visit_foca',
-          condition: { type: 'TALK_NPC', npcId: 'NP05005', numericNpcId: 5005 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 103, facilityId: 'FC00103', facilityName: '鍛造鋪', numericNpcId: 5005, npcId: 'NP05005', npcName: '佛卡', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50050', numericNpcId: 5005 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 103, facilityId: 'FC00103', facilityName: '鍛造鋪', numericNpcId: 5005, npcId: 'NP50050', npcName: '佛卡', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [鍛造鋪] 與 佛卡 對話。'
         }
       }
@@ -254,8 +254,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '嗯～這線條穿起來多標緻呀！空手可沒法出城接委託。對了，訓練場的樂美剛才還在念叨新人怎麼還沒到，快去 [訓練場] 找她，把你的身手練回來！',
         eventLock: {
           id: 'lock_act03_visit_lemei',
-          condition: { type: 'TALK_NPC', npcId: 'NP05006', numericNpcId: 5006 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 104, facilityId: 'FC00104', facilityName: '訓練場', numericNpcId: 5006, npcId: 'NP05006', npcName: '樂美', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50060', numericNpcId: 5006 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 104, facilityId: 'FC00104', facilityName: '訓練場', numericNpcId: 5006, npcId: 'NP50060', npcName: '樂美', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [訓練場] 與 樂美 對話。'
         }
       }
@@ -312,7 +312,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 7,
         speaker: '樂美',
-        text: '聽見了嗎？這就是你的第一次委託。既然拿回了裝備、喚醒了技能，就替公會把人平安救回來！這枚 [{{item:IT00001}}] 拿去，急難時捏碎能加速行軍。立刻前往 [{{tab:party}}] 看板組隊，護衛 {{npc:NP05001}} 出城！',
+        text: '聽見了嗎？這就是你的第一次委託。既然拿回了裝備、喚醒了技能，就替公會把人平安救回來！這枚 [{{item:IT00001}}] 拿去，急難時捏碎能加速行軍。立刻前往 [{{tab:party}}] 看板組隊，護衛 {{npc:NP50010}} 出城！',
         eventLock: {
           id: 'lock_act04_complete_mission',
           condition: { type: 'COMPLETE_STANDARD_MISSION' },
@@ -343,8 +343,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '第一次委託平安回來啦？快坐下趁熱咬一口蜂蜜烤餅。平原的風挺刮人的，身子暖了沒？',
         eventLock: {
           id: 'lock_act05_visit_teyna',
-          condition: { type: 'TALK_NPC', npcId: 'NP05007', numericNpcId: 5007 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 105, facilityId: 'FC00105', facilityName: '道具店', numericNpcId: 5007, npcId: 'NP05007', npcName: '泰納', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50070', numericNpcId: 5007 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 105, facilityId: 'FC00105', facilityName: '道具店', numericNpcId: 5007, npcId: 'NP50070', npcName: '泰納', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [道具店] 與 泰納 對話。'
         }
       },
@@ -433,8 +433,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '小傢伙，你來得正好！駱駝化獸人商隊長哈奇從聖都出發回綠洲後，遲遲沒有傳回平安抵達的消息……我真的很擔心他！你能幫我去沙漠調查商隊的下落嗎？',
         eventLock: {
           id: 'lock_oasis01_talk_teyna',
-          condition: { type: 'TALK_NPC', npcId: 'NP05007', numericNpcId: 5007 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 105, facilityId: 'FC00105', facilityName: '道具店', numericNpcId: 5007, npcId: 'NP05007', npcName: '泰納', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50070', numericNpcId: 5007 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 105, facilityId: 'FC00105', facilityName: '道具店', numericNpcId: 5007, npcId: 'NP50070', npcName: '泰納', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [道具店] 與 泰納 對話。'
         }
       },
@@ -480,8 +480,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         grantedItems: ['QT91012'],
         eventLock: {
           id: 'lock_oasis02_talk_totoro',
-          condition: { type: 'TALK_NPC', npcId: 'NP05004', numericNpcId: 5004 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP05004', npcName: '多多羅', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50040', numericNpcId: 5004 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP50040', npcName: '多多羅', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [公會酒館] 與 多多羅 對話。'
         }
       }
@@ -503,8 +503,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '公會必須立刻組織大型搜救隊！但長途搜救需要大量防沙裝備與抗熱補給，請前往 [上城區 -> 貴族宅邸] 找沙奈·巴巴利小姐拉贊助物資！',
         eventLock: {
           id: 'lock_oasis03_visit_mansion',
-          condition: { type: 'TALK_NPC', npcId: 'NP05010', numericNpcId: 5010 },
-          target: { townId: 'TW01001', district: 'upper', facilityTypeId: 107, facilityId: 'FC00107', facilityName: '貴族宅邸', numericNpcId: 5013, npcId: 'NP05010', npcName: '沙奈', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50100', numericNpcId: 5010 },
+          target: { townId: 'TW01001', district: 'upper', facilityTypeId: 107, facilityId: 'FC00107', facilityName: '貴族宅邸', numericNpcId: 5013, npcId: 'NP50100', npcName: '沙奈', tabLink: 'action' },
           promptText: '請前往 [上城區] -> [貴族宅邸] 拜訪 沙奈。'
         }
       }
@@ -532,8 +532,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         grantedItems: ['CS91001'],
         eventLock: {
           id: 'lock_oasis04_talk_gagarai',
-          condition: { type: 'TALK_NPC', npcId: 'NP05011', numericNpcId: 5011 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 106, facilityId: 'FC00106', facilityName: '裝備店', numericNpcId: 5009, npcId: 'NP05011', npcName: '加加萊', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50110', numericNpcId: 5011 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 106, facilityId: 'FC00106', facilityName: '裝備店', numericNpcId: 5009, npcId: 'NP50110', npcName: '加加萊', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [裝備店] 與 加加萊 對話。'
         }
       }
@@ -594,8 +594,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '加加萊那根木頭！剛從森林採集回來，板凳都沒坐熱又鬼鬼祟祟跑出城！絕對有事瞞著我！你去森林委託時幫我留意一下他的行蹤！',
         eventLock: {
           id: 'lock_forest01_talk_zomi',
-          condition: { type: 'TALK_NPC', npcId: 'NP05009', numericNpcId: 5009 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 106, facilityId: 'FC00106', facilityName: '裝備店', numericNpcId: 5010, npcId: 'NP05009', npcName: '佐咪', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50090', numericNpcId: 5009 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 106, facilityId: 'FC00106', facilityName: '裝備店', numericNpcId: 5010, npcId: 'NP50090', npcName: '佐咪', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [裝備店] 與 佐咪 對話。'
         }
       },
@@ -623,8 +623,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '聽說嫂嫂又在生哥哥的氣了……加加萊哥哥雖然木訥，但絕不是會亂來的人！請去 [鍛造鋪] 找佛卡大師問問看吧，他們平時最常在一起研討金屬了。',
         eventLock: {
           id: 'lock_forest02_talk_foca',
-          condition: { type: 'TALK_NPC', npcId: 'NP05005', numericNpcId: 5005 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 103, facilityId: 'FC00103', facilityName: '鍛造鋪', numericNpcId: 5002, npcId: 'NP05005', npcName: '佛卡', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50050', numericNpcId: 5005 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 103, facilityId: 'FC00103', facilityName: '鍛造鋪', numericNpcId: 5002, npcId: 'NP50050', npcName: '佛卡', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [鍛造鋪] 與 佛卡 對話。'
         }
       },
@@ -646,8 +646,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '噓！小聲點！……我偷吃了多多羅公會長的特製菌菇大餐，現在不敢回酒館啊！',
         eventLock: {
           id: 'lock_forest03_talk_barney',
-          condition: { type: 'TALK_NPC', npcId: 'NP05003', numericNpcId: 5003 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 104, facilityId: 'FC00104', facilityName: '訓練場', numericNpcId: 5001, npcId: 'NP05003', npcName: '巴尼', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50030', numericNpcId: 5003 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 104, facilityId: 'FC00104', facilityName: '訓練場', numericNpcId: 5001, npcId: 'NP50030', npcName: '巴尼', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [訓練場] 尋找 巴尼。'
         }
       },
@@ -720,8 +720,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '佛卡大師！請自重！……還有，大家不用緊張，這位尖耳朵的小信使其實是個男孩子呦。',
         eventLock: {
           id: 'lock_forest06_talk_beja',
-          condition: { type: 'TALK_NPC', npcId: 'NP05002', numericNpcId: 5002 },
-          target: { townId: 'TW01001', district: 'outskirts', facilityTypeId: 103, facilityId: 'FC00101', facilityName: '醫護所', numericNpcId: 5006, npcId: 'NP05002', npcName: '貝加', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50020', numericNpcId: 5002 },
+          target: { townId: 'TW01001', district: 'outskirts', facilityTypeId: 103, facilityId: 'FC00101', facilityName: '醫護所', numericNpcId: 5006, npcId: 'NP50020', npcName: '貝加', tabLink: 'action' },
           promptText: '請前往 [城外] -> [醫護所] 與 貝加 對話。'
         }
       }
@@ -754,8 +754,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '太好了！既然是精靈長老瑟琳的親筆信，公會正式開放前往祈魯雅城寨的林海通道！',
         eventLock: {
           id: 'lock_forest07_talk_totoro',
-          condition: { type: 'TALK_NPC', npcId: 'NP05004', numericNpcId: 5004 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP05004', npcName: '多多羅', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50040', numericNpcId: 5004 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP50040', npcName: '多多羅', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [公會酒館] 與 多多羅 對話。'
         }
       },
@@ -781,7 +781,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         eventLock: {
           id: 'lock_ch1_epi01_talk_mumu',
           condition: { type: 'NOT_IN_PARTY' },
-          target: { townId: 'TW01001', district: 'upper', facilityTypeId: 108, facilityId: 'FC00108', facilityName: '聖所', numericNpcId: 5012, npcId: 'NP05013', npcName: '穆姆修女', tabLink: 'action' },
+          target: { townId: 'TW01001', district: 'upper', facilityTypeId: 108, facilityId: 'FC00108', facilityName: '聖所', numericNpcId: 5012, npcId: 'NP50130', npcName: '穆姆修女', tabLink: 'action' },
           promptText: '請確保未處於組隊委託狀態，前往 [上城區] -> [聖所] 尋找 穆姆修女。'
         }
       },
@@ -873,8 +873,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '這封信絕非惡作劇……這背後牽扯的暗流恐怕關乎整座聖都的存亡。必須立刻交給多多羅公會長。',
         eventLock: {
           id: 'lock_stir_talk_totoro',
-          condition: { type: 'TALK_NPC', npcId: 'NP05004', numericNpcId: 5004 },
-          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP05004', npcName: '多多羅', tabLink: 'action' },
+          condition: { type: 'TALK_NPC', npcId: 'NP50040', numericNpcId: 5004 },
+          target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP50040', npcName: '多多羅', tabLink: 'action' },
           promptText: '請前往 [下城區] -> [公會酒館] 與 多多羅 對話。'
         }
       },
@@ -984,7 +984,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 1,
         speaker: '沙奈‧巴巴利',
         text: '勇敢的冒險者，感謝您前來。我們家族世代相傳的一條極東工法項鍊日前遭竊，據傳流入了地下黑市。',
-        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP05010', promptText: '請前往 [上城區] -> [貴族宅邸] 拜訪 沙奈' }
+        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50010', promptText: '請前往 [上城區] -> [貴族宅邸] 拜訪 沙奈' }
       },
       {
         nodeOrder: 2,
@@ -1080,7 +1080,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 4,
         speaker: '劇情旁白',
         text: '(嘔吐)\n\n一陣手忙腳亂整理好後，穆姆才滿臉通紅地坦承，因為整天聆聽信徒告解壓力太大，染上了酗酒的習慣；她雙手合十，拜託你替她向醫護所的貝加要一些解酒的藥。',
-        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP05002', promptText: '請前往 [城外] -> [醫護所] 向 貝加 求取解酒藥' }
+        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50020', promptText: '請前往 [城外] -> [醫護所] 向 貝加 求取解酒藥' }
       }
     ]
   },
@@ -1133,7 +1133,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 4,
         speaker: '劇情旁白',
         text: '看著她慢慢平復，你才終於放心；隨後低頭看了下瓶子，裡頭飄著淡淡的酒味。你決定再去找貝加。',
-        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP05002', promptText: '請前往 [城外] -> [醫護所] 向 貝加 回報' }
+        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50020', promptText: '請前往 [城外] -> [醫護所] 向 貝加 回報' }
       }
     ]
   },

@@ -90,4 +90,15 @@ describe('Character Creation & Attribute Investment Leveling (v2)', () => {
     expect(getMaxSkillSlots(1, 2)).toBe(6);
     expect(getMaxSkillSlots(50, 1)).toBe(5);
   });
+
+  it('should ensure min <= max for meleeAtk, rangedAtk, and magicAtk across all 6 races', () => {
+    const races = ['human', 'highlander', 'half_elf', 'halfling', 'swamp_kin', 'beast_kin'] as const;
+    for (const race of races) {
+      const char = createCharacter(`Test_${race}`, race, 'commoner');
+      const derived = calculateDerivedStats(char);
+      expect(derived.meleeAtk.min).toBeLessThanOrEqual(derived.meleeAtk.max);
+      expect(derived.rangedAtk.min).toBeLessThanOrEqual(derived.rangedAtk.max);
+      expect(derived.magicAtk.min).toBeLessThanOrEqual(derived.magicAtk.max);
+    }
+  });
 });

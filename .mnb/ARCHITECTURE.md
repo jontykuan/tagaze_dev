@@ -877,4 +877,38 @@ flowchart LR
   - `worldStanceTallyEngine.ts` 為純演算法模組，僅接受投票陣列並產出聚合計量，不直接依賴資料庫或檔案系統。
   - 角色立場旗標格式嚴格定錨為 `flags.stance_<QuestId> = 'RESTORATION' | 'KINGDOM'`。
 
+---
+
+## 12. Muse MCP 敘事驗證與 Workers/DO 委託結算拓撲 (PT-01～PT-10)
+
+```mermaid
+flowchart LR
+    subgraph MCP["MCP 入口 (src/server/mcp/executor.ts)"]
+        StoryTool["game_advance_story\n(先驗證後寫入 + 場景敘事)"]
+        AffordTool["game_get_affordances\n(動態合法行動 + blockedBy)"]
+        LootTool["game_distribute_loot\n(leader_assign 隊長分配)"]
+    end
+
+    subgraph Domain["領域層 (src/domain/)"]
+        StoryGate["storyPrerequisiteGuard\n(章節順序 / eventLock / 設施位置)"]
+        MissionGate["missionThresholdGuard\n(minMembers / 崗位覆蓋 / 就緒)"]
+        DerivedStats["calculateDerivedStats\n(min <= max 傷害不變量)"]
+        LootDist["lootDistributor\n(equal_split / sorted_contribution / leader_assign)"]
+    end
+
+    subgraph Runtime["執行與結算 (src/server/engine & do)"]
+        Dispatch["missionDispatch.ts\n(phase spawnMatrix + maxTicks=sum(phases))"]
+        Scheduler["tickScheduler.ts\n(work 行動派發 + attackPower)"]
+        Room["GameRoom DO (gameRoom.ts)\n(跨 phase 注入 + 獎勵發放 + Party 收尾)"]
+    end
+
+    StoryTool --> StoryGate
+    AffordTool --> StoryGate
+    Dispatch --> MissionGate
+    Dispatch --> Scheduler
+    Scheduler --> Room
+    Room --> LootDist
+    LootTool --> LootDist
+```
+
 

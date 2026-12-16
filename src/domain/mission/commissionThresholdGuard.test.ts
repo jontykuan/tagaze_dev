@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest';
+import { SEEDED_COMMISSIONS, type MasterCommission } from '../../data/commissions';
+import type { Party } from './types';
+import { validateCommissionDispatch } from './commissionThresholdGuard';
+
+function makeParty(roles: Array<'vanguard' | 'support' | 'scout' | 'aider' | 'guerrilla'>): Party {
+  return {
+    id: 'party-1',
+    leaderId: 'char-1',
+    destination: 'TW10101',
+    status: 'recruiting',
+    rule: { type: 'open', maxMembers: 4, requiredRoles: {} },
+    members: roles.map((role, i) => ({
+      characterId: `char-${i + 1}`,
+      name: `Member ${i + 1}`,
+      role: role as Party['members'][number]['role'],
+      isLeader: i === 0,
+    })),
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+}
+
+describe('validateCommissionDispatch', () => {
+  it('rejects 1-member party for CM40201 (minMembers 2)', () => {
+    const cm40201 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40201') as MasterCommission;
+    const party = makeParty(['vanguard']);
+    const result = validateCommissionDispatch(party, cm40201);
+    expect(result.allowed).toBe(false);
+    expect(result.errorCode).toBe('MIN_MEMBERS_NOT_MET');
+  });
+
+  it('allows CM40001 with [vanguard, support] matching lockedPositionsQuota { vanguard: 1, aider: 1 }', () => {
+    const cm40001 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40001') as MasterCommission;
+    const party = makeParty(['vanguard', 'support']);
+    const result = validateCommissionDispatch(party, cm40001, { requireReady: false });
+    expect(result.allowed).toBe(true);
+  });
+
+  it('rejects when party exceeds maxMembers', () => {
+    const cm40001 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40001') as MasterCommission;
+    const party = makeParty(['vanguard', 'support', 'scout', 'vanguard', 'support']);
+    const result = validateCommissionDispatch(party, cm40001);
+    expect(result.allowed).toBe(false);
+    expect(result.errorCode).toBe('MAX_MEMBERS_EXCEEDED');
+  });
+
+  it('rejects when required role is missing', () => {
+    const cm40001 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40001') as MasterCommission;
+    const party = makeParty(['vanguard', 'vanguard']);
+    const result = validateCommissionDispatch(party, cm40001);
+    expect(result.allowed).toBe(false);
+    expect(result.errorCode).toBe('REQUIRED_ROLE_MISSING');
+  });
+
+  it('rejects when requireReady is true and isReady is not true', () => {
+    const cm40001 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40001') as MasterCommission;
+    const party = makeParty(['vanguard', 'support']);
+    const result = validateCommissionDispatch(party, cm40001, { requireReady: true, isReady: false });
+    expect(result.allowed).toBe(false);
+    expect(result.errorCode).toBe('PARTY_NOT_READY');
+  });
+});

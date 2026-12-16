@@ -11,7 +11,7 @@ export type AccessScope = 'public' | 'invite' | 'password' | 'clan' | 'apply';
 export type RecruitmentMode = AccessScope;
 export type DepartureMode = 'captain_manual' | 'manual_captain' | 'vote_ready';
 export type PositionAssignmentMode = 'self_select' | 'captain_assigned';
-export type LootContract = 'equal_split' | 'sorted_contribution';
+export type LootContract = 'equal_split' | 'sorted_contribution' | 'leader_assign';
 
 export interface SettlementMarks {
   might: number;     // 擊破/戰鬥
@@ -94,6 +94,7 @@ export interface RecruitmentRule {
   password?: string;
   allowedCharacterIds?: string[];
   requiredRoles?: Record<string, number>;
+  lootContract?: LootContract;
 }
 
 export interface PartyMember {

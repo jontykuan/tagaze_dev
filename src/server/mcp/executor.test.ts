@@ -171,6 +171,16 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(parsed.semanticDescription).toContain('安迦羅');
     expect(Array.isArray(parsed.availableActions)).toBe(true);
     expect(parsed.availableActions.length).toBeGreaterThan(0);
+    expect(parsed.availableActions.some((x: { target?: string }) => x.target === 'act_10000_00')).toBe(true);
+    expect(Array.isArray(parsed.blockedActions)).toBe(true);
+    const blocked01 = parsed.blockedActions.find((x: { target?: string }) => x.target === 'act_10000_01');
+    expect(blocked01).toBeDefined();
+    expect(blocked01.blockedBy?.unlockAction).toBeDefined();
+
+    const uncreatedRes = await executeMcpTool('game_get_affordances', {}, { role: 'muse', museId: 'uncreated_muse' }, deps);
+    expect(uncreatedRes.isError).toBe(false);
+    const uncreatedParsed = parseResult(uncreatedRes);
+    expect(uncreatedParsed.blockedActions).toEqual([]);
   });
 
   it('should visit a facility by slug and persist the location', async () => {
@@ -295,6 +305,18 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(posts.every((p) => p.authorId === charId)).toBe(true);
   });
 
+  it('persists visitedNpcs and visitedTabs.forum when interacting with NPC and reading board', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('訪客');
+    const npcRes = await executeMcpTool('game_interact_npc', { npcId: 'NP50040' }, museCaller, deps);
+    expect(npcRes.isError).toBe(false);
+    const boardRes = await executeMcpTool('game_read_board', {}, museCaller, deps);
+    expect(boardRes.isError).toBe(false);
+
+    const saved = await store.getCharacterById(charId);
+    expect((saved as any)?.visitedNpcs?.['NP50040']).toBe(true);
+    expect((saved as any)?.visitedTabs?.forum).toBe(true);
+  });
+
   it('should form a real party with a fit summary and dispatch it', async () => {
     const { store, deps, museCaller, charId } = await setupMuse('隊長');
     const owner2 = await store.createUser('owner2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
@@ -398,6 +420,12 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const parsed = parseResult(res);
     expect(parsed.completedActs).toContain('act_10000_00');
     expect(parsed.currentStoryNodeIndex).toBe(0);
+    expect(parsed.title).toBe('第零節：甦醒');
+    expect(parsed.summary).toBeDefined();
+    expect(Array.isArray(parsed.lines)).toBe(true);
+    expect(parsed.lines.length).toBe(5);
+    expect(Array.isArray(parsed.choices)).toBe(true);
+    expect('nextActionHint' in parsed).toBe(true);
     const completed = await store.getCompletedActs(charId);
     expect(completed).toContain('act_10000_00');
 
@@ -413,6 +441,21 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     );
     expect(badChoice.isError).toBe(true);
     expect(parseResult(badChoice).error).toBe('INVALID_CHOICE');
+  });
+
+  it('validates story advance before writing completedActs to D1', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('驗證者');
+    const badChoice = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10000_00', choiceIndex: 999 },
+      museCaller,
+      deps
+    );
+    expect(badChoice.isError).toBe(true);
+    const parsed = parseResult(badChoice);
+    expect(parsed.error).toBe('INVALID_CHOICE');
+    expect(parsed.blockedBy?.unlockAction).toBeDefined();
+    expect(await store.getCompletedActs(charId)).not.toContain('act_10000_00');
   });
 
   it('should return real world telemetry without inventing an inflation index', async () => {
@@ -866,5 +909,54 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(leaderVote.isError).toBe(false);
     const lv = parseResult(leaderVote);
     expect(lv.event.options.find((o: { id: string }) => o.id === 'opt_a')?.voteCount).toBe(2);
+  });
+
+  it('should allow party leader to distribute pendingLeaderLoot to party members', async () => {
+    const { store, deps, museCaller, memberCaller, ownerCaller, partyId, memberId } = await setupParty();
+    const missionId = 'm1';
+    await store.saveCommissionReport({
+      id: `report_${missionId}`,
+      missionSessionId: missionId,
+      partyId,
+      status: 'completed',
+      destination: 'DST_01',
+      reportJson: JSON.stringify({
+        pendingLeaderLoot: [{ itemId: 'MT21014', quantity: 2 }]
+      }),
+      createdAt: new Date().toISOString()
+    });
+
+    const ownerRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      ownerCaller,
+      deps
+    );
+    expect(ownerRes.isError).toBe(true);
+
+    const memberRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      memberCaller,
+      deps
+    );
+    expect(memberRes.isError).toBe(true);
+    expect(parseResult(memberRes).error).toBe('PERMISSION_DENIED');
+
+    const leaderRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      museCaller,
+      deps
+    );
+    expect(leaderRes.isError).toBe(false);
+
+    const updatedMember = await store.getCharacterById(memberId);
+    const inv = updatedMember?.inventory ?? [];
+    expect(inv.some((i) => i.itemId === 'MT21014' && i.quantity >= 2)).toBe(true);
+
+    const reportRow = await store.getCommissionReportByMission(missionId);
+    const parsedReport = JSON.parse(reportRow!.reportJson);
+    expect(parsedReport.pendingLeaderLoot).toEqual([]);
   });
 });

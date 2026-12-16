@@ -21,6 +21,20 @@ import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
+import { validateStoryAdvance, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+
+export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
+  const t = target as any;
+  return {
+    currentFacilityId: t.currentFacilityId,
+    visitedNpcs: t.visitedNpcs ?? {},
+    equippedItemIds: (target.equippedItems ?? []).map((i: any) => (typeof i === 'string' ? i : String(i?.itemId ?? i?.id ?? ''))),
+    equippedSkills: (target.equippedSkills ?? []).map((s) => s.skillId),
+    completedMissionsCount: t.completedMissionsCount ?? 0,
+    visitedTabs: t.visitedTabs ?? {},
+    flags: t.flags ?? {}
+  };
+}
 
 export interface McpExecutionResult {
   content: Array<{ type: 'text'; text: string }>;
@@ -69,9 +83,9 @@ function ok(payload: unknown): McpExecutionResult {
   return { content: [{ type: 'text', text: JSON.stringify(payload) }], isError: false };
 }
 
-function err(code: string, message: string): McpExecutionResult {
+function err(code: string, message: string, extra?: Record<string, unknown>): McpExecutionResult {
   return {
-    content: [{ type: 'text', text: JSON.stringify({ error: code, message }) }],
+    content: [{ type: 'text', text: JSON.stringify({ ...extra, error: code, message }) }],
     isError: true
   };
 }
@@ -231,18 +245,37 @@ export async function executeMcpTool(
 
       case 'game_get_affordances': {
         const location = (a.location as string | undefined) || 'ankala_city';
+        const availableActions: Array<Record<string, unknown>> = [
+          { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '由鍛造大師佛卡主持，提供裝備修理、重鑄強化與防具鍛造服事。' },
+          { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
+          { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
+          { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
+          { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
+          { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
+        ];
+        const blockedActions: Array<Record<string, unknown>> = [];
+        try {
+          const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
+          const ctx = buildStoryGuardContext(char);
+          const completed = char.completedActs || [];
+          for (const act of SEEDED_QUEST_ACTS) {
+            if (!act.id.startsWith('act_10000_') || completed.includes(act.id)) continue;
+            const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
+            if (v.allowed) {
+              availableActions.push({ action: 'advance_story', target: act.id, label: act.title, purpose: act.summary });
+            } else {
+              blockedActions.push({ action: 'advance_story', target: act.id, label: act.title, blockedBy: v.blockedBy });
+            }
+          }
+        } catch {
+          // Anonymous or uncreated callers receive default town actions and blockedActions: []
+        }
         return ok({
           success: true,
           currentLocation: location,
           semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
-          availableActions: [
-            { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '由鍛造大師佛卡主持，提供裝備修理、重鑄強化與防具鍛造服事。' },
-            { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
-            { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
-            { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
-            { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
-            { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
-          ]
+          availableActions,
+          blockedActions
         });
       }
 
@@ -374,6 +407,8 @@ export async function executeMcpTool(
         const facility = SEEDED_FACILITIES.find((f) =>
           (f.npcs ?? []).some((n) => n.id === npc.id || n.name === npc.name)
         );
+        (target as any).visitedNpcs = { ...((target as any).visitedNpcs ?? {}), [npc.id]: true };
+        await store.saveCharacter(target);
         return ok({
           success: true,
           npc: {
@@ -429,6 +464,8 @@ export async function executeMcpTool(
               const { char } = await resolveTargetCharacter(store, caller, a.characterId);
               const flags = charFlags(char);
               hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+              (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
+              await store.saveCharacter(char);
             } catch {
               hasStirKey = false;
             }
@@ -452,6 +489,13 @@ export async function executeMcpTool(
           if (!hasStirKey) {
             return err('BOARD_NOT_FOUND', 'Board not found');
           }
+        }
+        if (caller.role !== 'anonymous') {
+          try {
+            const { char } = await resolveTargetCharacter(store, caller, a.characterId);
+            (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
+            await store.saveCharacter(char);
+          } catch { /* ignore when no character */ }
         }
         let posts = await store.getPostsByBoard(boardId, subBoardId);
         if (a.mineOnly === true) {
@@ -780,6 +824,17 @@ export async function executeMcpTool(
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
         }
+        const completedBefore = await store.getCompletedActs(target.id);
+        const v = validateStoryAdvance(
+          act,
+          SEEDED_QUEST_ACTS,
+          completedBefore,
+          a.choiceIndex as number | undefined,
+          buildStoryGuardContext(target)
+        );
+        if (!v.allowed) {
+          return err(v.blockedBy.code, v.blockedBy.reason, { blockedBy: v.blockedBy });
+        }
         const completedActs = await store.markActCompleted(target.id, actId);
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
@@ -795,9 +850,22 @@ export async function executeMcpTool(
           (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceIndex;
           await store.saveCharacter(target);
         }
+        const actIdx = SEEDED_QUEST_ACTS.indexOf(act);
+        const questPrefix = /^([a-z]+_\d+)_/.exec(actId)?.[1];
+        const nextAct = actIdx >= 0 && questPrefix
+          ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => x.id.startsWith(`${questPrefix}_`))
+          : undefined;
+        const nextActionHint = nextAct
+          ? (nextAct.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? nextAct.summary ?? null)
+          : null;
         return ok({
           success: true,
           actId,
+          title: act.title,
+          summary: act.summary,
+          lines: act.nodes.map((n) => ({ speaker: n.speaker, text: n.text })),
+          choices: act.nodes.flatMap((n) => n.choices ?? []),
+          nextActionHint,
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
           completedActs
         });
@@ -961,6 +1029,35 @@ export async function executeMcpTool(
         (char as unknown as Record<string, unknown>)[AGENT_NOTES_KEY] = (content || '').slice(0, NOTES_MAX_LENGTH);
         await store.saveCharacter(char);
         return ok({ success: true, characterId, length: (content || '').length });
+      }
+
+      case 'game_distribute_loot': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const missionId = a.missionId as string | undefined;
+        const assignments = a.assignments as Array<{ characterId: string; itemId: string; quantity: number }> | undefined;
+        if (!missionId || !Array.isArray(assignments)) return err('INVALID_ARGS', 'missionId and assignments are required.');
+        const reportRow = await store.getCommissionReportByMission(missionId);
+        if (!reportRow) return err('REPORT_NOT_FOUND', '找不到委託結算報告。');
+        const party = await store.getPartyById(reportRow.partyId);
+        if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以分配戰利品。');
+        const reportData = JSON.parse(reportRow.reportJson || '{}');
+        const pending: Array<{ itemId: string; quantity: number }> = Array.isArray(reportData.pendingLeaderLoot) ? reportData.pendingLeaderLoot : [];
+        const pool = new Map(pending.map((p) => [p.itemId, p.quantity]));
+        for (const item of assignments) {
+          if (!party.members.some((m) => m.characterId === item.characterId) || item.quantity <= 0 || (pool.get(item.itemId) ?? 0) < item.quantity) {
+            return err('INVALID_ASSIGNMENT', '分配項目不符待分配清單或對象非隊伍成員。');
+          }
+          pool.set(item.itemId, (pool.get(item.itemId) ?? 0) - item.quantity);
+        }
+        for (const item of assignments) {
+          const char = await store.getCharacterById(item.characterId);
+          if (!char) return err('CHARACTER_NOT_FOUND', '目標角色不存在。');
+          char.inventory = [...(char.inventory ?? []), { itemId: item.itemId, quantity: item.quantity }];
+          await store.saveCharacter(char);
+        }
+        await store.updateCommissionReportData(missionId, { ...reportData, pendingLeaderLoot: [] });
+        return ok({ success: true, missionId, distributed: assignments.length });
       }
 
       case 'game_manual': {

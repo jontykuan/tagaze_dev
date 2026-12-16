@@ -19,7 +19,7 @@ describe('ActionView & EventLock Integration Test', () => {
     expect(lockResult.isLocked).toBe(true);
     expect(lockResult.target?.district).toBe('lower');
     expect(lockResult.target?.facilityId).toBe('FC00102');
-    expect(lockResult.target?.npcId).toBe('NP05004');
+    expect(lockResult.target?.npcId).toBe('NP50040');
     expect(lockResult.promptText).toContain('多多羅');
   });
 
@@ -49,7 +49,7 @@ describe('ActionView & EventLock Integration Test', () => {
     const lockInfo = terminalStore.getCurrentEventLock();
     expect(lockInfo).not.toBeNull();
     expect(lockInfo?.cond?.type).toBe('TALK_NPC');
-    expect(lockInfo?.cond?.npcId).toBe('NP05004');
+    expect(lockInfo?.cond?.npcId).toBe('NP50040');
 
     // Find Totoro from tavern NPCs
     const npcs = terminalStore.getFacilityNpcs('tavern');

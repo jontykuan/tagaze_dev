@@ -168,14 +168,35 @@ export async function evaluateIncidentAfterTick(
   input: IncidentEvaluationInput
 ): Promise<TickIncidentInfo> {
   if (!input.commission) {
-    return { evaluated: false, triggered: false, skippedReason: 'no_commission' };
+    return {
+      evaluated: false,
+      triggered: false,
+      candidates: 0,
+      triggerRate: 0,
+      reason: 'no_commission',
+      skippedReason: 'no_commission'
+    };
   }
   if (!isPhaseTransitionTick(input.commission, input.tick)) {
-    return { evaluated: false, triggered: false, skippedReason: 'not_transition' };
+    return {
+      evaluated: false,
+      triggered: false,
+      candidates: 0,
+      triggerRate: 0,
+      reason: 'not_transition',
+      skippedReason: 'not_transition'
+    };
   }
   const existing = await store.listVotingEventsForMission(input.missionId);
   if (existing.length > 0) {
-    return { evaluated: false, triggered: false, skippedReason: 'already_triggered' };
+    return {
+      evaluated: false,
+      triggered: false,
+      candidates: 0,
+      triggerRate: 0,
+      reason: 'already_triggered',
+      skippedReason: 'already_triggered'
+    };
   }
 
   const context = buildIncidentContext(input, existing.length);

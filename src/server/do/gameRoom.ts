@@ -3,12 +3,15 @@ import { D1Store, type MissionSessionRow } from '../db/d1Store';
 import type { MissionSession } from '../db/inMemoryDb';
 import { TickScheduler } from '../engine/tickScheduler';
 import { dispatchParty, newMissionId } from '../engine/missionDispatch';
-import { evaluateIncidentAfterTick } from '../engine/incidentTrigger';
+import { evaluateIncidentAfterTick, isPhaseTransitionTick } from '../engine/incidentTrigger';
+import { spawnMatrixToPoolTokens } from '../engine/spawnMatrixPool';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import { processChatContent } from '../../domain/chat/chat';
 import { handleVote } from './voteHandler';
+import { resolveVotingEvent, type VotingEvent } from '../../domain/event/voting';
+import { distributeCommissionLoot } from '../../domain/mission/lootDistributor';
 import { buildBriefSnapshot, buildCommissionReport } from './spectatorLog';
 import { jsonResponse, isWebSocketUpgrade, missionIdFromPath, eventIdFromPath } from './doUtil';
 
@@ -187,8 +190,12 @@ export class GameRoom {
       return jsonResponse({ error: 'Party is not ready', partyId: party.id }, 400);
     }
     const missionId = body?.missionId || newMissionId();
-    const { session } = await dispatchParty(store, party, missionId);
-    return jsonResponse({ success: true, missionId, session });
+    try {
+      const { session } = await dispatchParty(store, party, missionId, party.commissionId, { requireReady: true });
+      return jsonResponse({ success: true, missionId, session });
+    } catch (e) {
+      return jsonResponse({ error: e instanceof Error ? e.message : String(e) }, 400);
+    }
   }
 
   /**
@@ -295,6 +302,19 @@ export class GameRoom {
     const commission = row.commissionId
       ? SEEDED_COMMISSIONS.find((c) => c.id === row.commissionId)
       : undefined;
+    if (commission && isPhaseTransitionTick(commission, result.tick) && commission.phases) {
+      let acc = 0;
+      for (let i = 0; i < commission.phases.length - 1; i++) {
+        acc += commission.phases[i].ticksCount;
+        if (acc === result.tick) {
+          const nextPhase = commission.phases[i + 1];
+          for (const token of spawnMatrixToPoolTokens(nextPhase.spawnMatrix, nextPhase.phaseIndex)) {
+            session.pool.addToken(token);
+          }
+          break;
+        }
+      }
+    }
     const levels = [...characters.values()].map((ch) => (ch as { level?: number }).level ?? 1);
     const partyLevelAvg = levels.length > 0 ? levels.reduce((a, b) => a + b, 0) / levels.length : 1;
     const incidentInfo = await evaluateIncidentAfterTick(store, {
@@ -312,6 +332,28 @@ export class GameRoom {
       session.logs.push(
         `[突發事件] ${incidentInfo.title ?? ''}——請在 15 分鐘內投票決定應對方式。`
       );
+    }
+
+    const openVotes = await store.listVotingEventsForMission(row.id);
+    for (const v of openVotes) {
+      if (v.status === 'voting' && (result.completed || Date.now() > Date.parse(v.expiresAt))) {
+        const domainEvt: VotingEvent = {
+          id: v.id,
+          title: v.title,
+          description: v.description,
+          options: JSON.parse(v.optionsJson || '[]'),
+          status: 'voting',
+          votedCharacterIds: JSON.parse(v.votedCharacterIdsJson || '[]'),
+          createdAt: v.createdAt,
+          expiresAt: v.expiresAt
+        };
+        const res = resolveVotingEvent(domainEvt, v.captainDominantBias);
+        await store.saveVotingEvent({ ...v, status: 'resolved', resolvedOptionId: res.selectedOptionId });
+        const chosen = domainEvt.options.find((o) => o.id === res.selectedOptionId);
+        session.logs.push(
+          `[突發事件] 「${v.title}」投票窗口結束，依預設傾向(${v.captainDominantBias})自動決議：${chosen?.text ?? res.selectedOptionId}。`
+        );
+      }
     }
 
     const updatedRow: MissionSessionRow = {
@@ -339,6 +381,24 @@ export class GameRoom {
     if (result.completed) {
       const votes = await store.listVotingEventsForMission(row.id);
       const report = buildCommissionReport(session, votes, result.settlementTokens);
+      if (session.status === 'completed' && commission) {
+        const playerChars = [...characters.values()].filter((ch) => !(ch as { isNpc?: boolean }).isNpc);
+        const lootItems = (commission.lootTable ?? []).map((l) => ({ itemId: l.itemId, quantity: l.minQty }));
+        const { perMemberLoot, pendingLeaderLoot } = distributeCommissionLoot(
+          party.rule?.lootContract ?? 'equal_split',
+          playerChars.map((c) => c.id),
+          lootItems
+        );
+        for (const ch of playerChars) {
+          ch.silver = (ch.silver ?? 0) + (commission.rewardSilver ?? 0);
+          ch.exp = (ch.exp ?? 0) + (commission.rewardExp ?? 0);
+          ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
+          ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
+          ch.inventory = [...(ch.inventory ?? []), ...(perMemberLoot[ch.id] ?? []).map((i) => ({ itemId: i.itemId, quantity: i.quantity }))];
+          await store.saveCharacter(ch);
+        }
+        if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
+      }
       await store.saveCommissionReport({
         id: `report_${row.id}`,
         missionSessionId: row.id,
@@ -348,6 +408,7 @@ export class GameRoom {
         reportJson: JSON.stringify(report),
         createdAt: new Date().toISOString()
       });
+      await store.resetPartyAfterMission(party.id);
     }
 
     const payload = {

@@ -80,4 +80,17 @@ describe('TickScheduler Domain Integration (Slice A5)', () => {
     expect(new Date(session.restUntil!).getTime()).toBeGreaterThan(Date.now() + 1000 * 60 * 60);
     expect(session.logs.some(l => l.includes('[休養]'))).toBe(true);
   });
+
+  it('dispatches work for gathering pool and returns personalScores.hpLost', () => {
+    const session = TickScheduler.createMissionSession('party_test_01', '迷霧沙原', 3);
+    session.pool.getEnemies().forEach(e => session.pool.removeToken(e.id));
+    session.pool.addToken({ id: 'res_1', category: 'entity', subType: 'revealed_resource', name: '鐵礦脈', hp: 10 });
+    session.pool.addToken({ id: 'en_1', category: 'entity', subType: 'enemy_initiative', name: '沙蟲', hp: 100, attackPower: 15 });
+
+    const party = db.parties.get('party_test_01')!;
+    const result = TickScheduler.advanceTickWithData(session, party, db.characters);
+
+    expect(result.settlementTokens.diligence).toBeGreaterThan(0);
+    expect((result as any).personalScores['char_leader'].hpLost).toBe(15);
+  });
 });

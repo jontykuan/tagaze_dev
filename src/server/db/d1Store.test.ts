@@ -1035,4 +1035,80 @@ describe('D1Store', () => {
     expect((await store.getPartyById('party_min_3'))?.rule.maxMembers).toBe(3);
     expect((await store.getPartySettings('party_min_3')).maxMembers).toBe(3);
   });
+
+  it('resetPartyAfterMission clears in_mission, commissionId, isReady, and member ready flags', async () => {
+    const nowIso = new Date().toISOString();
+    await store.createParty(
+      {
+        id: 'party_reset_1',
+        leaderId: 'char_reset_1',
+        destination: '測試區域',
+        commissionId: 'CM40201',
+        status: 'in_mission',
+        rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 4, lootContract: 'leader_assign' },
+        members: [
+          { characterId: 'char_reset_1', name: '隊長', role: 'vanguard', isLeader: true, ready: true, readyDivisionVersion: 2, joinedAt: nowIso },
+          { characterId: 'char_reset_2', name: '隊員', role: 'scout', isLeader: false, ready: true, readyDivisionVersion: 2, joinedAt: nowIso }
+        ],
+        pendingApplicants: [],
+        createdAt: nowIso
+      } as never
+    );
+    sqlite.prepare('UPDATE "Party" SET "isReady" = 1, "lastMemberWaitStartedAt" = ? WHERE "id" = ?').run(nowIso, 'party_reset_1');
+
+    await store.resetPartyAfterMission('party_reset_1');
+
+    const party = await store.getPartyById('party_reset_1');
+    expect(party?.status).toBe('recruiting');
+    expect(party?.commissionId).toBeUndefined();
+    expect(party?.members[0].ready).toBeUndefined();
+    expect(party?.members[0].readyDivisionVersion).toBeUndefined();
+
+    const settings = await store.getPartySettings('party_reset_1');
+    expect(settings.isReady).toBe(false);
+    expect(settings.lastMemberWaitStartedAt).toBeNull();
+  });
+
+  it('updateCommissionReportData updates reportJson with pendingLeaderLoot', async () => {
+    const nowIso = new Date().toISOString();
+    await store.saveCommissionReport({
+      id: 'rep_1',
+      missionSessionId: 'ms_report_1',
+      partyId: 'party_1',
+      destination: '測試區域',
+      status: 'completed',
+      reportJson: JSON.stringify({
+        missionId: 'ms_report_1',
+        partyId: 'party_1',
+        destination: '測試區域',
+        status: 'completed',
+        maxTicks: 10,
+        completedTick: 10,
+        settlementMarkers: {},
+        ticks: [],
+        votes: [],
+        createdAt: nowIso
+      }),
+      createdAt: nowIso
+    });
+
+    await store.updateCommissionReportData('ms_report_1', {
+      missionId: 'ms_report_1',
+      partyId: 'party_1',
+      destination: '測試區域',
+      status: 'completed',
+      maxTicks: 10,
+      completedTick: 10,
+      settlementMarkers: {},
+      ticks: [],
+      votes: [],
+      pendingLeaderLoot: [{ itemId: 'IT10001', quantity: 2 }],
+      createdAt: nowIso
+    });
+
+    const row = await store.getCommissionReportByMission('ms_report_1');
+    expect(row).toBeDefined();
+    const parsed = JSON.parse(row!.reportJson);
+    expect(parsed.pendingLeaderLoot).toEqual([{ itemId: 'IT10001', quantity: 2 }]);
+  });
 });
