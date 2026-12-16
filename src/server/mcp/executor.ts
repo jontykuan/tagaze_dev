@@ -22,6 +22,7 @@ import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
 import { validateStoryAdvance, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 
 export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
   const t = target as any;
@@ -264,7 +265,12 @@ export async function executeMcpTool(
             if (v.allowed) {
               availableActions.push({ action: 'advance_story', target: act.id, label: act.title, purpose: act.summary });
             } else {
-              blockedActions.push({ action: 'advance_story', target: act.id, label: act.title, blockedBy: v.blockedBy });
+              blockedActions.push({
+                action: 'advance_story',
+                target: act.id,
+                label: act.title,
+                blockedBy: { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) }
+              });
             }
           }
         } catch {
@@ -833,7 +839,8 @@ export async function executeMcpTool(
           buildStoryGuardContext(target)
         );
         if (!v.allowed) {
-          return err(v.blockedBy.code, v.blockedBy.reason, { blockedBy: v.blockedBy });
+          const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
+          return err(blockedBy.code, blockedBy.reason, { blockedBy });
         }
         const completedActs = await store.markActCompleted(target.id, actId);
         if (actId === 'act_10000_05') {
@@ -855,15 +862,16 @@ export async function executeMcpTool(
         const nextAct = actIdx >= 0 && questPrefix
           ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => x.id.startsWith(`${questPrefix}_`))
           : undefined;
-        const nextActionHint = nextAct
+        const rawNextActionHint = nextAct
           ? (nextAct.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? nextAct.summary ?? null)
           : null;
+        const nextActionHint = rawNextActionHint ? resolveNarrativeText(rawNextActionHint) : null;
         return ok({
           success: true,
           actId,
           title: act.title,
           summary: act.summary,
-          lines: act.nodes.map((n) => ({ speaker: n.speaker, text: n.text })),
+          lines: act.nodes.map((n) => ({ speaker: n.speaker, text: resolveNarrativeText(n.text) })),
           choices: act.nodes.flatMap((n) => n.choices ?? []),
           nextActionHint,
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
