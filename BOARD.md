@@ -513,3 +513,16 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-27（中）equip_skill 不驗證已學技能，SK99999 可裝備成功。
 - PT-28（低）第二張委託 session.destination 殘留前一張委託 ID（CM40201）。
 - PT-29（低）tick log 技能顯示 ID 非名稱；choices 全程為空；game_look 仍為狀態面板。
+
+### PT-26/27 重跑紀錄（2026-12-16，荷姆子代理，`41f5f7e`）
+
+經過：全新 D1、純 MCP，2 名角色跑主線＋1 張委託。詳細紀錄：荷姆本機 dnd-retest-41f5f7e.md。
+
+發現：
+- PT-26：equip_gear WP01001 成功，itemIds 雙裝 [WP01001, AR04001] 成功；鎖轉訓練場 FACILITY_MISMATCH，前往與樂美對話後 act_10000_03 完成。主線 00→03 每步 hint/unlockAction 正確。
+- PT-27：equip_skill SK99999 回 `SKILL_NOT_LEARNED`「尚未習得技能 SK99999。」；已學 SK10102 裝備成功（slot 1）。
+- 委託 CM40201 組隊（邀請→accept）4 tick 結算，兩人 Lv.1→2、silver 500→800，與上一輪一致。
+
+問題：
+- PT-30（高）act_10000_04 技能鎖死鎖：裝滿 4 個已學技能（slot 1–4）並再與樂美對話，仍回 EVENT_LOCK_UNMET「請前往 [選單] -> [技能] 裝備剛學會的戰術技能。」hint 指向已完成的動作；主線到不了 act_05，序章未結束，後續主線/支線未被行使。
+- PT-31（低）game_form_party 傳 partyId/action 不續用既有隊伍、每次新建；members 用 role 欄位被忽略（需 position），邀請位置默認 vanguard，與 fitSummary 斥候缺口不符。
