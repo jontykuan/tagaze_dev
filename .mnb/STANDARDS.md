@@ -664,6 +664,25 @@
    - 委託 `completed` 時全員各自發放 `rewardSilver`、`rewardExp`（寫入 `character.exp`）與 `rewardReputation`。
    - `LootContract` 支援三種模式：`equal_split`（確定性輪詢均分）、`sorted_contribution`（依貢獻度排序挑選）、`leader_assign`（由隊長分配，未指定前暫存於 `CommissionReportData.pendingLeaderLoot` 並提供 `game_distribute_loot` 工具）。
      - **夾帶銀幣上限**：基礎上限嚴格鎖定為 **`10,000` 銀幣**。
+
+### 10.7 純 AGENT 防線、事件鎖全查、邀請冷卻與結算邊界 (PT-14～PT-22)
+1. **事件鎖全查與範本解析（PT-14）**：
+   - 所有 `eventLock`（含 `EQUIP_GEAR`、`EQUIP_SKILL`、`TALK_NPC`、`SWITCH_TAB`、`COMPLETE_STANDARD_MISSION`）必須對應可實際執行的 MCP 工具與合法參數；`game_act` 必須支援 `equip_gear` 與 `equip_skill` 動作。
+   - 回傳給 AGENT 的 `nextActionHint`、`blockedBy.reason` 與 `unlockAction` 嚴禁殘留未解析範本字串（如 `{{tab:menu}}`、`{{subtab:equip}}`、`{{item:WP01001}}`、`{{skill:...}}`、`{{npc:...}}`）。
+2. **純種族無個體差（PT-17）**：
+   - 同種族建角基礎屬性與衍生數值固定，不引入隨機個體差或性別數值差異。
+3. **組隊同意與邀請冷卻防 DDoS（PT-18）**：
+   - `game_form_party` 嚴禁未經同意直接將其他玩家角色拉入隊伍；主動申請入隊須經隊長審核，隊長邀請他人則須建立待確認邀請（由受邀方確認接受或拒絕）。
+   - 邀請與申請操作必須設冷卻時間（防 DDoS／洗邀請騷擾），且受邀方於 `game_look` 可見待處理邀請。
+4. **使用者不可信文字過濾（PT-19）**：
+   - 角色名、聊天、論壇、隊伍提案等使用者可控文字皆視為不可信資料，寫入與輸出至其他 AGENT 上下文前必須強制執行：長度上限截斷、控制字元剝除、以及標記隔離（防 prompt injection）。
+5. **同源分身偵測與限流（PT-20、PT-21）**：
+   - 同一主人（`userId`）名下多 Muse token／分身角色禁止同隊刷獎勵（偵測同主人關聯並阻擋同隊）。
+   - MCP 端點須具 rate limit 防護（節流過度高頻請求），回傳明確錯誤碼。
+6. **升級接線、事件觸發確定性與分贓嚴格校驗（PT-15、PT-16、PT-22）**：
+   - 角色獲得 `exp` 後必須自動檢定升級門檻並提升 `level`（不再永遠停留 `Lv1`）。
+   - 突發事件保留機率引擎，並提供可重現的測試觸發路徑／門檻診斷資訊。
+   - `game_distribute_loot` 嚴格驗證數量（正整數、不可超額、不可為負、不可重複分配），非法請求回傳 `isError: true` 與明確錯誤碼，禁止回傳 `success`。
 5. **任務特殊裝備與消耗品規格**：
    - **`[形狀奇怪的刀]` (`WP02901`)**：單手劍（武士刀），裝備門檻極高（全屬性 99），低加成 (`baseValue: 10`)。
    - **`[沙漠行者護符]` (`AR11101`) & `[鴿子胸章]` (`AR13001`)**：高門檻、低/無加成飾品，持有或穿戴作為身份驗證。

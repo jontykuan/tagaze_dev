@@ -879,34 +879,42 @@ flowchart LR
 
 ---
 
-## 12. Muse MCP 敘事驗證與 Workers/DO 委託結算拓撲 (PT-01～PT-10)
+## 12. Muse MCP 敘事驗證、純 AGENT 防線與 Workers/DO 委託結算拓撲 (PT-01～PT-22)
 
 ```mermaid
 flowchart LR
     subgraph MCP["MCP 入口 (src/server/mcp/executor.ts)"]
-        StoryTool["game_advance_story\n(先驗證後寫入 + 場景敘事)"]
+        RateGuard["rateLimiter\n(高頻請求節流)"]
+        Sanitizer["textSanitizer\n(長度上限/控制字元/防注入)"]
+        StoryTool["game_advance_story & game_act\n(先驗證後寫入 + equip_gear/skill + 範本解析)"]
+        PartyTool["game_form_party / invite / respond\n(邀請制 + 冷卻 + 同主人分身偵測)"]
         AffordTool["game_get_affordances\n(動態合法行動 + blockedBy)"]
-        LootTool["game_distribute_loot\n(leader_assign 隊長分配)"]
+        LootTool["game_distribute_loot\n(嚴格數量校驗 + 禁止重複分配)"]
     end
 
     subgraph Domain["領域層 (src/domain/)"]
         StoryGate["storyPrerequisiteGuard\n(章節順序 / eventLock / 設施位置)"]
         MissionGate["missionThresholdGuard\n(minMembers / 崗位覆蓋 / 就緒)"]
-        DerivedStats["calculateDerivedStats\n(min <= max 傷害不變量)"]
+        DerivedStats["calculateDerivedStats\n(min <= max 傷害不變量 / 無個體差)"]
+        LevelUp["levelUpEvaluator\n(exp 累積自動升級)"]
         LootDist["lootDistributor\n(equal_split / sorted_contribution / leader_assign)"]
     end
 
     subgraph Runtime["執行與結算 (src/server/engine & do)"]
         Dispatch["missionDispatch.ts\n(phase spawnMatrix + maxTicks=sum(phases))"]
         Scheduler["tickScheduler.ts\n(work 行動派發 + attackPower)"]
-        Room["GameRoom DO (gameRoom.ts)\n(跨 phase 注入 + 獎勵發放 + Party 收尾)"]
+        Room["GameRoom DO (gameRoom.ts)\n(跨 phase 注入 + 獎勵與升級 + Party 收尾)"]
     end
 
+    RateGuard --> StoryTool
+    RateGuard --> PartyTool
+    Sanitizer --> PartyTool
     StoryTool --> StoryGate
     AffordTool --> StoryGate
     Dispatch --> MissionGate
     Dispatch --> Scheduler
     Scheduler --> Room
+    Room --> LevelUp
     Room --> LootDist
     LootTool --> LootDist
 ```
