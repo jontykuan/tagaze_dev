@@ -208,8 +208,9 @@ export function evaluateAtomicCondition(
         return false;
       }
       const completedIds = (ctx as { completedMissionIds?: string[] }).completedMissionIds ?? ctx.completedCommissions;
-      if (condition.commissionId && Array.isArray(completedIds)) {
-        if (!completedIds.includes(condition.commissionId)) return false;
+      const reqId = condition.commissionId || (condition as { targetKey?: string }).targetKey;
+      if (reqId && Array.isArray(completedIds)) {
+        if (!completedIds.includes(reqId)) return false;
       }
       return true;
     }

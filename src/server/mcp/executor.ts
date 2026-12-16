@@ -281,7 +281,7 @@ export async function executeMcpTool(
           { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
           { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
           { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
-          { action: 'visit_facility', target: 'item_shop', label: '前往道具店 (FC00105)', purpose: '購買藥水、補給與雜貨。' },
+          { action: 'visit_facility', target: 'FC00105', label: '前往道具店 (FC00105)', purpose: '購買藥水、補給與雜貨。' },
           { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
           { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
         ];

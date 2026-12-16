@@ -984,7 +984,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 1,
         speaker: '沙奈‧巴巴利',
         text: '勇敢的冒險者，感謝您前來。我們家族世代相傳的一條極東工法項鍊日前遭竊，據傳流入了地下黑市。',
-        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50010', promptText: '請前往 [上城區] -> [貴族宅邸] 拜訪 沙奈' }
+        eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50100', promptText: '請前往 [上城區] -> [貴族宅邸] 拜訪 沙奈' }
       },
       {
         nodeOrder: 2,
