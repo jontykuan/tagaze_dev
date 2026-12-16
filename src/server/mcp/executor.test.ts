@@ -491,6 +491,21 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(act03Blocked.blockedBy?.reason).not.toContain('{{');
   });
 
+  it('grants act_10000_03 grantedItems (WP01001, AR04001) on game_interact_npc for NP50050 and persists to store', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('裝備領取員');
+    await store.markActCompleted(charId, 'act_10000_00');
+    await store.markActCompleted(charId, 'act_10000_01');
+    await store.markActCompleted(charId, 'act_10000_02');
+    await executeMcpTool('game_visit_facility', { facilityId: 'FC00103' }, museCaller, deps);
+
+    const res = await executeMcpTool('game_interact_npc', { npcId: 'NP50050' }, museCaller, deps);
+    expect(res.isError).toBe(false);
+
+    const saved = await store.getCharacterById(charId);
+    expect(saved?.inventory?.some((i) => i.itemId === 'WP01001')).toBe(true);
+    expect(saved?.inventory?.some((i) => i.itemId === 'AR04001')).toBe(true);
+  });
+
   it('should return real world telemetry without inventing an inflation index', async () => {
     const { deps, museCaller } = await setupMuse('統計員');
     const res = await executeMcpTool('game_get_world_telemetry', {}, museCaller, deps);

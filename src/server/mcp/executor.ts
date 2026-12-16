@@ -199,6 +199,18 @@ function regionNameOf(regionId: string): string {
  * 同一條路）或回明確錯誤。絕不回假成功：沒有真實操作可接的工具回
  * NOT_IMPLEMENTED 並寫明缺口。
  */
+function grantActItems(target: StoredCharacter, act: { nodes?: Array<{ grantedItems?: string[] }> }): boolean {
+  const inv = (target.inventory ??= []);
+  let changed = false;
+  for (const itemId of (act.nodes ?? []).flatMap((n) => n.grantedItems ?? [])) {
+    if (!inv.some((i) => i.itemId === itemId)) {
+      inv.push({ itemId, quantity: 1 });
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export async function executeMcpTool(
   name: string,
   args: any,
@@ -429,6 +441,14 @@ export async function executeMcpTool(
           (f.npcs ?? []).some((n) => n.id === npc.id || n.name === npc.name)
         );
         (target as any).visitedNpcs = { ...((target as any).visitedNpcs ?? {}), [npc.id]: true };
+        const completed = await store.getCompletedActs(target.id);
+        const latestIdx = SEEDED_QUEST_ACTS.findLastIndex((x) => completed.includes(x.id));
+        const latestAct = latestIdx >= 0 ? SEEDED_QUEST_ACTS[latestIdx] : undefined;
+        const nextActForNpc = latestIdx >= 0 ? SEEDED_QUEST_ACTS[latestIdx + 1] : undefined;
+        const lockMatch = latestAct?.nodes.some(
+          (n) => n.eventLock?.condition?.npcId === npc.id || n.eventLock?.condition?.numericNpcId === npc.numericId
+        );
+        if (lockMatch && nextActForNpc) grantActItems(target, nextActForNpc);
         await store.saveCharacter(target);
         return ok({
           success: true,
@@ -864,6 +884,7 @@ export async function executeMcpTool(
           return err(blockedBy.code, blockedBy.reason, { blockedBy });
         }
         const completedActs = await store.markActCompleted(target.id, actId);
+        if (grantActItems(target, act)) await store.saveCharacter(target);
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
         }
