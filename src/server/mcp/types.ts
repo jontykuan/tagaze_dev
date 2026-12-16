@@ -103,6 +103,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       properties: {
         actId: { type: 'string' },
         choiceIndex: { type: 'number' },
+        actionValue: { type: 'string', description: '選擇劇情選項之 actionValue（如 SK10101）' },
         npcId: { type: 'string' },
         characterId: { type: 'string' }
       },

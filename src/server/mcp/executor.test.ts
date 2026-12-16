@@ -1360,4 +1360,63 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(acceptedParty.members.some((m: { characterId: string }) => m.characterId === c2Id)).toBe(true);
     expect(acceptedParty.pendingInvites ?? []).toHaveLength(0);
   });
+
+  it('creates character with empty skills, exposes act_10000_04 choices, learns SK10101, equips, and unlocks act_10000_04', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('序章學技能');
+    const created = await store.getCharacterById(charId);
+    expect(created?.skills).toEqual({});
+    expect(created?.learnedSkills).toEqual([]);
+
+    for (const actId of ['act_10000_00', 'act_10000_01', 'act_10000_02', 'act_10000_03']) {
+      await store.markActCompleted(charId, actId);
+    }
+
+    const blockedRes = await executeMcpTool('game_advance_story', { actId: 'act_10000_04' }, museCaller, deps);
+    expect(blockedRes.isError).toBe(true);
+    const blockedParsed = parseResult(blockedRes);
+    expect(blockedParsed.error).toBe('EVENT_LOCK_UNMET');
+    expect(blockedParsed.choices?.map((c: { actionValue: string }) => c.actionValue)).toEqual(['SK10101', 'SK10401']);
+
+    const learnRes = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10000_04', actionValue: 'SK10101' },
+      museCaller,
+      deps
+    );
+    expect(learnRes.isError).toBe(false);
+    const learnParsed = parseResult(learnRes);
+    expect(learnParsed.choiceApplied).toBe('SK10101');
+    expect(learnParsed.learnedSkills).toContain('SK10101');
+
+    const equipRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK10101' },
+      museCaller,
+      deps
+    );
+    expect(equipRes.isError).toBe(false);
+
+    const ch = await store.getCharacterById(charId);
+    if (ch) {
+      (ch as unknown as { completedMissionsCount: number }).completedMissionsCount = 1;
+      await store.saveCharacter(ch);
+    }
+    const doneRes = await executeMcpTool('game_advance_story', { actId: 'act_10000_04' }, museCaller, deps);
+    expect(doneRes.isError).toBe(false);
+    expect(parseResult(doneRes).completedActs).toContain('act_10000_04');
+  });
+
+  it('applies non-prologue actionValue choices (ql20116_stance_restoration) via game_advance_story', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('立場選擇者');
+    await store.markActCompleted(charId, 'act_10116_02');
+    const res = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10116_03', actionValue: 'ql20116_stance_restoration' },
+      museCaller,
+      deps
+    );
+    expect(res.isError).toBe(false);
+    const updated = await store.getCharacterById(charId);
+    expect((updated?.flags as Record<string, unknown>)?.stance_ql20116).toBe('RESTORATION');
+  });
 });

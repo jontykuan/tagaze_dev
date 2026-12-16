@@ -22,7 +22,8 @@ import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
-import { validateStoryAdvance, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+import { validateStoryAdvance, validateStoryOrderAndChoice, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+import { executeStoryChoice } from '../../domain/story/storyChoiceExecutor';
 import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
 import type { RateLimiter } from '../../domain/security/rateLimiter';
@@ -872,16 +873,85 @@ export async function executeMcpTool(
           return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
         }
         const completedBefore = await store.getCompletedActs(target.id);
-        const v = validateStoryAdvance(
-          act,
-          SEEDED_QUEST_ACTS,
-          completedBefore,
-          a.choiceIndex as number | undefined,
-          buildStoryGuardContext(target)
-        );
-        if (!v.allowed) {
-          const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
-          return err(blockedBy.code, blockedBy.reason, { blockedBy });
+        const actChoices = act.nodes.flatMap((n) => n.choices ?? []).map((c) => ({
+          ...c,
+          label: resolveNarrativeText(c.label)
+        }));
+        let selectedActionValue: string | undefined;
+        if (typeof a.actionValue === 'string' && a.actionValue.length > 0) {
+          const matched = actChoices.find((c) => c.actionValue === a.actionValue);
+          if (!matched) {
+            return err('INVALID_CHOICE', `找不到劇情選項 "${a.actionValue}"。`, { choices: actChoices });
+          }
+          selectedActionValue = matched.actionValue;
+        } else if (a.choiceIndex !== undefined && actChoices.length > 0) {
+          const idx = a.choiceIndex as number;
+          if (Number.isInteger(idx) && idx >= 0 && idx < actChoices.length) {
+            selectedActionValue = actChoices[idx].actionValue;
+          }
+        }
+
+        if (selectedActionValue) {
+          const order = validateStoryOrderAndChoice(act, SEEDED_QUEST_ACTS, completedBefore, undefined);
+          if (!order.allowed) {
+            const blockedBy = { ...order.blockedBy, reason: resolveNarrativeText(order.blockedBy.reason) };
+            return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
+          }
+          const choiceRes = executeStoryChoice(selectedActionValue, target, {
+            currentActId: actId,
+            completedActs: [...completedBefore],
+            currentNodeIndex: (target as unknown as { currentStoryNodeIndex?: number }).currentStoryNodeIndex ?? 0
+          });
+          if (!choiceRes.applied) {
+            return err('CHOICE_PRECONDITION_UNMET', choiceRes.error || choiceRes.message, { choices: actChoices });
+          }
+          if (choiceRes.nextActId) {
+            (target as unknown as Record<string, unknown>).currentStoryActId = choiceRes.nextActId;
+          }
+          if (choiceRes.nextNodeIndex !== undefined) {
+            (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceRes.nextNodeIndex;
+          }
+          await store.saveCharacter(target);
+          for (const cid of choiceRes.completedActIds ?? []) {
+            await store.markActCompleted(target.id, cid);
+          }
+          if (choiceRes.sendMailId) {
+            await store.sendMailToCharacter(target.id, choiceRes.sendMailId);
+          }
+          const completedAfterChoice = await store.getCompletedActs(target.id);
+          const vAfter = validateStoryAdvance(
+            act,
+            SEEDED_QUEST_ACTS,
+            completedAfterChoice,
+            undefined,
+            buildStoryGuardContext(target)
+          );
+          if (!vAfter.allowed) {
+            const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
+            return ok({
+              success: true,
+              actId,
+              choiceApplied: selectedActionValue,
+              message: choiceRes.message,
+              actCompleted: false,
+              learnedSkills: target.learnedSkills ?? [],
+              choices: actChoices,
+              blockedBy,
+              nextActionHint: blockedBy.reason
+            });
+          }
+        } else {
+          const v = validateStoryAdvance(
+            act,
+            SEEDED_QUEST_ACTS,
+            completedBefore,
+            a.choiceIndex as number | undefined,
+            buildStoryGuardContext(target)
+          );
+          if (!v.allowed) {
+            const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
+            return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
+          }
         }
         const completedActs = await store.markActCompleted(target.id, actId);
         if (grantActItems(target, act)) await store.saveCharacter(target);
@@ -914,8 +984,9 @@ export async function executeMcpTool(
           title: act.title,
           summary: act.summary,
           lines: act.nodes.map((n) => ({ speaker: n.speaker, text: resolveNarrativeText(n.text) })),
-          choices: act.nodes.flatMap((n) => n.choices ?? []),
+          choices: actChoices,
           nextActionHint,
+          ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
           completedActs
         });
