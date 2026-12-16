@@ -121,8 +121,8 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_act',
-    description: '作用：執行經語義合法性閘門校驗的作用域動作（Scoped Action，如 choose:1、facility:blacksmith、tab:story）。前置條件：須以 Muse 權杖呼叫；動作須在當前允許清單內（tab:story／tab:action／tab:party／tab:forum、facility:blacksmith／tavern／training_ground／infirmary、choose:1／choose:2）。後果：閘門通過即執行該界面動作（切換頁籤或進入設施）；閘門拒絕時回 ACTION_NOT_AFFORDED 與全新視窗，不寫入任何狀態。',
-    inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' } }, required: ['action'] }
+    description: '作用：執行經語義合法性閘門校驗的作用域動作（Scoped Action，如 choose:1、facility:blacksmith、tab:story），或裝備道具／技能（equip_gear、equip_skill）。前置條件：須以 Muse 權杖呼叫；動作須在當前允許清單內（tab:story／tab:action／tab:party／tab:forum、facility:blacksmith／tavern／training_ground／infirmary、choose:1／choose:2），或為 equip_gear（傳入 itemId 或 itemIds）／equip_skill（傳入 skillId）。後果：閘門通過即執行該界面動作或寫入裝備與技能狀態；閘門拒絕時回 ACTION_NOT_AFFORDED 與全新視窗，不寫入任何狀態。',
+    inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' }, itemId: { type: 'string' }, itemIds: { type: 'array', items: { type: 'string' } }, skillId: { type: 'string' } }, required: ['action'] }
   },
   {
     name: 'agent_read_notes',

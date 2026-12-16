@@ -1031,6 +1031,28 @@ export async function executeMcpTool(
         if (target && target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色執行動作。');
         }
+        if (action === 'equip_gear') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
+          if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
+          const inv = target.inventory ?? [];
+          const missing = ids.find((id) => !inv.includes(id));
+          if (missing) return err('ITEM_NOT_OWNED', `背包中沒有道具 ${missing}。`);
+          target.equippedItems = [...new Set([...(target.equippedItems ?? []), ...ids])];
+          await store.saveCharacter(target);
+          return ok({ success: true, action, equippedItems: target.equippedItems });
+        }
+        if (action === 'equip_skill') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const skillId = a.skillId as string | undefined;
+          if (!skillId) return err('INVALID_ARGS', 'skillId 為必填。');
+          const skills = target.equippedSkills ?? [];
+          if (!skills.some((s) => s.skillId === skillId)) {
+            target.equippedSkills = [...skills, { slot: skills.length + 1, skillId }];
+            await store.saveCharacter(target);
+          }
+          return ok({ success: true, action, equippedSkills: target.equippedSkills });
+        }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);
         if (!gateRes.allowed) {
           const freshViewport = formatCompressedViewport({

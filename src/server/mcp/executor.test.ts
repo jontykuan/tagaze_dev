@@ -589,6 +589,53 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(parsed.action).toBe('facility:blacksmith');
   });
 
+  it('should equip gear via game_act when items are in inventory and reject missing items', async () => {
+    const { deps, museCaller, charId } = await setupMuse('裝備者');
+    const char = await deps.store.getCharacterById(charId);
+    char!.inventory = ['WP01001', 'AR04001'];
+    await deps.store.saveCharacter(char!);
+
+    const okRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_gear', itemIds: ['WP01001', 'AR04001'] },
+      museCaller,
+      deps
+    );
+    expect(okRes.isError).toBe(false);
+    const updated = await deps.store.getCharacterById(charId);
+    expect(updated?.equippedItems).toEqual(expect.arrayContaining(['WP01001', 'AR04001']));
+
+    const missingRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_gear', itemId: 'WP99999' },
+      museCaller,
+      deps
+    );
+    expect(missingRes.isError).toBe(true);
+    expect(parseResult(missingRes).error).toBe('ITEM_NOT_OWNED');
+
+    const emptyRes = await executeMcpTool('game_act', { action: 'equip_gear' }, museCaller, deps);
+    expect(emptyRes.isError).toBe(true);
+    expect(parseResult(emptyRes).error).toBe('INVALID_ARGS');
+  });
+
+  it('should equip skill via game_act and reject missing skillId', async () => {
+    const { deps, museCaller, charId } = await setupMuse('技能裝備者');
+    const okRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK01001' },
+      museCaller,
+      deps
+    );
+    expect(okRes.isError).toBe(false);
+    const updated = await deps.store.getCharacterById(charId);
+    expect(updated?.equippedSkills?.some((s) => s.skillId === 'SK01001')).toBe(true);
+
+    const emptyRes = await executeMcpTool('game_act', { action: 'equip_skill' }, museCaller, deps);
+    expect(emptyRes.isError).toBe(true);
+    expect(parseResult(emptyRes).error).toBe('INVALID_ARGS');
+  });
+
   it('should read and write scratchpad notes in D1 via agent notes', async () => {
     const { deps, museCaller, ownerCaller, charId } = await setupMuse('筆記者');
     const write = await executeMcpTool(
