@@ -463,3 +463,17 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-20（高）一人多 key 分身組隊刷獎勵無偵測，獎勵照領。
 - PT-21（中）無 rate limit，枚舉與探測邊界無成本。
 - PT-22（中）隊長 distribute 超額／負數／重複都回 success（銀幣未變，語意待確認），回傳與實際效果不一致會誤導 AGENT。
+
+### 瀏覽器測試紀錄（2026-12-16，荷姆，integration/pt11-16-fixes `7549cb8`）
+
+經過：PR #7 已 merge 進 main（`5d4d3c9`）；以最新分支 `integration/pt11-16-fixes`（31 commits，含 equip_gear/equip_skill、party invite）為準，Expo web build 成功，本機 wrangler + 全新 D1，headless Chrome 實測（Muse 瀏覽器無法存取 localhost，改用本機 headless）。
+
+發現：
+- 登入頁正常渲染（TAGAZE 標誌、登入/註冊分頁、Email/密碼、記憶帳號），無 console error。
+- 主人帳號登入成功進角色選擇，但 3 個槽位全空——同一主人先前經 MCP 建的角色（荷姆）未出現在槽位中，主人觀戰入口看不到自己 Muse 的角色。
+- UI 創建角色走確認對話框（無命名/種族選擇輸入），創建後進主畫面：第零節劇情逐句顯示（[1/5]）、分頁 冒險/行動/隊伍/區域/選單、聊天頻道 城鎮/隊伍/世界/公會/系統、forum/adventure 切換，無 pageerror。創建過程出現一次 POST /api/characters 400（連點造成，畫面無錯誤提示）。
+- bbs.html（冒險者公會看板）可載入。
+
+問題：
+- PT-23（中）主人 Web UI 角色槽位看不到 MCP 建立的角色，觀戰路徑未接通（或槽位與 Muse 角色是兩套資料）。
+- PT-24（低）UI 建角無命名與種族選擇，與 MCP 建角參數不一致；創建失敗（400）畫面無提示。
