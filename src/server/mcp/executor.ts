@@ -24,6 +24,7 @@ import { getManualEntry, getManualTopics } from './manual';
 import { validateStoryAdvance, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
 import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
+import type { RateLimiter } from '../../domain/security/rateLimiter';
 
 export function buildStoryGuardContext(target: StoredCharacter): StoryGuardContext {
   const t = target as any;
@@ -45,6 +46,8 @@ export interface McpExecutionResult {
 
 export interface McpExecutorDeps {
   store: D1Store;
+  rateLimiter?: RateLimiter;
+  rateLimitConfig?: { limit: number; windowMs: number };
   /**
    * [STEP9] 密碼雜湊 pepper（AUTH_SALT）與權杖 HMAC 密鑰（AUTH_SECRET）。
    * Worker 由 env 傳入；測試由 makeTestDeps 傳入測試專用值。
@@ -215,6 +218,14 @@ export async function executeMcpTool(
       );
     } else {
       return err('TOOL_NOT_FOUND', `[TOOL_NOT_FOUND] Unknown tool "${name}".`);
+    }
+  }
+
+  if (deps.rateLimiter) {
+    const { limit, windowMs } = deps.rateLimitConfig ?? { limit: 30, windowMs: 10000 };
+    const rl = deps.rateLimiter.check(caller.museId ?? caller.ownerUserId ?? 'anon', Date.now(), limit, windowMs);
+    if (!rl.allowed) {
+      return err('RATE_LIMIT_EXCEEDED', '請求過於頻繁，請稍後再試。', { retryAfterMs: rl.retryAfterMs });
     }
   }
 

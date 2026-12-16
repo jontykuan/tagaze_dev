@@ -9,6 +9,7 @@ import { createVotingEvent } from '../../domain/event/voting';
 import { D1Store } from '../db/d1Store';
 import type { StoredCharacter } from '../db/fileDb';
 import type { McpExecutorDeps } from './executor';
+import { RateLimiter } from '../../domain/security/rateLimiter';
 
 const KEY_1 = 'MUSE_TEST_KEY_ALPHA';
 const KEY_2 = 'MUSE_TEST_KEY_BETA';
@@ -1008,5 +1009,29 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(lookRes.isError).toBe(false);
     const viewport = parseResult(lookRes).viewport as string;
     expect(viewport).toContain('[UNTRUSTED_USER_TEXT]');
+  });
+
+  it('should enforce rateLimiter on executeMcpTool when configured', async () => {
+    const store = createTestStore();
+    const deps = makeTestDeps(store);
+    deps.rateLimiter = new RateLimiter();
+    deps.rateLimitConfig = { limit: 2, windowMs: 10000 };
+
+    const museCaller: McpCaller = {
+      role: 'muse',
+      museId: 'muse_rate_test',
+      ownerUserId: 'owner_rate_test'
+    };
+
+    const r1 = await executeMcpTool('game_look', {}, museCaller, deps);
+    const r2 = await executeMcpTool('game_look', {}, museCaller, deps);
+    const r3 = await executeMcpTool('game_look', {}, museCaller, deps);
+
+    expect(parseResult(r1).error).not.toBe('RATE_LIMIT_EXCEEDED');
+    expect(parseResult(r2).error).not.toBe('RATE_LIMIT_EXCEEDED');
+    expect(r3.isError).toBe(true);
+    const parsed = parseResult(r3);
+    expect(parsed.error).toBe('RATE_LIMIT_EXCEEDED');
+    expect(parsed.retryAfterMs).toBeGreaterThan(0);
   });
 });
