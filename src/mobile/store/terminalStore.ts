@@ -240,6 +240,9 @@ class TerminalStore {
           }
           this.saveToStorage();
         }
+        if (this.currentUser?.id) {
+          await this.loadUserCharactersFromServer(this.currentUser.id);
+        }
       } else {
         let errMsg = `創建角色失敗 (${res.status})`;
         try {

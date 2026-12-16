@@ -16,6 +16,9 @@ export const CharacterSelectScreen: React.FC = () => {
   useEffect(() => {
     // Refresh slots upon mounting
     terminalStore.refreshCharacterSlots();
+    if (terminalStore.currentUser?.id) {
+      terminalStore.loadUserCharactersFromServer(terminalStore.currentUser.id);
+    }
   }, []);
 
   useEffect(() => {
@@ -27,7 +30,7 @@ export const CharacterSelectScreen: React.FC = () => {
 
   const slots = terminalStore.characterSlots;
   const currentSlot: CharacterSlotData | null = slots[selectedSlotIndex] || null;
-  const isCharValid = (char: any) => Boolean(char && char.id && char.name && char.name !== '未知' && char.name !== '未知的冒險者' && char.race);
+  const isCharValid = (char: any) => Boolean(char && char.id && char.name && char.name !== '未知' && char.race);
   const isEmpty = !currentSlot || !isCharValid(currentSlot.character);
 
   const handleCreate = async () => {
