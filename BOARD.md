@@ -663,3 +663,14 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 問題：
 - PT-55（中）foca_refund_knife_deposit 不可達：任何 choices 未出現，與佛卡對話無選項/服務，傳該 actionValue 皆 CHOICE_ALREADY_MADE，押金退款 MCP 無法取得。
 - PT-56（低）已裝備 WP01001 可直接賣出，回傳未顯示裝備狀態處置。
+
+### 退款/防賣重跑紀錄（2026-12-17，荷姆子代理，`97ba80c`）
+
+經過：全新 D1、純 MCP，序章＋支線押金＋佛卡對話＋道具店。詳細紀錄：荷姆本機 dnd-retest-97ba80c.md。
+
+發現：
+- PT-55 退款：付押金前與未付押金角色 services=[]；付 2,000 後 services 顯示歸還領回 2,000；退款 silver 600→2,600、WP02901 扣除、flags paid=False/refunded=True；重複退款與未付押金退款皆 REFUND_PRECONDITION_UNMET。
+- PT-56 防賣：已裝備 WP01001、AR04001 賣出皆 ITEM_EQUIPPED，inventory/silver 不變。
+
+問題：
+- PT-57（低）MCP 無卸下裝備操作：unequip_gear/unequip/remove_gear 皆 ACTION_NOT_AFFORDED，已裝備道具除換裝外無法卸下/出售。
