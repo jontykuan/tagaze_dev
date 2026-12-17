@@ -802,3 +802,11 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-89（中）總額平分無加成未標示，2 人高報酬委託每人收益 12 倍於 6 人序章委託。
 - PT-90（低）viewport ACTIONS 固定、choose 無標籤、回傳截斷。
 - PT-91（低）NPC 通用台詞、敘事地點錯位、manual 無操作教學。
+
+### 開服模擬第四輪紀錄（2026-12-17，荷姆協調者＋6 玩家，`91b21c0`）
+
+經過：同六種玩家。詳細：荷姆本機 open4-summary.md、open4-player-1~6.md。模擬限制：helper 輸出截斷約 8KB。
+結果：序章 6/6 連續兩輪；衝主線綠洲+森林全完卡晨星淚；quickstart 6 人皆讀到且幫助大；公告/owners_chat 權限守住；合作報酬標示清楚結算吻合；viewport ACTIONS 有動態但不隨設施/NPC/論壇變化。
+發現：綠洲線門檻仍未生效（跑圖對話即完成）；菌菇 30 無進度顯示、每趟 x2 約 15 趟，3 人卡森林線；論壇子版 bug_report 被父版禁發連帶封死、recruit 直接發文 BOARD_NOT_FOUND；名稱邀請仍不支援。
+
+問題：PT-92 主線門檻未強制；PT-93 菌菇無進度/15 趟；PT-94 論壇子版權限不一致；PT-97 邀請不透明；PT-99 NPC services 脫節；PT-100 hint/suggestedCall 錯位；PT-95/96/98/101~104 viewport/quickstart 缺參數/ready/劇透攤開/狀態不一致/戰利品不透明/敘事獎勵未入帳（詳見 summary）。
