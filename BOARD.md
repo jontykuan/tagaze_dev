@@ -721,3 +721,17 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-63（低）03b 敘事 +50,000 銀幣未入帳。
 - PT-64（低）論壇 title 未包裝、content 無閉合標籤。
 - PT-65（低）10020_03 提示訓練場找巴尼，設施 NPC 清單無巴尼。
+
+### PT-59~65 重跑紀錄（2026-12-17，荷姆子代理，`259a710`）
+
+經過：全新 D1、純 MCP，三人序章→主線 03a/03b。詳細紀錄：荷姆本機 dnd-retest-259a710.md。
+
+發現：
+- PT-59/62：跨章 nextActId 正確接續、無提前 chapterEnd；03a/03b chapterEnd=true 不指互斥分支。
+- PT-61：CM40217 三人菌菇各 +2（含隊長），集滿 30 刷 13 次（上輪 60 次）。
+- PT-63：03b +50,000 銀、聲望 +10 實際入帳。
+- PT-64：title/content 皆 UNTRUSTED 前綴。PT-65：訓練場 npcs 含巴尼。
+
+問題：
+- PT-66（中）PT-60 修復實機無效：委託進行中 game_look 從未回 pendingVotingEvents、無 game_vote（CM40218×18 場對照 DB 事件 voting 期間仍無）；疑 executor findPartyForCharacter 只查 recruiting 隊伍，in_mission 查不到。
+- PT-67（低）論壇包裝無閉合標籤（IRC 有），script 原樣保留於包裝內。
