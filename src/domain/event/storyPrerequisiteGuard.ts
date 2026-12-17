@@ -143,12 +143,18 @@ export function validateStoryAdvance(
                     : { tool: 'game_form_party', args: { commissionId: commId } };
             } else if (ev.lockType === 'HAVE_ITEM_QTY' || ev.lockType === 'HOLD_ITEM') {
                 const itemId = cond.itemId;
+                const reqQty = cond.minQty || cond.itemQuantity || cond.requiredCount || 1;
+                const curQty = (ctx.inventory ?? []).reduce((sum: number, e: any) => {
+                    const eid = typeof e === 'string' ? e : (e?.itemId ?? e?.id);
+                    return eid === itemId ? sum + (typeof e === 'string' ? 1 : (e?.quantity ?? 1)) : sum;
+                }, 0);
+                extraHint = `（目前進度：${curQty}/${reqQty}）`;
                 if (itemId === 'MT21006') {
                     suggestedCall = { tool: 'game_form_party', args: { commissionId: 'CM40217' } };
-                    extraHint = '（可組隊承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇）';
+                    extraHint += '（可組隊承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇）';
                 } else if (itemId === 'MT21004') {
                     suggestedCall = { tool: 'game_form_party', args: { commissionId: 'CM40218' } };
-                    extraHint = '（可組隊承接森林採集委託 CM40218 取得晨星淚）';
+                    extraHint += '（可組隊承接森林採集委託 CM40218 取得晨星淚）';
                 }
             }
             return {

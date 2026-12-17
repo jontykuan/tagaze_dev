@@ -728,12 +728,24 @@ export async function executeMcpTool(
         if (!boardId || !rawTitle || !rawContent) {
           return err('INVALID_ARGS', 'boardId, title, and content are required.');
         }
-        const forbiddenBoards = new Set(['owners_chat', 'announcements', 'sys_announcement']);
-        if (forbiddenBoards.has(boardId) || (subBoardId && forbiddenBoards.has(subBoardId))) {
+        let resolvedBoard = deps.boards.find((b) => b.id === boardId);
+        let resolvedSubBoardId = subBoardId;
+        if (!resolvedBoard) {
+          const parent = deps.boards.find((b) => (b.subBoards ?? []).some((sb) => sb.id === boardId));
+          if (parent) {
+            resolvedBoard = parent;
+            resolvedSubBoardId = boardId;
+          }
+        }
+        const board = resolvedBoard;
+        if (!board) return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
+        const isAnnouncementReadOnly =
+          board.id === 'announcements' &&
+          resolvedSubBoardId !== 'bug_report' &&
+          resolvedSubBoardId !== 'wish_pool';
+        if (board.id === 'owners_chat' || resolvedSubBoardId === 'sys_announcement' || isAnnouncementReadOnly) {
           return err('PERMISSION_DENIED', `看板 "${boardId}" 禁止冒險者直接發文。`);
         }
-        const board = deps.boards.find((b) => b.id === boardId);
-        if (!board) return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
         let target: StoredCharacter;
         try {
           ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
@@ -751,8 +763,8 @@ export async function executeMcpTool(
         }
         const post = {
           id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          boardId,
-          subBoardId,
+          boardId: board.id,
+          subBoardId: resolvedSubBoardId,
           authorId: target.id,
           authorName: displayName(target),
           title: sanitizeUntrustedText(rawTitle, 120),
@@ -825,25 +837,30 @@ export async function executeMcpTool(
         const ownerA = (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId;
         for (const m of members) {
           if (!m.characterId || m.characterId === leaderId) continue;
-          const char = await store.getCharacterById(m.characterId);
+          let char = await store.getCharacterById(m.characterId);
+          if (!char) {
+            const allChars = await store.getAllCharacters();
+            char = allChars.find((c) => displayName(c) === m.characterId || c.playerName === m.characterId);
+          }
           if (!char) {
             failed.push({ characterId: m.characterId, reason: 'Character not found' });
             continue;
           }
+          if (char.id === leaderId) continue;
           const ownerB = (await store.getMusePairingByMuseId(char.userId))?.ownerUserId;
           if (ownerA && ownerB && ownerA === ownerB) {
             failed.push({ characterId: m.characterId, reason: 'SAME_OWNER_ALT_FORBIDDEN' });
             continue;
           }
-          const guard = canSendPartyInvite(current.pendingInvites ?? [], leaderId, m.characterId, Date.now());
+          const guard = canSendPartyInvite(current.pendingInvites ?? [], leaderId, char.id, Date.now());
           if (!guard.allowed) {
-            failed.push({ characterId: m.characterId, reason: guard.code ?? 'INVITE_COOLDOWN' });
+            failed.push({ characterId: char.id, reason: guard.code ?? 'INVITE_COOLDOWN' });
             continue;
           }
           const invite: PartyInvite = {
             partyId: current.id,
             inviterId: leaderId,
-            inviteeId: m.characterId,
+            inviteeId: char.id,
             position: (m.position as PartyRole | undefined) ?? 'vanguard',
             createdAt: new Date().toISOString()
           };

@@ -468,9 +468,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '請再完成 1 次沙漠委託，尋找商隊的進一步蹤跡！',
         eventLock: {
           id: 'lock_oasis02_desert_comm_2',
-          condition: { type: 'COMPLETE_STANDARD_MISSION' },
+          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40004' },
           target: { tabLink: 'party' },
-          promptText: '請前往 [{{tab:party}}] 再次完成 1 次沙漠委託向 泰納 回報。'
+          promptText: '請前往 [{{tab:party}}] 完成沙漠委託 CM40004 向 泰納 回報。'
         }
       },
       {
