@@ -610,3 +610,20 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-45（中）支線 a/b 分支未互斥，同一角色 08a→13a 與 08b→13b 全完成。
 - PT-46（中）道具店無 MCP 交易操作，act_10000_05「道具買賣」只能拜訪＋對話。
 - PT-47（高）act_10030_01 NOT_IN_PARTY：已在隊伍時擋下、unlockAction=game_look，且 MCP 無 leave/disband/quit party 操作，在隊角色無解。
+
+### PT-44~47 重跑紀錄（2026-12-17，荷姆子代理，`c56ff95`）
+
+經過：全新 D1、純 MCP，序章＋支線＋主線後段＋道具店。詳細紀錄：荷姆本機 dnd-retest-c56ff95.md。
+
+發現：
+- PT-47：act_10030_01 unlockAction 已改 game_leave_party；離隊可用（最後一人 disbanded、無隊回 NOT_IN_PARTY），離隊後推進成功、可重新組隊。
+- PT-45：選 a 後 08b~13b 全回 BRANCH_MUTUALLY_EXCLUSIVE，a 線完成。
+- PT-46：game_act buy_item 可用（itemId 必填、quantity 可傳、inventory 累加、ITEM_NOT_FOUND、INSUFFICIENT_SILVER 附數字）；無商品清單取得方式，sell 不存在。
+- 推進上限：序章 00→06、支線 01→13a、act_10010_01→06、act_10020_01→07、act_10030_01→02 完成，03 ACT_NOT_FOUND 內容到此。
+
+問題：
+- PT-48（高）buy_item 無目錄/價格表/地點限制：任何存在道具一律 50 銀幣/件、在酒館也能買，菌菇、晨星淚、皮皮幫信物、武器防具全買得到，收集鎖與信物鎖可買穿；agent 無清單只能猜 ID。
+- PT-49（中）角色可同時在多個隊伍，look 只顯示一個，leave 一次只離一個且不告知剩餘隊伍數。
+- PT-50（低）act_10101_06 押金 5,000 與菌菇繳交未實際扣款/扣道具。
+- PT-51（低）affordances 設施仍只有 5 個，貴族宅邸/裝備店/聖所/醫護所不在清單，hint 無 facilityId。
+- PT-44 仍未修好：completedMissionIds 明確只有 ['CM40201'] 時 act_10101_03 仍 success。
