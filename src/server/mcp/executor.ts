@@ -1216,8 +1216,14 @@ export async function executeMcpTool(
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
           const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
           if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
+          const equipped = target.equippedItems ?? [];
+          const equippedSet = new Set(equipped.map((e: any) => (typeof e === 'string' ? e : e?.itemId)));
+          const notEquipped = ids.filter((id) => !equippedSet.has(id));
+          if (notEquipped.length > 0) {
+            return err('ITEM_NOT_EQUIPPED', `道具 ${notEquipped.join(', ')} 目前未裝備。`);
+          }
           const idSet = new Set(ids);
-          target.equippedItems = (target.equippedItems ?? []).filter((e: any) => {
+          target.equippedItems = equipped.filter((e: any) => {
             const eid = typeof e === 'string' ? e : e?.itemId;
             return !idSet.has(eid);
           });
