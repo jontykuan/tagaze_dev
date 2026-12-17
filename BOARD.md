@@ -674,3 +674,13 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 
 問題：
 - PT-57（低）MCP 無卸下裝備操作：unequip_gear/unequip/remove_gear 皆 ACTION_NOT_AFFORDED，已裝備道具除換裝外無法卸下/出售。
+
+### 卸裝重跑紀錄（2026-12-17，荷姆子代理，`e4d3981`）
+
+經過：全新 D1、純 MCP，序章＋卸裝/出售。詳細紀錄：荷姆本機 dnd-retest-e4d3981.md。
+
+發現：
+- unequip_gear itemId 卸 WP01001 成功，equippedItems 正確移除，卸下後出售 +25 銀；itemIds 批次卸成功；重新 equip 成功；無參數 INVALID_ARGS。PT-56 防賣行為維持。
+
+問題：
+- PT-58（低）unequip_gear 靜默成功：卸未裝備道具、不存在道具 WP99999、非裝備素材 MT21014 皆回 success 無錯誤碼，agent 無法分辨真卸下與無效操作。
