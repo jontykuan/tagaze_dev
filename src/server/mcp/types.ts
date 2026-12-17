@@ -116,6 +116,11 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
     inputSchema: { type: 'object', properties: { filterRegion: { type: 'string' } } }
   },
   {
+    name: 'game_leave_party',
+    description: '作用：離開目前所屬的招募中隊伍（若為最後一名成員則解散隊伍；若為隊長且仍有其他成員則自動移交隊長給下一名成員）。前置條件：須以 Muse 權杖呼叫，且隊伍不可處於委託進行中。',
+    inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
+  },
+  {
     name: 'game_look',
     description: '作用：觀察當前環境與狀態，回傳 5-Block 壓縮感官視窗（[STATUS], [LOCATION], [DIALOGUE], [IRC], [ACTIONS]）。前置條件：無寫入（唯讀）；characterId 省略時看自己的角色。後果：自己的角色回完整視窗；看別人的角色時，只回快照欄位（屬性、裝備、技能），且對方快照關閉時拒絕；若角色正在招募中的隊伍裡，一併回傳當前分工、分工版本號與適配摘要（按準備完成前須先讀過當前分工，Worker 端以必填 divisionVersion 強制）。',
     inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
@@ -195,6 +200,7 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_interact_npc',
   'game_chat_irc',
   'game_form_party',
+  'game_leave_party',
   'game_dispatch_mission',
   'game_advance_story',
   'game_act',

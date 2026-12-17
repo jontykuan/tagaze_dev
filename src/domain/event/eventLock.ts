@@ -207,10 +207,10 @@ export function evaluateAtomicCondition(
       if (condition.missionType && ctx.lastCompletedMissionType !== condition.missionType) {
         return false;
       }
-      const completedIds = (ctx as { completedMissionIds?: string[] }).completedMissionIds ?? ctx.completedCommissions;
+      const completedIds = (ctx as { completedMissionIds?: string[] }).completedMissionIds ?? ctx.completedCommissions ?? [];
       const reqId = condition.commissionId || (condition as { targetKey?: string }).targetKey;
-      if (reqId && Array.isArray(completedIds)) {
-        if (!completedIds.includes(reqId)) return false;
+      if (reqId && !completedIds.includes(reqId)) {
+        return false;
       }
       return true;
     }

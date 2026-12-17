@@ -19,6 +19,7 @@ import { computeFit, scopeFitSummary, findCommissionForDestination } from '../pa
 import { SEEDED_FACILITIES, findMasterNpc } from '../../data/facilitiesAndNpcs';
 import { SEEDED_REGIONS } from '../../data/regionsAndTowns';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { SEEDED_ITEMS } from '../../data/items';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
@@ -1156,6 +1157,27 @@ export async function executeMcpTool(
           }
           return ok({ success: true, action, equippedSkills: target.equippedSkills });
         }
+        if (action === 'buy_item') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const itemId = a.itemId as string | undefined;
+          const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
+          if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
+          const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
+          if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
+          const unitPrice = (itemDef as { price?: number; value?: number }).price ?? (itemDef as { value?: number }).value ?? 50;
+          const totalCost = unitPrice * qty;
+          if ((target.silver ?? 0) < totalCost) {
+            return err('INSUFFICIENT_SILVER', `銀幣不足：需要 ${totalCost}，目前僅有 ${target.silver ?? 0}。`);
+          }
+          target.silver = (target.silver ?? 0) - totalCost;
+          const inv = Array.isArray(target.inventory) ? [...target.inventory] : [];
+          const existing = inv.find((e: any) => e && typeof e === 'object' && e.itemId === itemId) as { itemId: string; quantity: number } | undefined;
+          if (existing) existing.quantity = (existing.quantity ?? 1) + qty;
+          else inv.push({ itemId, quantity: qty });
+          target.inventory = inv;
+          await store.saveCharacter(target);
+          return ok({ success: true, action, itemId, quantity: qty, cost: totalCost, silver: target.silver });
+        }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);
         if (!gateRes.allowed) {
           const freshViewport = formatCompressedViewport({
@@ -1280,6 +1302,29 @@ export async function executeMcpTool(
         party.pendingInvites = (party.pendingInvites ?? []).filter((i) => i.inviteeId !== caller.characterId);
         await store.saveParty(party);
         return ok({ success: true, party, decision: a.decision });
+      }
+
+      case 'game_leave_party': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const charId = (a.characterId as string | undefined) ?? caller.characterId;
+        if (!charId) return err('NO_CHARACTER', '尚未建角。');
+        const party = await store.findPartyForCharacter(charId);
+        if (!party) return err('NOT_IN_PARTY', '目前未加入任何隊伍。');
+        if (party.status === 'in_mission') return err('PARTY_IN_MISSION', '委託進行中無法離隊。');
+        const remaining = party.members.filter((m) => m.characterId !== charId);
+        if (remaining.length === 0) {
+          party.members = [];
+          party.status = 'disbanded';
+        } else {
+          if (party.leaderId === charId) {
+            party.leaderId = remaining[0].characterId;
+            remaining[0] = { ...remaining[0], isLeader: true };
+          }
+          party.members = remaining;
+        }
+        await store.saveParty(party);
+        return ok({ success: true, partyId: party.id, status: party.status, remainingMembers: party.members.length });
       }
 
       case 'game_manual': {
