@@ -650,3 +650,16 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 
 - act_10101_06 押金 5,000 調降為 2,000（該進度點玩家銀幣約 1,340，5,000 需刷 7 次委託，比例過高）。
 - 實作 sell_item（game_act）：限道具店 FC00105（比照 buy_item 地點限制）；收購價依 itemDef 價格比例（建議買價五折，AGY 可依素材表定）；任務信物與劇情關鍵道具不可賣（ITEM_NOT_SELLABLE）；回傳售價、silver 變化、inventory 扣除。泰納對話「素材拿來店裡換成銀幣」與 act_10000_05「素材變現」需有對應操作。
+
+### 押金/sell/堆疊重跑紀錄（2026-12-17，荷姆子代理，`c992aaa`）
+
+經過：全新 D1、純 MCP，序章＋支線 b 線＋道具店。詳細紀錄：荷姆本機 dnd-retest-c992aaa.md。
+
+發現：
+- sell_item：CS11001 買 30 賣 15（五折），silver/inventory 正確；素材 MT21014 單價 4；信物 ITEM_NOT_SELLABLE；酒館賣 FACILITY_MISMATCH；數量不足 ITEM_NOT_OWNED 附數字。
+- 押金標籤 2,000，押金點銀幣 1,384，刷 CM40212 兩次到 2,584，實扣 2,000 得武士刀 WP02901；b 線賞金 +5,000，支線 01→13b 完成，a 線互斥擋下。
+- 堆疊：MT31002 單筆 quantity 2→4 合併累加。affordances 主線排第一。
+
+問題：
+- PT-55（中）foca_refund_knife_deposit 不可達：任何 choices 未出現，與佛卡對話無選項/服務，傳該 actionValue 皆 CHOICE_ALREADY_MADE，押金退款 MCP 無法取得。
+- PT-56（低）已裝備 WP01001 可直接賣出，回傳未顯示裝備狀態處置。
