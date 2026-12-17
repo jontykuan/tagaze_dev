@@ -38,6 +38,7 @@ export function buildStoryGuardContext(target: StoredCharacter, isInParty: boole
     visitedNpcs: t.visitedNpcs ?? {},
     equippedItemIds: (target.equippedItems ?? []).map((i: any) => (typeof i === 'string' ? i : String(i?.itemId ?? i?.id ?? ''))),
     equippedSkills: (target.equippedSkills ?? []).map((s) => s.skillId),
+    learnedSkills: target.learnedSkills ?? [],
     completedMissionsCount: t.completedMissionsCount ?? 0,
     completedMissionIds: t.completedMissionIds ?? [],
     inventory: target.inventory ?? [],
@@ -285,7 +286,8 @@ export async function executeMcpTool(
             label: `前往${f.name} (${f.id})`,
             purpose: f.description || f.name
           })),
-          { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
+          { action: 'read_bbs', tool: 'game_read_board', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行與其他冒險者的留言。' },
+          { action: 'post_bbs', tool: 'game_post_board', label: '在公會看板發表文章', purpose: '於冒險者看板發布招募、攻略或交流貼文。' },
           { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
@@ -327,6 +329,9 @@ export async function executeMcpTool(
             title: c.title,
             rank: c.rank ?? 'E',
             regionId: c.regionId ?? '',
+            minLevel: c.minLevel ?? 1,
+            totalTicks: Array.isArray(c.phases) ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0) : (c.baseTicks ?? 4),
+            types: c.types ?? [],
             minMembers: c.minMembers ?? 2,
             recommendedMembers: c.recommendedMembers ?? 2,
             rewardSilver: c.rewardSilver ?? 0,
@@ -451,7 +456,18 @@ export async function executeMcpTool(
                   priceSilver: i.priceSilver
                 }))
               }
-            : {}),
+            : (facility.id === 'FC00106' || facility.id === 'FC00103')
+              ? {
+                  shopCatalog: SEEDED_ITEMS.filter(
+                    (i) => ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) && i.priceSilver > 0
+                  ).slice(0, 30).map((i) => ({
+                    itemId: i.id,
+                    name: i.name,
+                    itemType: i.itemType,
+                    priceSilver: i.priceSilver
+                  }))
+                }
+              : {}),
           characterLocation: { currentRegion: regionName, currentFacilityId: facility.id }
         });
       }
@@ -503,7 +519,34 @@ export async function executeMcpTool(
         const lockMatch = latestAct?.nodes.some(
           (n) => n.eventLock?.condition?.npcId === npc.id || n.eventLock?.condition?.numericNpcId === npc.numericId
         );
-        if (lockMatch && nextActForNpc) grantActItems(target, nextActForNpc);
+        let grantedNow = false;
+        const grantedList: Array<{ itemId: string; name: string }> = [];
+        if (lockMatch && nextActForNpc) {
+          grantedNow = grantActItems(target, nextActForNpc);
+          if (grantedNow) {
+            for (const n of nextActForNpc.nodes) {
+              for (const g of n.grantedItems ?? []) {
+                const gid = typeof g === 'string' ? g : (g as any).itemId;
+                const def = SEEDED_ITEMS.find((i) => i.id === gid);
+                if (gid) grantedList.push({ itemId: gid, name: def?.name ?? gid });
+              }
+            }
+          }
+        }
+        if (npc.id === 'NP50050' && completed.includes('act_10000_02') && !completed.includes('act_10000_03')) {
+          const act03 = SEEDED_QUEST_ACTS.find((x) => x.id === 'act_10000_03');
+          if (act03 && grantActItems(target, act03)) {
+            for (const n of act03.nodes) {
+              for (const g of n.grantedItems ?? []) {
+                const gid = typeof g === 'string' ? g : (g as any).itemId;
+                const def = SEEDED_ITEMS.find((i) => i.id === gid);
+                if (gid && !grantedList.some((x) => x.itemId === gid)) {
+                  grantedList.push({ itemId: gid, name: def?.name ?? gid });
+                }
+              }
+            }
+          }
+        }
         const hasKnifeDeposit =
           npc.id === 'NP50050' &&
           Boolean((target.flags as Record<string, unknown> | undefined)?.foca_knife_deposit_paid) &&
@@ -521,15 +564,18 @@ export async function executeMcpTool(
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
           services: [
-            ...(npc.services ?? []).map((s) => ({
-              id: s.id,
-              label: s.label,
-              actionType: s.actionType,
-              callable: s.actionType === 'catalog_items',
-              ...(s.actionType === 'catalog_items'
-                ? { suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: 'CS11001', quantity: 1 } } }
-                : {})
-            })),
+            ...(npc.services ?? []).map((s) => {
+              const isShopService = s.actionType === 'catalog_items' || s.actionType === 'catalog_weapon' || s.actionType === 'catalog_armor';
+              return {
+                id: s.id,
+                label: s.label,
+                actionType: s.actionType,
+                callable: isShopService,
+                ...(isShopService
+                  ? { suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: s.actionType === 'catalog_items' ? 'CS11001' : 'WP01001', quantity: 1 } } }
+                  : {})
+              };
+            }),
             ...(hasKnifeDeposit
               ? [{
                   id: 'foca_refund_knife_deposit',
@@ -540,6 +586,7 @@ export async function executeMcpTool(
                 }]
               : [])
           ],
+          ...(grantedList.length > 0 ? { grantedItems: grantedList } : {}),
           ...(npc.id === 'NP50070'
             ? {
                 shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
@@ -548,7 +595,18 @@ export async function executeMcpTool(
                   priceSilver: i.priceSilver
                 }))
               }
-            : {})
+            : (facility?.id === 'FC00106' || facility?.id === 'FC00103')
+              ? {
+                  shopCatalog: SEEDED_ITEMS.filter(
+                    (i) => ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) && i.priceSilver > 0
+                  ).slice(0, 30).map((i) => ({
+                    itemId: i.id,
+                    name: i.name,
+                    itemType: i.itemType,
+                    priceSilver: i.priceSilver
+                  }))
+                }
+              : {})
         });
       }
 
@@ -601,7 +659,16 @@ export async function executeMcpTool(
           const boards = deps.boards.filter((b) => !b.isUnderground || hasStirKey);
           return ok({ boards, hint: '請使用 boardId 查看特定看板的文章列表。' });
         }
-        const board = deps.boards.find((b) => b.id === boardId);
+        let resolvedBoard = deps.boards.find((b) => b.id === boardId);
+        let resolvedSubBoardId = subBoardId;
+        if (!resolvedBoard) {
+          const parent = deps.boards.find((b) => (b.subBoards ?? []).some((sb) => sb.id === boardId));
+          if (parent) {
+            resolvedBoard = parent;
+            resolvedSubBoardId = boardId;
+          }
+        }
+        const board = resolvedBoard;
         if (!board) {
           return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
         }
@@ -628,7 +695,7 @@ export async function executeMcpTool(
             await store.saveCharacter(char);
           } catch { /* ignore when no character */ }
         }
-        let posts = await store.getPostsByBoard(boardId, subBoardId);
+        let posts = await store.getPostsByBoard(board.id, resolvedSubBoardId);
         if (a.mineOnly === true) {
           const ownIds = await ownCharacterIds(caller, store);
           if (ownIds.length === 0) {
@@ -653,6 +720,9 @@ export async function executeMcpTool(
         const rawContent = a.content as string | undefined;
         if (!boardId || !rawTitle || !rawContent) {
           return err('INVALID_ARGS', 'boardId, title, and content are required.');
+        }
+        if (boardId === 'owners_chat') {
+          return err('PERMISSION_DENIED', '主人交流板僅限主人身分使用，冒險者無法發文。');
         }
         const board = deps.boards.find((b) => b.id === boardId);
         if (!board) return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
@@ -1107,10 +1177,19 @@ export async function executeMcpTool(
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
-            return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
+            return err(blockedBy.code, blockedBy.reason, {
+              blockedBy,
+              choices: actChoices,
+              ...(actChoices.length > 0
+                ? { suggestedCall: { tool: 'game_advance_story', args: { actId, actionValue: actChoices[0].actionValue } } }
+                : {})
+            });
           }
           if (!alreadyChosen && actChoices.some((c) => Boolean(c.actionValue))) {
-            return err('CHOICE_REQUIRED', '此章節包含必須選擇的劇情選項，請傳入 actionValue 或 choiceIndex。', { choices: actChoices });
+            return err('CHOICE_REQUIRED', '此章節包含必須選擇的劇情選項，請傳入 actionValue 或 choiceIndex。', {
+              choices: actChoices,
+              suggestedCall: { tool: 'game_advance_story', args: { actId, actionValue: actChoices[0].actionValue } }
+            });
           }
         }
         for (const node of act.nodes) {
@@ -1134,7 +1213,30 @@ export async function executeMcpTool(
           }
         }
         const completedActs = await store.markActCompleted(target.id, actId);
-        if (grantActItems(target, act)) await store.saveCharacter(target);
+        const grantedActItems: Array<{ itemId: string; name: string }> = [];
+        if (grantActItems(target, act)) {
+          await store.saveCharacter(target);
+          for (const n of act.nodes) {
+            for (const g of n.grantedItems ?? []) {
+              const gid = typeof g === 'string' ? g : (g as any).itemId;
+              const def = SEEDED_ITEMS.find((i) => i.id === gid);
+              if (gid) grantedActItems.push({ itemId: gid, name: def?.name ?? gid });
+            }
+          }
+        }
+        if (actId === 'act_10000_02') {
+          const act03 = SEEDED_QUEST_ACTS.find((x) => x.id === 'act_10000_03');
+          if (act03 && grantActItems(target, act03)) {
+            await store.saveCharacter(target);
+            for (const n of act03.nodes) {
+              for (const g of n.grantedItems ?? []) {
+                const gid = typeof g === 'string' ? g : (g as any).itemId;
+                const def = SEEDED_ITEMS.find((i) => i.id === gid);
+                if (gid) grantedActItems.push({ itemId: gid, name: def?.name ?? gid });
+              }
+            }
+          }
+        }
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
         }
@@ -1181,6 +1283,7 @@ export async function executeMcpTool(
           choices: [],
           nextActId: isChapterEnd ? null : (nextAct?.id ?? null),
           ...(isChapterEnd ? { chapterEnd: true } : {}),
+          ...(grantedActItems.length > 0 ? { grantedItems: grantedActItems } : {}),
           nextActionHint,
           ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
@@ -1293,9 +1396,29 @@ export async function executeMcpTool(
             };
           }
         }
+        const allCharsForLook = await store.getAllCharacters();
+        const nearbyAdventurers = allCharsForLook
+          .filter((c) => c.id !== target.id)
+          .slice(0, 20)
+          .map((c) => ({
+            characterId: c.id,
+            name: displayName(c),
+            level: c.level ?? 1,
+            currentFacilityId: (c as any).currentFacilityId ?? null
+          }));
+        const reportBanner = lastMissionReport
+          ? `最近委託結算: ${String(lastMissionReport.destination ?? '')} (${String(lastMissionReport.status ?? '')})，詳見 lastMissionReport`
+          : '無對話';
+        const viewportWithReport = formatCompressedViewport({
+          statusText: `冒險者: ${displayName(target)} | 等級 ${target.level ?? 1} | 體力上限: ${derived.maxHp} | 魔力上限: ${derived.maxMp} | 銀幣: ${target.silver ?? 0}`,
+          locationText,
+          dialogueText: reportBanner,
+          ircLines,
+          actionList: pendingVotingEvents.length > 0 ? [...GAME_ACT_ALLOWED_ACTIONS, 'game_vote'] : GAME_ACT_ALLOWED_ACTIONS
+        });
         const payload: Record<string, unknown> = {
           view: 'full',
-          viewport,
+          viewport: viewportWithReport,
           character: {
             id: target.id,
             name: displayName(target),
@@ -1312,6 +1435,7 @@ export async function executeMcpTool(
           equippedItems: target.equippedItems ?? [],
           learnedSkills: learnedSkillsSummary,
           equippedSkills: equippedSkillsSummary,
+          nearbyAdventurers,
           ...(lastMissionReport ? { lastMissionReport } : {})
         };
         if (pendingVotingEvents.length > 0) {
@@ -1433,16 +1557,22 @@ export async function executeMcpTool(
         }
         if (action === 'buy_item') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          if ((target as any).currentFacilityId !== 'FC00105') {
-            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105) 才能購買道具。');
+          const curFac = (target as any).currentFacilityId as string | undefined;
+          const isItemShop = curFac === 'FC00105';
+          const isEquipShop = curFac === 'FC00106' || curFac === 'FC00103';
+          if (!isItemShop && !isEquipShop) {
+            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105)、裝備店 (FC00106) 或鍛造鋪 (FC00103) 才能購買商品。');
           }
           const itemId = a.itemId as string | undefined;
           const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
           if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
           const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
           if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
-          if (itemDef.itemType !== 'CONSUMABLE' || !(itemDef.priceSilver > 0)) {
-            return err('ITEM_NOT_FOR_SALE', `道具 "${itemId}" 非道具店販售商品。`);
+          const allowedInShop = isItemShop
+            ? itemDef.itemType === 'CONSUMABLE'
+            : ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(itemDef.itemType);
+          if (!allowedInShop || !(itemDef.priceSilver > 0)) {
+            return err('ITEM_NOT_FOR_SALE', `道具 "${itemId}" 非本店販售商品。`);
           }
           const unitPrice = itemDef.priceSilver;
           const totalCost = unitPrice * qty;
@@ -1619,8 +1749,13 @@ export async function executeMcpTool(
         const party = await store.getPartyById(String(a.partyId ?? ''));
         if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以邀請成員。');
         if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
-        const targetChar = await store.getCharacterById(String(a.characterId ?? ''));
-        if (!targetChar) return err('CHARACTER_NOT_FOUND', '目標角色不存在。');
+        const rawInvitee = String(a.characterId ?? '');
+        let targetChar = await store.getCharacterById(rawInvitee);
+        if (!targetChar && rawInvitee) {
+          const allChars = await store.getAllCharacters();
+          targetChar = allChars.find((c) => displayName(c) === rawInvitee || c.playerName === rawInvitee);
+        }
+        if (!targetChar) return err('CHARACTER_NOT_FOUND', `找不到角色 "${rawInvitee}"（請使用 game_look 的 nearbyAdventurers 查詢正確 characterId）。`);
         const ownerA = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
         const ownerB = (await store.getMusePairingByMuseId(targetChar.userId))?.ownerUserId;
         if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止邀請同主人分身。');

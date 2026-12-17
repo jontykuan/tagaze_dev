@@ -5,6 +5,7 @@ export interface StoryGuardContext {
     visitedNpcs: Record<string, boolean>;
     equippedItemIds: string[];
     equippedSkills: string[];
+    learnedSkills?: string[];
     completedMissionsCount: number;
     completedMissionIds?: string[];
     inventory?: unknown[];
@@ -100,8 +101,9 @@ export function validateStoryAdvance(
                 const reqItems = Array.isArray(cond.itemIds) ? cond.itemIds : (cond.itemId ? [cond.itemId] : ['WP01001', 'AR04001']);
                 suggestedCall = { tool: 'game_act', args: { action: 'equip_gear', itemIds: reqItems } };
             } else if (ev.lockType === 'EQUIP_SKILL') {
-                const reqSkill = Array.isArray(cond.skillIds) ? cond.skillIds[0] : (cond.skillId ?? 'SK10101');
-                suggestedCall = { tool: 'game_act', args: { action: 'equip_skill', skillId: reqSkill } };
+                const reqSkills: string[] = Array.isArray(cond.skillIds) ? cond.skillIds : (cond.skillId ? [cond.skillId] : ['SK10101']);
+                const learnedMatch = (ctx.learnedSkills ?? []).find((s) => reqSkills.includes(s));
+                suggestedCall = { tool: 'game_act', args: { action: 'equip_skill', skillId: learnedMatch ?? reqSkills[0] } };
             } else if (ev.lockType === 'TALK_NPC') {
                 const npcId = cond.npcId || cond.targetKey || lock.target?.npcId;
                 if (npcId) suggestedCall = { tool: 'game_interact_npc', args: { npcId } };
@@ -113,7 +115,7 @@ export function validateStoryAdvance(
                     : { tool: 'game_read_board', args: { boardId: 'tavern_square' } };
             } else if (ev.lockType === 'COMPLETE_STANDARD_MISSION') {
                 const commId = cond.commissionId || cond.targetKey || 'CM40201';
-                suggestedCall = { tool: 'game_dispatch_mission', args: { destination: commId } };
+                suggestedCall = { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: '<your_party_id>' } };
             }
             return {
                 allowed: false,
