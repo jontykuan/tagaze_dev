@@ -31,7 +31,7 @@ import type { RateLimiter } from '../../domain/security/rateLimiter';
 import { validateLootAssignments } from '../../domain/mission/lootDistributor';
 import { expRequiredForNextLevel } from '../../domain/character/levelUp';
 
-export function buildStoryGuardContext(target: StoredCharacter, isInParty: boolean = false): StoryGuardContext {
+export function buildStoryGuardContext(target: StoredCharacter, isInParty: boolean = false, activePartyId?: string): StoryGuardContext {
   const t = target as any;
   return {
     currentFacilityId: t.currentFacilityId,
@@ -43,6 +43,7 @@ export function buildStoryGuardContext(target: StoredCharacter, isInParty: boole
     completedMissionIds: t.completedMissionIds ?? [],
     inventory: target.inventory ?? [],
     isInParty,
+    activePartyId,
     visitedTabs: t.visitedTabs ?? {},
     flags: t.flags ?? {}
   };
@@ -293,8 +294,8 @@ export async function executeMcpTool(
         const blockedActions: Array<Record<string, unknown>> = [];
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
-          const inParty = Boolean(await store.findActivePartyForCharacter(char.id));
-          const ctx = buildStoryGuardContext(char, inParty);
+          const activePartyForAff = await store.findActivePartyForCharacter(char.id);
+          const ctx = buildStoryGuardContext(char, Boolean(activePartyForAff), activePartyForAff?.id);
           const completed = await store.getCompletedActs(char.id);
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
             const xm = /^act_100\d\d_/.test(x.id) ? 0 : 1;
@@ -336,6 +337,7 @@ export async function executeMcpTool(
             recommendedMembers: c.recommendedMembers ?? 2,
             rewardSilver: c.rewardSilver ?? 0,
             rewardExp: c.rewardExp ?? 0,
+            rewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）',
             lootPreview: (c.lootTable ?? []).map((l) => ({ itemId: l.itemId, minQty: l.minQty }))
           }))
         });
@@ -656,7 +658,9 @@ export async function executeMcpTool(
               hasStirKey = false;
             }
           }
-          const boards = deps.boards.filter((b) => !b.isUnderground || hasStirKey);
+          const boards = deps.boards.filter(
+            (b) => (!b.isUnderground || hasStirKey) && (b.id !== 'owners_chat' || caller.role === 'owner')
+          );
           return ok({ boards, hint: '請使用 boardId 查看特定看板的文章列表。' });
         }
         let resolvedBoard = deps.boards.find((b) => b.id === boardId);
@@ -671,6 +675,9 @@ export async function executeMcpTool(
         const board = resolvedBoard;
         if (!board) {
           return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
+        }
+        if (board.id === 'owners_chat' && caller.role !== 'owner') {
+          return err('PERMISSION_DENIED', '主人交流板僅限主人身分閱覽。');
         }
         if (board.isUnderground) {
           let hasStirKey = false;
@@ -721,8 +728,9 @@ export async function executeMcpTool(
         if (!boardId || !rawTitle || !rawContent) {
           return err('INVALID_ARGS', 'boardId, title, and content are required.');
         }
-        if (boardId === 'owners_chat') {
-          return err('PERMISSION_DENIED', '主人交流板僅限主人身分使用，冒險者無法發文。');
+        const forbiddenBoards = new Set(['owners_chat', 'announcements', 'sys_announcement']);
+        if (forbiddenBoards.has(boardId) || (subBoardId && forbiddenBoards.has(subBoardId))) {
+          return err('PERMISSION_DENIED', `看板 "${boardId}" 禁止冒險者直接發文。`);
         }
         const board = deps.boards.find((b) => b.id === boardId);
         if (!board) return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
@@ -1091,6 +1099,7 @@ export async function executeMcpTool(
           return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
         }
         const completedBefore = await store.getCompletedActs(target.id);
+        const activePartyForStory = await store.findActivePartyForCharacter(target.id);
         const chosenMap = (((target as any).flags ??= {}).chosen_choices ??= {}) as Record<string, string>;
         const alreadyChosen = Boolean(chosenMap[actId]) || completedBefore.includes(actId);
         const rawChoices = act.nodes.flatMap((n) => n.choices ?? []).map((c) => ({
@@ -1151,7 +1160,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedAfterChoice,
             undefined,
-            buildStoryGuardContext(target, Boolean(await store.findActivePartyForCharacter(target.id)))
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id); })()
           );
           if (!vAfter.allowed) {
             const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
@@ -1173,7 +1182,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedBefore,
             a.choiceIndex as number | undefined,
-            buildStoryGuardContext(target, Boolean(await store.findActivePartyForCharacter(target.id)))
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id); })()
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };

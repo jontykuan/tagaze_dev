@@ -278,7 +278,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const boards = await executeMcpTool('game_read_board', {}, museCaller, deps);
     expect(boards.isError).toBe(false);
     const boardList = parseResult(boards).boards as Array<{ id: string }>;
-    expect(boardList.some((b) => b.id === 'owners_chat')).toBe(true);
+    expect(boardList.some((b) => b.id === 'owners_chat')).toBe(false);
     expect(boardList.some((b) => b.id === 'stir_underground')).toBe(false);
 
     await store.createPost({

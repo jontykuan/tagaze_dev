@@ -10,6 +10,7 @@ export interface StoryGuardContext {
     completedMissionIds?: string[];
     inventory?: unknown[];
     isInParty?: boolean;
+    activePartyId?: string;
     visitedTabs?: Record<string, boolean>;
     flags?: Record<string, unknown>;
 }
@@ -32,6 +33,23 @@ export function validateStoryOrderAndChoice(
     completedActs: readonly string[],
     choiceIndex?: number,
 ): StoryAdvanceValidation {
+    const CHAPTER_PREREQ: Record<string, string> = {
+        act_10010_01: 'act_10000_06',
+        act_10020_01: 'act_10010_06',
+        act_10030_01: 'act_10020_07',
+    };
+    const chapterReq = CHAPTER_PREREQ[act.id];
+    if (chapterReq && acts.some((a) => a.id === chapterReq) && !completedActs.includes(chapterReq)) {
+        return {
+            allowed: false,
+            blockedBy: {
+                code: 'PREREQUISITE_ACT_INCOMPLETE',
+                reason: `需要先完成前置章節 ${chapterReq}`,
+                unlockAction: 'game_advance_story',
+                suggestedCall: { tool: 'game_advance_story', args: { actId: chapterReq } }
+            }
+        };
+    }
     const match = /^([a-z]+_\d+)_(\d+)/.exec(act.id);
     if (match) {
         const prevStage = Number(match[2]) - 1;
@@ -97,13 +115,18 @@ export function validateStoryAdvance(
                 : (LOCK_TOOL_MAP[ev.lockType ?? ''] ?? 'RESOLVE_EVENT_LOCK');
             const cond = (lock.condition ?? lock) as Record<string, any>;
             let suggestedCall: { tool: string; args: Record<string, unknown> } | undefined;
+            let extraHint = '';
             if (ev.lockType === 'EQUIP_GEAR') {
                 const reqItems = Array.isArray(cond.itemIds) ? cond.itemIds : (cond.itemId ? [cond.itemId] : ['WP01001', 'AR04001']);
                 suggestedCall = { tool: 'game_act', args: { action: 'equip_gear', itemIds: reqItems } };
             } else if (ev.lockType === 'EQUIP_SKILL') {
                 const reqSkills: string[] = Array.isArray(cond.skillIds) ? cond.skillIds : (cond.skillId ? [cond.skillId] : ['SK10101']);
                 const learnedMatch = (ctx.learnedSkills ?? []).find((s) => reqSkills.includes(s));
-                suggestedCall = { tool: 'game_act', args: { action: 'equip_skill', skillId: learnedMatch ?? reqSkills[0] } };
+                if (learnedMatch) {
+                    suggestedCall = { tool: 'game_act', args: { action: 'equip_skill', skillId: learnedMatch } };
+                } else {
+                    suggestedCall = { tool: 'game_advance_story', args: { actId: act.id, actionValue: reqSkills[0] } };
+                }
             } else if (ev.lockType === 'TALK_NPC') {
                 const npcId = cond.npcId || cond.targetKey || lock.target?.npcId;
                 if (npcId) suggestedCall = { tool: 'game_interact_npc', args: { npcId } };
@@ -112,16 +135,27 @@ export function validateStoryAdvance(
             } else if (ev.lockType === 'SWITCH_TAB') {
                 suggestedCall = lock.target?.tabLink === 'party'
                     ? { tool: 'game_form_party', args: { destination: 'CM40201' } }
-                    : { tool: 'game_read_board', args: { boardId: 'tavern_square' } };
+                    : { tool: 'game_read_board', args: { boardId: 'main_story' } };
             } else if (ev.lockType === 'COMPLETE_STANDARD_MISSION') {
                 const commId = cond.commissionId || cond.targetKey || 'CM40201';
-                suggestedCall = { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: '<your_party_id>' } };
+                suggestedCall = ctx.activePartyId
+                    ? { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }
+                    : { tool: 'game_form_party', args: { commissionId: commId } };
+            } else if (ev.lockType === 'HAVE_ITEM_QTY' || ev.lockType === 'HOLD_ITEM') {
+                const itemId = cond.itemId;
+                if (itemId === 'MT21006') {
+                    suggestedCall = { tool: 'game_form_party', args: { commissionId: 'CM40217' } };
+                    extraHint = '（可組隊承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇）';
+                } else if (itemId === 'MT21004') {
+                    suggestedCall = { tool: 'game_form_party', args: { commissionId: 'CM40218' } };
+                    extraHint = '（可組隊承接森林採集委託 CM40218 取得晨星淚）';
+                }
             }
             return {
                 allowed: false,
                 blockedBy: {
                     code: 'EVENT_LOCK_UNMET',
-                    reason: ev.promptText || lock.promptText || '事件鎖條件未滿足',
+                    reason: `${ev.promptText || lock.promptText || '事件鎖條件未滿足'}${extraHint}`,
                     unlockAction,
                     ...(suggestedCall ? { suggestedCall } : {})
                 }

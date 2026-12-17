@@ -368,8 +368,9 @@ export class GameRoom {
       );
       pendingLeaderLoot = lootRes.pendingLeaderLoot;
       const partySize = Math.max(1, playerChars.length);
-      const silverShare = Math.max(1, Math.floor((commission.rewardSilver ?? 0) / partySize));
-      const baseExpShare = Math.max(1, Math.floor((commission.rewardExp ?? 0) / partySize));
+      const coopFactor = 1 + (partySize - 1) * 0.25;
+      const silverShare = Math.max(1, Math.floor(((commission.rewardSilver ?? 0) * coopFactor) / partySize));
+      const baseExpShare = Math.max(1, Math.floor(((commission.rewardExp ?? 0) * coopFactor) / partySize));
       const recLevel = commission.minLevel ?? 1;
       for (const ch of playerChars) {
         const overLevel = Math.max(0, (ch.level ?? 1) - (recLevel + 2));

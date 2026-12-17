@@ -161,13 +161,13 @@ describe('GameRoom.advanceOneTick', () => {
     const p1 = (await store.getCharacterById('char_p1')) as { level?: number; exp: number; silver: number; reputation: number; completedMissionsCount?: number };
     const p2 = (await store.getCharacterById('char_p2')) as { level?: number; exp: number; silver: number; reputation: number; completedMissionsCount?: number };
     expect(p1.level).toBe(1);
-    expect(p1.exp).toBe(100);
-    expect(p1.silver).toBe(250);
+    expect(p1.exp).toBe(125);
+    expect(p1.silver).toBe(287);
     expect(p1.reputation).toBe(1);
     expect(p1.completedMissionsCount).toBe(1);
     expect(p2.level).toBe(1);
-    expect(p2.exp).toBe(100);
-    expect(p2.silver).toBe(250);
+    expect(p2.exp).toBe(125);
+    expect(p2.silver).toBe(287);
     expect(p2.reputation).toBe(1);
     expect(p2.completedMissionsCount).toBe(1);
 
