@@ -789,3 +789,16 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-82 結算明細不可發現（viewport 不提示 lastMissionReport）。
 - PT-83 論壇 affordances 仍標「僅供閱讀」、子版 id 不能 read、owners_chat 冒險者可發。
 - PT-84 委託缺時長/難度資訊；PT-85 ready 形同虛設。
+
+### 開服模擬第三輪紀錄（2026-12-17，荷姆協調者＋6 玩家，`15fd659`）
+
+經過：同六種玩家、不給攻略。詳細：荷姆本機 open3-summary.md、open3-player-1~6.md。
+結果：序章完成率 6/6（open1 0/6 → open2 5/6 → open3 6/6），穿裝備自行完成不靠互傳；六人同隊 CM40201；owners_chat 發文被擋；結算 viewport 提示；裝備店可買；nearbyAdventurers 可查但名稱邀請仍不支援。suggestedCall 殘留錯誤（act04 先 equip 未學技能、act05 boardId 不存在）。
+
+問題：
+- PT-86（中）announcements/sys_announcement 冒險者可發文；owners_chat 可讀（含未建角）。
+- PT-87（中）主線委託門檻未生效：綠洲線城內跑腿即全線完成；森林線菌菇 30 無引導，2 人卡此。
+- PT-88（中）suggestedCall 雙 call 矛盾、boardId 錯誤、partyId 佔位符。
+- PT-89（中）總額平分無加成未標示，2 人高報酬委託每人收益 12 倍於 6 人序章委託。
+- PT-90（低）viewport ACTIONS 固定、choose 無標籤、回傳截斷。
+- PT-91（低）NPC 通用台詞、敘事地點錯位、manual 無操作教學。
