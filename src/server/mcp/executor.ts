@@ -453,6 +453,17 @@ export async function executeMcpTool(
           return err('NPC_NOT_FOUND', `找不到 NPC "${npcId}"。`);
         }
         const actionType = (a.actionType as string | undefined) ?? 'dialogue';
+        if (actionType === 'foca_refund_knife_deposit' && npc.id === 'NP50050') {
+          const refundRes = executeStoryChoice('foca_refund_knife_deposit', target, {
+            currentActId: (target as any).currentStoryActId ?? 'act_10101_08b',
+            completedActs: await store.getCompletedActs(target.id)
+          });
+          if (!refundRes.applied) {
+            return err('REFUND_PRECONDITION_UNMET', refundRes.message);
+          }
+          await store.saveCharacter(target);
+          return ok({ success: true, npcId: npc.id, actionType, message: refundRes.message, silver: target.silver });
+        }
         if (actionType !== 'dialogue') {
           return err(
             'NOT_IMPLEMENTED',
@@ -471,6 +482,10 @@ export async function executeMcpTool(
           (n) => n.eventLock?.condition?.npcId === npc.id || n.eventLock?.condition?.numericNpcId === npc.numericId
         );
         if (lockMatch && nextActForNpc) grantActItems(target, nextActForNpc);
+        const hasKnifeDeposit =
+          npc.id === 'NP50050' &&
+          Boolean((target.flags as Record<string, unknown> | undefined)?.foca_knife_deposit_paid) &&
+          (target.inventory ?? []).some((e: any) => (typeof e === 'string' ? e : e?.itemId) === 'WP02901');
         await store.saveCharacter(target);
         return ok({
           success: true,
@@ -483,7 +498,12 @@ export async function executeMcpTool(
           },
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
-          services: (npc.services ?? []).map((s) => ({ id: s.id, label: s.label, actionType: s.actionType })),
+          services: [
+            ...(npc.services ?? []).map((s) => ({ id: s.id, label: s.label, actionType: s.actionType })),
+            ...(hasKnifeDeposit
+              ? [{ id: 'foca_refund_knife_deposit', label: '歸還 [形狀奇怪的刀] 領回 2,000 銀幣押金', actionType: 'foca_refund_knife_deposit' }]
+              : [])
+          ],
           ...(npc.id === 'NP50070'
             ? {
                 shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
@@ -1254,6 +1274,10 @@ export async function executeMcpTool(
           }, 0);
           if (owned < qty) {
             return err('ITEM_NOT_OWNED', `背包中道具 ${itemId} 數量不足（需要 ${qty}，目前僅有 ${owned}）。`);
+          }
+          const isEquipped = (target.equippedItems ?? []).some((e: any) => (typeof e === 'string' ? e : e?.itemId) === itemId);
+          if (isEquipped && owned - qty < 1) {
+            return err('ITEM_EQUIPPED', `道具 "${itemId}" 目前裝備中，無法出售。`);
           }
           let rem = qty;
           const nextInv: unknown[] = [];
