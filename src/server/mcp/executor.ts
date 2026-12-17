@@ -1212,6 +1212,18 @@ export async function executeMcpTool(
           await store.saveCharacter(target);
           return ok({ success: true, action, equippedItems: target.equippedItems });
         }
+        if (action === 'unequip_gear') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
+          if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
+          const idSet = new Set(ids);
+          target.equippedItems = (target.equippedItems ?? []).filter((e: any) => {
+            const eid = typeof e === 'string' ? e : e?.itemId;
+            return !idSet.has(eid);
+          });
+          await store.saveCharacter(target);
+          return ok({ success: true, action, equippedItems: target.equippedItems });
+        }
         if (action === 'equip_skill') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
           const skillId = a.skillId as string | undefined;
