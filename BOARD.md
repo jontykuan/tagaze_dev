@@ -774,3 +774,18 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 6. PT-74/75/76：viewport token 生效或移除、參數錯誤訊息指向正確參數、ready 狀態有實際作用。
 7. PT-77：數值一致（墊款扣除、升級 HP/MP 成長、拍賣帖日期）。
 8. 經濟：CM40304 每趟 +1000 銀/+1 級三人不稀釋，報酬應依人數/等級稀釋或遞減。
+
+### 開服模擬重測紀錄（2026-12-17，荷姆協調者＋6 玩家，feat/open-beta-pt68-77 `747edc3`）
+
+經過：同上輪六種玩家、不給攻略。詳細：荷姆本機 open2-summary.md、open2-player-1~6.md。
+結果：序章完成率 5/6（上輪 0/6）；衝線一號主線綠洲線全完成、森林線卡菌菇 30；論壇發文招募有效；報酬稀釋明確。
+發現：inventory 在 look 內、suggestedCall 後段可直接執行；但 act03 裝備未入包 6/6 先 ITEM_NOT_OWNED，靠 IRC 互傳「再跟佛卡對話默默入包」才解，1 人始終拿不到。結算明細在 lastMissionReport 但 viewport 不提示。裝備店 catalog callable:false 買不到裝備。邀請需 characterId 無查詢管道。
+
+問題：
+- PT-78（高）裝備入包無提示且不一致（序章關鍵道具發放時機/提示）。
+- PT-79 suggestedCall 技能寫死、dispatch 參數錯、choices 傳參無提示。
+- PT-80 邀請 characterId 不透明（無玩家查詢，填名字錯誤不提示）。
+- PT-81 NPC services 脫節（裝備店不可買）。
+- PT-82 結算明細不可發現（viewport 不提示 lastMissionReport）。
+- PT-83 論壇 affordances 仍標「僅供閱讀」、子版 id 不能 read、owners_chat 冒險者可發。
+- PT-84 委託缺時長/難度資訊；PT-85 ready 形同虛設。
