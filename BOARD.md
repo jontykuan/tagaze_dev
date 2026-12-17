@@ -699,3 +699,25 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 ### 設計裁決（2026-12-17，K，多開）
 
 - PT-20 多開：測試版可容許，正式版必須擋住（同帳號/同 key 多角色互刷、組隊自刷獎勵需偵測與限制）。AGY 37369db 未處理此項，列正式版前必修。
+
+### 全面重跑紀錄（2026-12-17，荷姆子代理，`37369db`）
+
+經過：全新 D1、純 MCP，序章→支線交刀線→主線至 act_10030_03a/03b。詳細紀錄：荷姆本機 dnd-retest-37369db.md。
+
+發現：
+- PT-58：卸不存在/素材/已卸下皆 ITEM_NOT_EQUIPPED。
+- PT-53：CM40217 三人均分菌菇總量 2，B/C 各 +1、隊長 A +0；lootContract 傳參未進 party.rule；propose_division 成功；distribute_loot 隊伍解散後 PERMISSION_DENIED。
+- PT-13/16：VotingEvent 20 筆，19 筆未投票於委託完成自動 resolved（CAUTIOUS）；一場全員投票即結算（隊長權重 2）。
+- act_10030：nextActId 指向 03a/03b，兩者 chapterEnd=true。
+- PT-19：論壇 content 有 [UNTRUSTED_USER_TEXT] 前綴，title 未包裝、script 原樣；IRC 完整包裝。
+- PT-21：80 次請求 58 OK、22 RATE_LIMIT_EXCEEDED 附 retryAfterMs。
+- PT-17 維持無差異、PT-20 未處理（K 裁決測試版容許、正式版必擋）。
+
+問題：
+- PT-59（中）chapterEnd 提前：10010_06、10020_07 已回 chapterEnd=true「本章完結」，後續主線仍存在。
+- PT-60（中）投票不可發現：game_look 未暴露 eventId/選項，靠 DB 查 id 才能投票。
+- PT-61（中）隊長固定分不到菌菇：總量 2 三人均分隊長恆 +0；需求 30 不可買、lootContract 不可設，集滿刷 60 次 CM40217。
+- PT-62（低）03a 完成 hint 指向 03b；13a nextActId 指向互斥 08b。
+- PT-63（低）03b 敘事 +50,000 銀幣未入帳。
+- PT-64（低）論壇 title 未包裝、content 無閉合標籤。
+- PT-65（低）10020_03 提示訓練場找巴尼，設施 NPC 清單無巴尼。
