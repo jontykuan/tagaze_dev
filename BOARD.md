@@ -744,3 +744,21 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-66：委託進行中三人 game_look 皆回 pendingVotingEvents（eventId/title/options/expiresAt 齊全），viewport 含 game_vote；不查 DB 直接投票，全員投完 resolved（積極 3 票含隊長權重 vs 保守 1 票）；投票後 pending 清空。
 - PT-67：論壇 title/content 皆閉合包裝。
 - 本輪未發現新問題。
+
+### 多子代理開服模擬紀錄（2026-12-17，荷姆協調者＋6 玩家子代理，main `64df9a6`）
+
+方法：本地 server 全新 D1，6 名玩家（衝主線/刷錢/社交/探索/論壇/掛機）各自註冊、讀 manual 摸索、純 MCP、只准遊戲內互動，tick 快轉。詳細：荷姆本機 open1-summary.md、open1-player-1~6.md。
+模擬限制：玩家工具清單不顯示 description（真 MCP client 看得到）；但 itemId 在 look/affordances/manual 皆不存在，協調者查證屬實。
+
+結果：6/6 全卡序章 act_10000_03 穿裝備，序章無人完成。繞道組隊刷 CM40304 每趟 +1000 銀/+1 級不稀釋；IRC 招募互助熱絡；論壇唯讀；無人遇投票。
+核心發現：equip_gear 功能存在，但真玩家無從得知 action 名與 itemId——先前 QA 靠 DB/原始碼知識走通，玩家摸不到。「能看不能碰」：裝備/NPC services/商店/委託選擇缺可發現操作面。
+
+問題：
+- PT-68（高）序章穿裝備不可發現，6/6 卡死。
+- PT-69（高）無背包/裝備檢視面（look/affordances 不列 inventory itemId）。
+- PT-70 論壇唯讀無發文操作。
+- PT-71 委託黑箱：結算靠銀幣變化發現，無結算明細。
+- PT-72 委託不可選：支線指定委託找不到選擇操作。
+- PT-73 NPC services 不可觸發/有價無市。
+- PT-74 viewport token 無效果；PT-75 參數錯誤誤導；PT-76 ready 形同虛設。
+- PT-77 數值不一致：墊款未扣、升級 HP/MP 不變、拍賣帖 1969 年。
