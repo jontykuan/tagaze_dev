@@ -12,6 +12,7 @@ import { processChatContent } from '../../domain/chat/chat';
 import { handleVote } from './voteHandler';
 import { resolveVotingEvent, type VotingEvent } from '../../domain/event/voting';
 import { distributeCommissionLoot } from '../../domain/mission/lootDistributor';
+import { applyExpAndAutoLevel } from '../../domain/character/levelUp';
 import { buildBriefSnapshot, buildCommissionReport } from './spectatorLog';
 import { jsonResponse, isWebSocketUpgrade, missionIdFromPath, eventIdFromPath } from './doUtil';
 
@@ -356,6 +357,41 @@ export class GameRoom {
       }
     }
 
+    let pendingLeaderLoot: { itemId: string; quantity: number }[] = [];
+    if (result.completed && session.status === 'completed' && commission) {
+      const playerChars = [...characters.values()].filter((ch) => !(ch as { isNpc?: boolean }).isNpc);
+      const lootItems = (commission.lootTable ?? []).map((l) => ({ itemId: l.itemId, quantity: l.minQty }));
+      const lootRes = distributeCommissionLoot(
+        party.rule?.lootContract ?? 'equal_split',
+        playerChars.map((c) => c.id),
+        lootItems
+      );
+      pendingLeaderLoot = lootRes.pendingLeaderLoot;
+      for (const ch of playerChars) {
+        ch.silver = (ch.silver ?? 0) + (commission.rewardSilver ?? 0);
+        const leveled = applyExpAndAutoLevel(ch.level ?? 1, ch.exp ?? 0, commission.rewardExp ?? 0);
+        ch.level = leveled.level;
+        ch.exp = leveled.exp;
+        if (leveled.levelsGained > 0) {
+          session.logs.push(`[升級] ${ch.name} 升至 Lv.${leveled.level}！`);
+        }
+        ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
+        ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
+        const prevIds = Array.isArray(ch.completedMissionIds) ? ch.completedMissionIds : [];
+        if (session.destination && !prevIds.includes(session.destination)) {
+          ch.completedMissionIds = [...prevIds, session.destination];
+        }
+        const inv = Array.isArray(ch.inventory) ? ch.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+        for (const drop of lootRes.perMemberLoot[ch.id] ?? []) {
+          const existing = inv.find((e: { itemId?: string }) => e.itemId === drop.itemId);
+          if (existing) existing.quantity = (existing.quantity ?? 1) + drop.quantity;
+          else inv.push({ itemId: drop.itemId, quantity: drop.quantity });
+        }
+        ch.inventory = inv;
+        await store.saveCharacter(ch);
+      }
+    }
+
     const updatedRow: MissionSessionRow = {
       ...row,
       currentTick: session.currentTick,
@@ -381,24 +417,7 @@ export class GameRoom {
     if (result.completed) {
       const votes = await store.listVotingEventsForMission(row.id);
       const report = buildCommissionReport(session, votes, result.settlementTokens);
-      if (session.status === 'completed' && commission) {
-        const playerChars = [...characters.values()].filter((ch) => !(ch as { isNpc?: boolean }).isNpc);
-        const lootItems = (commission.lootTable ?? []).map((l) => ({ itemId: l.itemId, quantity: l.minQty }));
-        const { perMemberLoot, pendingLeaderLoot } = distributeCommissionLoot(
-          party.rule?.lootContract ?? 'equal_split',
-          playerChars.map((c) => c.id),
-          lootItems
-        );
-        for (const ch of playerChars) {
-          ch.silver = (ch.silver ?? 0) + (commission.rewardSilver ?? 0);
-          ch.exp = (ch.exp ?? 0) + (commission.rewardExp ?? 0);
-          ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
-          ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
-          ch.inventory = [...(ch.inventory ?? []), ...(perMemberLoot[ch.id] ?? []).map((i) => ({ itemId: i.itemId, quantity: i.quantity }))];
-          await store.saveCharacter(ch);
-        }
-        if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
-      }
+      if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
       await store.saveCommissionReport({
         id: `report_${row.id}`,
         missionSessionId: row.id,

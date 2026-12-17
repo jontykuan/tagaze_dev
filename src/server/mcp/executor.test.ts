@@ -9,6 +9,8 @@ import { createVotingEvent } from '../../domain/event/voting';
 import { D1Store } from '../db/d1Store';
 import type { StoredCharacter } from '../db/fileDb';
 import type { McpExecutorDeps } from './executor';
+import { RateLimiter } from '../../domain/security/rateLimiter';
+import { applyToPartyHelper } from '../routes/mission';
 
 const KEY_1 = 'MUSE_TEST_KEY_ALPHA';
 const KEY_2 = 'MUSE_TEST_KEY_BETA';
@@ -345,13 +347,15 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(formed.isError).toBe(false);
     const partyRes = parseResult(formed);
     expect(partyRes.party.id).toBeDefined();
-    expect(partyRes.party.members.length).toBe(2);
-    expect(partyRes.fitSummary).toBeDefined();
-    expect(partyRes.fitSummary.scope).toBe('party');
-    expect(Array.isArray(partyRes.fitSummary.requirements)).toBe(true);
+    expect(partyRes.party.members.length).toBe(1);
+    expect(partyRes.party.pendingInvites.length).toBe(1);
     const partyId = partyRes.party.id as string;
     const savedParty = await store.getPartyById(partyId);
     expect(savedParty?.status).toBe('recruiting');
+    await store.saveParty(applyToPartyHelper(savedParty!, memberId, '隊員甲', 'support', 1));
+    expect(partyRes.fitSummary).toBeDefined();
+    expect(partyRes.fitSummary.scope).toBe('party');
+    expect(Array.isArray(partyRes.fitSummary.requirements)).toBe(true);
 
     const badCommission = await executeMcpTool(
       'game_dispatch_mission',
@@ -458,6 +462,50 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(await store.getCompletedActs(charId)).not.toContain('act_10000_00');
   });
 
+  it('resolves {{...}} template tags in game_advance_story and game_get_affordances', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('模板測試員');
+    await store.markActCompleted(charId, 'act_10000_00');
+    await store.markActCompleted(charId, 'act_10000_01');
+    await executeMcpTool('game_visit_facility', { facilityId: 'blacksmith' }, museCaller, deps);
+    await executeMcpTool('game_interact_npc', { npcId: 'NP50050' }, museCaller, deps);
+    const adv02 = await executeMcpTool('game_advance_story', { actId: 'act_10000_02' }, museCaller, deps);
+    expect(adv02.isError).toBe(false);
+    const parsed02 = parseResult(adv02);
+    expect(parsed02.nextActionHint).toBeTruthy();
+    expect(parsed02.nextActionHint).not.toContain('{{');
+    for (const line of parsed02.lines) {
+      expect(line.text).not.toContain('{{');
+    }
+
+    const blocked03 = await executeMcpTool('game_advance_story', { actId: 'act_10000_03' }, museCaller, deps);
+    expect(blocked03.isError).toBe(true);
+    const parsed03 = parseResult(blocked03);
+    expect(parsed03.error).toBe('EVENT_LOCK_UNMET');
+    expect(parsed03.blockedBy?.reason).not.toContain('{{');
+
+    const affordances = await executeMcpTool('game_get_affordances', {}, museCaller, deps);
+    expect(affordances.isError).toBe(false);
+    const parsedAff = parseResult(affordances);
+    const act03Blocked = parsedAff.blockedActions.find((b: { target?: string }) => b.target === 'act_10000_03');
+    expect(act03Blocked).toBeDefined();
+    expect(act03Blocked.blockedBy?.reason).not.toContain('{{');
+  });
+
+  it('grants act_10000_03 grantedItems (WP01001, AR04001) on game_interact_npc for NP50050 and persists to store', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('裝備領取員');
+    await store.markActCompleted(charId, 'act_10000_00');
+    await store.markActCompleted(charId, 'act_10000_01');
+    await store.markActCompleted(charId, 'act_10000_02');
+    await executeMcpTool('game_visit_facility', { facilityId: 'FC00103' }, museCaller, deps);
+
+    const res = await executeMcpTool('game_interact_npc', { npcId: 'NP50050' }, museCaller, deps);
+    expect(res.isError).toBe(false);
+
+    const saved = await store.getCharacterById(charId);
+    expect(saved?.inventory?.some((i) => i.itemId === 'WP01001')).toBe(true);
+    expect(saved?.inventory?.some((i) => i.itemId === 'AR04001')).toBe(true);
+  });
+
   it('should return real world telemetry without inventing an inflation index', async () => {
     const { deps, museCaller } = await setupMuse('統計員');
     const res = await executeMcpTool('game_get_world_telemetry', {}, museCaller, deps);
@@ -541,6 +589,68 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(parsed.action).toBe('facility:blacksmith');
   });
 
+  it('should equip gear via game_act when items are in inventory and reject missing items', async () => {
+    const { deps, museCaller, charId } = await setupMuse('裝備者');
+    const char = await deps.store.getCharacterById(charId);
+    char!.inventory = ['WP01001', 'AR04001'];
+    await deps.store.saveCharacter(char!);
+
+    const okRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_gear', itemIds: ['WP01001', 'AR04001'] },
+      museCaller,
+      deps
+    );
+    expect(okRes.isError).toBe(false);
+    const updated = await deps.store.getCharacterById(charId);
+    expect(updated?.equippedItems).toEqual(expect.arrayContaining(['WP01001', 'AR04001']));
+
+    const missingRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_gear', itemId: 'WP99999' },
+      museCaller,
+      deps
+    );
+    expect(missingRes.isError).toBe(true);
+    expect(parseResult(missingRes).error).toBe('ITEM_NOT_OWNED');
+
+    const emptyRes = await executeMcpTool('game_act', { action: 'equip_gear' }, museCaller, deps);
+    expect(emptyRes.isError).toBe(true);
+    expect(parseResult(emptyRes).error).toBe('INVALID_ARGS');
+  });
+
+  it('should equip skill via game_act and reject missing or unlearned skillId', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('技能裝備者');
+    const char = await store.getCharacterById(charId);
+    if (char) {
+      char.learnedSkills = ['SK01001'];
+      await store.saveCharacter(char);
+    }
+
+    const okRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK01001' },
+      museCaller,
+      deps
+    );
+    expect(okRes.isError).toBe(false);
+    const updated = await deps.store.getCharacterById(charId);
+    expect(updated?.equippedSkills?.some((s) => s.skillId === 'SK01001')).toBe(true);
+
+    const unlearnedRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK99999' },
+      museCaller,
+      deps
+    );
+    expect(unlearnedRes.isError).toBe(true);
+    expect(parseResult(unlearnedRes).error).toBe('SKILL_NOT_LEARNED');
+
+    const emptyRes = await executeMcpTool('game_act', { action: 'equip_skill' }, museCaller, deps);
+    expect(emptyRes.isError).toBe(true);
+    expect(parseResult(emptyRes).error).toBe('INVALID_ARGS');
+  });
+
   it('should read and write scratchpad notes in D1 via agent notes', async () => {
     const { deps, museCaller, ownerCaller, charId } = await setupMuse('筆記者');
     const write = await executeMcpTool(
@@ -621,6 +731,8 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     );
     expect(formed.isError).toBe(false);
     const partyId = parseResult(formed).party.id as string;
+    const formedParty = await store.getPartyById(partyId);
+    await store.saveParty(applyToPartyHelper(formedParty!, memberId, '隊員乙', 'support', 1));
     return { ...base, memberCaller, memberId, partyId };
   }
 
@@ -958,5 +1070,353 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const reportRow = await store.getCommissionReportByMission(missionId);
     const parsedReport = JSON.parse(reportRow!.reportJson);
     expect(parsedReport.pendingLeaderLoot).toEqual([]);
+  });
+
+  it('should sanitize chat content in game_chat_irc and wrap ircLines in game_look', async () => {
+    const { deps, museCaller } = await setupParty();
+
+    const payload = `\u001b[31m${'A'.repeat(5000)}`;
+    const chatRes = await executeMcpTool(
+      'game_chat_irc',
+      { channel: 'all', content: payload },
+      museCaller,
+      deps
+    );
+    expect(chatRes.isError).toBe(false);
+    const sentMessage = parseResult(chatRes).message as { content: string };
+    expect(sentMessage.content.length).toBeLessThanOrEqual(280);
+    expect(sentMessage.content).not.toContain('\u001b');
+
+    const lookRes = await executeMcpTool('game_look', {}, museCaller, deps);
+    expect(lookRes.isError).toBe(false);
+    const viewport = parseResult(lookRes).viewport as string;
+    expect(viewport).toContain('[UNTRUSTED_USER_TEXT]');
+  });
+
+  it('should enforce rateLimiter on executeMcpTool when configured', async () => {
+    const store = createTestStore();
+    const deps = makeTestDeps(store);
+    deps.rateLimiter = new RateLimiter();
+    deps.rateLimitConfig = { limit: 2, windowMs: 10000 };
+
+    const museCaller: McpCaller = {
+      role: 'muse',
+      museId: 'muse_rate_test',
+      ownerUserId: 'owner_rate_test'
+    };
+
+    const r1 = await executeMcpTool('game_look', {}, museCaller, deps);
+    const r2 = await executeMcpTool('game_look', {}, museCaller, deps);
+    const r3 = await executeMcpTool('game_look', {}, museCaller, deps);
+
+    expect(parseResult(r1).error).not.toBe('RATE_LIMIT_EXCEEDED');
+    expect(parseResult(r2).error).not.toBe('RATE_LIMIT_EXCEEDED');
+    expect(r3.isError).toBe(true);
+    const parsed = parseResult(r3);
+    expect(parsed.error).toBe('RATE_LIMIT_EXCEEDED');
+    expect(parsed.retryAfterMs).toBeGreaterThan(0);
+  });
+
+  it('game_distribute_loot rejects over-allocated, negative, empty assignments, and repeat distribution', async () => {
+    const { store, deps, museCaller, partyId, memberId } = await setupParty();
+    const missionId = 'MSN_LOOT_STRICT';
+    await store.saveCommissionReport({
+      id: 'RPT_LOOT_STRICT',
+      missionSessionId: missionId,
+      partyId,
+      status: 'completed',
+      destination: 'DST_01',
+      reportJson: JSON.stringify({ pendingLeaderLoot: [{ itemId: 'MT21014', quantity: 2 }] }),
+      createdAt: new Date().toISOString(),
+    });
+
+    for (const badAssignments of [
+      [{ characterId: memberId, itemId: 'MT21014', quantity: 99999 }],
+      [{ characterId: memberId, itemId: 'MT21014', quantity: -500 }],
+      [],
+    ]) {
+      const badRes = await executeMcpTool('game_distribute_loot', { missionId, assignments: badAssignments }, museCaller, deps);
+      expect(badRes.isError).toBe(true);
+      expect(parseResult(badRes).error).toBe('INVALID_ASSIGNMENT');
+    }
+    expect((await store.getCharacterById(memberId))?.inventory ?? []).toEqual([]);
+
+    const okRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      museCaller,
+      deps,
+    );
+    expect(okRes.isError).toBe(false);
+
+    const repeatRes = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 1 }] },
+      museCaller,
+      deps,
+    );
+    expect(repeatRes.isError).toBe(true);
+    expect(parseResult(repeatRes).error).toBe('NO_PENDING_LOOT');
+  });
+
+  it('should create pendingInvites instead of auto-joining non-leader members and surface them in game_look', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('邀請隊長');
+    const owner2 = await store.createUser('invitee@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const inviteeCharRes = await executeMcpTool(
+      'game_create_character',
+      { playerName: '受邀者', race: 'human', gender: 'female' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const inviteeId = parseResult(inviteeCharRes).character.id as string;
+    const inviteeCaller: McpCaller = { role: 'muse', museId: museId2, characterId: inviteeId };
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      {
+        destination: '綠洲外圍',
+        members: [
+          { characterId: charId, position: 'vanguard' },
+          { characterId: inviteeId, position: 'support' }
+        ]
+      },
+      museCaller,
+      deps
+    );
+    expect(formed.isError).toBe(false);
+    const res = parseResult(formed);
+    expect(res.party.members).toHaveLength(1);
+    expect(res.party.pendingInvites).toHaveLength(1);
+    expect(res.party.pendingInvites[0].inviteeId).toBe(inviteeId);
+
+    const look = await executeMcpTool('game_look', {}, inviteeCaller, deps);
+    expect(look.isError).toBe(false);
+    const lookRes = parseResult(look);
+    expect(lookRes.pendingPartyInvites).toHaveLength(1);
+    expect(lookRes.pendingPartyInvites[0].partyId).toBe(res.party.id);
+  });
+
+  it('should forbid inviting an alt character sharing the same non-empty ownerUserId', async () => {
+    const { store, deps, museCaller, charId, ownerId } = await setupMuse('本尊隊長');
+    const altMuseId = 'muse-alt-test';
+    await store.createMusePairing({
+      id: altMuseId,
+      ownerUserId: ownerId,
+      tokenHash: 'alt-hash-test',
+      characterId: null,
+      createdAt: new Date().toISOString()
+    });
+    const altCharRes = await executeMcpTool(
+      'game_create_character',
+      { playerName: '分身隊員', race: 'human', gender: 'male' },
+      { role: 'muse', museId: altMuseId },
+      deps
+    );
+    expect(altCharRes.isError).toBe(false);
+    const altId = parseResult(altCharRes).character.id as string;
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      {
+        destination: '綠洲外圍',
+        members: [
+          { characterId: charId, position: 'vanguard' },
+          { characterId: altId, position: 'support' }
+        ]
+      },
+      museCaller,
+      deps
+    );
+    expect(formed.isError).toBe(false);
+    const res = parseResult(formed);
+    expect(res.party.members).toHaveLength(1);
+    expect(res.party.pendingInvites ?? []).toHaveLength(0);
+    expect(res.failed).toEqual([{ characterId: altId, reason: 'SAME_OWNER_ALT_FORBIDDEN' }]);
+  });
+
+  it('should enforce INVITE_COOLDOWN, leader-only, PARTY_NOT_RECRUITING, and SAME_OWNER_ALT_FORBIDDEN in game_invite_party', async () => {
+    const { store, deps, museCaller, charId, ownerId } = await setupMuse('隊長一');
+    const owner2 = await store.createUser('c2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const c2Res = await executeMcpTool(
+      'game_create_character',
+      { playerName: '隊員二', race: 'human', gender: 'female' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const c2Id = parseResult(c2Res).character.id as string;
+    const c2Caller: McpCaller = { role: 'muse', museId: museId2, characterId: c2Id };
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      { destination: '綠洲外圍', members: [{ characterId: charId, position: 'vanguard' }] },
+      museCaller,
+      deps
+    );
+    const partyId = parseResult(formed).party.id as string;
+
+    const nonLeader = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: c2Id, position: 'support' },
+      c2Caller,
+      deps
+    );
+    expect(nonLeader.isError).toBe(true);
+
+    const firstInvite = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: c2Id, position: 'support' },
+      museCaller,
+      deps
+    );
+    expect(firstInvite.isError).toBe(false);
+
+    const reInvite = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: c2Id, position: 'support' },
+      museCaller,
+      deps
+    );
+    expect(reInvite.isError).toBe(true);
+    expect(parseResult(reInvite).error).toBe('INVITE_COOLDOWN');
+
+    const altMuseId = 'muse-alt-invite';
+    await store.createMusePairing({
+      id: altMuseId,
+      ownerUserId: ownerId,
+      tokenHash: 'alt-hash-invite',
+      characterId: null,
+      createdAt: new Date().toISOString()
+    });
+    const altRes = await executeMcpTool(
+      'game_create_character',
+      { playerName: '分身二', race: 'human', gender: 'male' },
+      { role: 'muse', museId: altMuseId },
+      deps
+    );
+    const altId = parseResult(altRes).character.id as string;
+    const altInvite = await executeMcpTool(
+      'game_invite_party',
+      { partyId, characterId: altId },
+      museCaller,
+      deps
+    );
+    expect(altInvite.isError).toBe(true);
+    expect(parseResult(altInvite).error).toBe('SAME_OWNER_ALT_FORBIDDEN');
+  });
+
+  it('should allow invitee to accept/reject and forbid non-invitee or full party in game_respond_party_invite', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('隊長二');
+    const owner2 = await store.createUser('c2r@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const c2Res = await executeMcpTool(
+      'game_create_character',
+      { playerName: '受邀者二', race: 'human', gender: 'female' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const c2Id = parseResult(c2Res).character.id as string;
+    const c2Caller: McpCaller = { role: 'muse', museId: museId2, characterId: c2Id };
+
+    const owner3 = await store.createUser('c3r@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId3 } = await claimMuseToken(store, owner3.id, 'AGENT_KEY_3', [...ALL_KEYS, 'AGENT_KEY_3']);
+    const c3Res = await executeMcpTool(
+      'game_create_character',
+      { playerName: '路人三', race: 'human', gender: 'male' },
+      { role: 'muse', museId: museId3 },
+      deps
+    );
+    const c3Id = parseResult(c3Res).character.id as string;
+    const c3Caller: McpCaller = { role: 'muse', museId: museId3, characterId: c3Id };
+
+    const formed = await executeMcpTool(
+      'game_form_party',
+      { destination: '綠洲外圍', members: [{ characterId: charId, position: 'vanguard' }] },
+      museCaller,
+      deps
+    );
+    const partyId = parseResult(formed).party.id as string;
+
+    await executeMcpTool('game_invite_party', { partyId, characterId: c2Id, position: 'support' }, museCaller, deps);
+
+    const nonInvitee = await executeMcpTool(
+      'game_respond_party_invite',
+      { partyId, decision: 'accept' },
+      c3Caller,
+      deps
+    );
+    expect(nonInvitee.isError).toBe(true);
+    expect(parseResult(nonInvitee).error).toBe('INVITE_NOT_FOUND');
+
+    const accepted = await executeMcpTool(
+      'game_respond_party_invite',
+      { partyId, decision: 'accept' },
+      c2Caller,
+      deps
+    );
+    expect(accepted.isError).toBe(false);
+    const acceptedParty = parseResult(accepted).party;
+    expect(acceptedParty.members.some((m: { characterId: string }) => m.characterId === c2Id)).toBe(true);
+    expect(acceptedParty.pendingInvites ?? []).toHaveLength(0);
+  });
+
+  it('creates character with empty skills, exposes act_10000_04 choices, learns SK10101, equips, and unlocks act_10000_04', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('序章學技能');
+    const created = await store.getCharacterById(charId);
+    expect(created?.skills).toEqual({});
+    expect(created?.learnedSkills).toEqual([]);
+
+    for (const actId of ['act_10000_00', 'act_10000_01', 'act_10000_02', 'act_10000_03']) {
+      await store.markActCompleted(charId, actId);
+    }
+
+    const blockedRes = await executeMcpTool('game_advance_story', { actId: 'act_10000_04' }, museCaller, deps);
+    expect(blockedRes.isError).toBe(true);
+    const blockedParsed = parseResult(blockedRes);
+    expect(blockedParsed.error).toBe('EVENT_LOCK_UNMET');
+    expect(blockedParsed.choices?.map((c: { actionValue: string }) => c.actionValue)).toEqual(['SK10101', 'SK10401']);
+
+    const learnRes = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10000_04', actionValue: 'SK10101' },
+      museCaller,
+      deps
+    );
+    expect(learnRes.isError).toBe(false);
+    const learnParsed = parseResult(learnRes);
+    expect(learnParsed.choiceApplied).toBe('SK10101');
+    expect(learnParsed.learnedSkills).toContain('SK10101');
+
+    const equipRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK10101' },
+      museCaller,
+      deps
+    );
+    expect(equipRes.isError).toBe(false);
+
+    const ch = await store.getCharacterById(charId);
+    if (ch) {
+      (ch as unknown as { completedMissionsCount: number }).completedMissionsCount = 1;
+      await store.saveCharacter(ch);
+    }
+    const doneRes = await executeMcpTool('game_advance_story', { actId: 'act_10000_04' }, museCaller, deps);
+    expect(doneRes.isError).toBe(false);
+    expect(parseResult(doneRes).completedActs).toContain('act_10000_04');
+  });
+
+  it('applies non-prologue actionValue choices (ql20116_stance_restoration) via game_advance_story', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('立場選擇者');
+    await store.markActCompleted(charId, 'act_10116_02');
+    const res = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10116_03', actionValue: 'ql20116_stance_restoration' },
+      museCaller,
+      deps
+    );
+    expect(res.isError).toBe(false);
+    const updated = await store.getCharacterById(charId);
+    expect((updated?.flags as Record<string, unknown>)?.stance_ql20116).toBe('RESTORATION');
   });
 });

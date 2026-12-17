@@ -100,11 +100,21 @@ export class D1Store {
   }
 
   public async getCharactersForUser(userId: string): Promise<StoredCharacter[]> {
-    const res = await this.db
-      .prepare('SELECT * FROM "Character" WHERE "userId" = ? ORDER BY "createdAt" ASC')
-      .bind(userId)
-      .all<CharacterRow>();
-    return (res.results ?? []).map((row) => this.toStoredCharacter(row));
+    try {
+      const res = await this.db
+        .prepare(
+          'SELECT * FROM "Character" WHERE "userId" = ? OR "id" IN (SELECT "characterId" FROM "MusePairing" WHERE "ownerUserId" = ? AND "characterId" IS NOT NULL) ORDER BY "createdAt" ASC'
+        )
+        .bind(userId, userId)
+        .all<CharacterRow>();
+      return (res.results ?? []).map((row) => this.toStoredCharacter(row));
+    } catch {
+      const res = await this.db
+        .prepare('SELECT * FROM "Character" WHERE "userId" = ? ORDER BY "createdAt" ASC')
+        .bind(userId)
+        .all<CharacterRow>();
+      return (res.results ?? []).map((row) => this.toStoredCharacter(row));
+    }
   }
 
   /**
@@ -360,7 +370,7 @@ export class D1Store {
         opts?.maxMembers ?? party.rule.maxMembers ?? 8,
         opts?.recruitmentMode ?? party.rule.type ?? 'open',
         0, 1,
-        JSON.stringify(party.rule), JSON.stringify(party.members),
+        JSON.stringify({ ...party.rule, pendingInvites: party.pendingInvites ?? [] }), JSON.stringify(party.members),
         JSON.stringify(party.pendingApplicants ?? []), party.createdAt, new Date().toISOString()
       )
       .run();
@@ -852,7 +862,7 @@ export class D1Store {
         `UPDATE "Party" SET "leaderId" = ?, "destination" = ?, "commissionId" = ?, "status" = ?, "ruleJson" = ?, "membersJson" = ?, "pendingApplicantsJson" = ?, "updatedAt" = ? WHERE "id" = ?`
       )
       .bind(
-        party.leaderId, party.destination, party.commissionId ?? null, party.status, JSON.stringify(party.rule),
+        party.leaderId, party.destination, party.commissionId ?? null, party.status, JSON.stringify({ ...party.rule, pendingInvites: party.pendingInvites ?? [] }),
         JSON.stringify(party.members), JSON.stringify(party.pendingApplicants ?? []),
         new Date().toISOString(), party.id
       )
@@ -1269,6 +1279,15 @@ export class D1Store {
     return parties.find((p) => p.members.some((m) => m.characterId === characterId));
   }
 
+  /** 招募中或委託進行中且包含該角色的隊伍。 */
+  public async findActivePartyForCharacter(characterId: string): Promise<Party | undefined> {
+    const res = await this.db
+      .prepare('SELECT * FROM "Party" WHERE "status" IN (\'recruiting\', \'in_mission\') ORDER BY "createdAt" ASC')
+      .all<PartyRow>();
+    const parties = (res.results ?? []).map((row) => toParty(row));
+    return parties.find((p) => p.members.some((m) => m.characterId === characterId));
+  }
+
   // --- SSO Ticket Operations ---
 
   public async createSsoTicket(
@@ -1631,14 +1650,16 @@ interface PartyRow {
 }
 
 function toParty(row: PartyRow): Party {
+  const { pendingInvites, ...rule } = JSON.parse(row.ruleJson) as Party['rule'] & { pendingInvites?: Party['pendingInvites'] };
   return {
     id: row.id,
     leaderId: row.leaderId,
     destination: row.destination,
     commissionId: row.commissionId ?? undefined,
     status: row.status as Party['status'],
-    rule: JSON.parse(row.ruleJson) as Party['rule'],
+    rule,
     members: JSON.parse(row.membersJson) as Party['members'],
+    pendingInvites: Array.isArray(pendingInvites) ? pendingInvites : [],
     pendingApplicants: JSON.parse(row.pendingApplicantsJson || '[]') as Party['pendingApplicants'],
     createdAt: row.createdAt
   };

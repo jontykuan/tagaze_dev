@@ -108,6 +108,14 @@ export interface PartyMember {
   [key: string]: any;
 }
 
+export interface PartyInvite {
+  partyId: string;
+  inviterId: string;
+  inviteeId: string;
+  position?: PartyRole;
+  createdAt: string;
+}
+
 export interface Party {
   id: string;
   leaderId: string;
@@ -116,6 +124,7 @@ export interface Party {
   status: 'recruiting' | 'in_mission' | 'disbanded';
   rule: RecruitmentRule;
   members: PartyMember[];
+  pendingInvites?: PartyInvite[];
   pendingApplicants?: Array<{
     characterId: string;
     name: string;

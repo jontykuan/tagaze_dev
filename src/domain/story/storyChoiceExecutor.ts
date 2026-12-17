@@ -1,0 +1,664 @@
+import { evaluateTeynaHerbReward } from '../quest/teynaHerbReward';
+import { evaluateQuinbyCloakClue } from '../quest/quinbyCloakClue';
+import { evaluateGermienDuelResult } from '../quest/germienDuelSettlement';
+
+export interface StoryChoiceContext {
+  currentActId: string;
+  completedActs: string[];
+  currentNodeIndex?: number;
+}
+
+export interface StoryChoiceResult {
+  applied: boolean;
+  message: string;
+  error?: string;
+  nextActId?: string;
+  nextNodeIndex?: number;
+  completedActIds?: string[];
+  sendMailId?: string;
+  logCategory?: 'story' | 'action' | 'menu';
+}
+
+function formatShortage(items: Array<{ name: string; required: number; current: number }>): string {
+  const shortages = items
+    .filter((i) => i.current < i.required)
+    .map((i) => `[${i.name}] 尚缺 ${i.required - i.current}`);
+  return shortages.length > 0 ? `[任務] 素材不足：${shortages.join(', ')}` : '';
+}
+
+function getEntryId(entry: unknown): string | undefined {
+  if (typeof entry === 'string') return entry;
+  if (entry && typeof entry === 'object') {
+    const obj = entry as { itemId?: string; id?: string };
+    return obj.itemId ?? obj.id;
+  }
+  return undefined;
+}
+
+function getItemQty(character: any, itemId: string): number {
+  const inv: unknown[] = Array.isArray(character?.inventory) ? character.inventory : [];
+  let total = 0;
+  for (const entry of inv) {
+    if (getEntryId(entry) === itemId) {
+      if (typeof entry === 'string') total += 1;
+      else total += (entry as { quantity?: number }).quantity ?? 1;
+    }
+  }
+  return total;
+}
+
+function hasItem(character: any, itemId: string): boolean {
+  return getItemQty(character, itemId) > 0;
+}
+
+function grantItem(character: any, itemId: string, qty: number = 1): void {
+  if (!Array.isArray(character.inventory)) character.inventory = [];
+  const existing = character.inventory.find(
+    (e: unknown) => e && typeof e === 'object' && ((e as any).itemId === itemId || (e as any).id === itemId)
+  );
+  if (existing) {
+    existing.quantity = (existing.quantity ?? 1) + qty;
+  } else {
+    character.inventory.push({ itemId, quantity: qty });
+  }
+}
+
+function removeItemQty(character: any, itemId: string, count: number = 1): boolean {
+  if (!Array.isArray(character.inventory) || getItemQty(character, itemId) < count) return false;
+  let remaining = count;
+  const next: unknown[] = [];
+  for (const entry of character.inventory) {
+    if (remaining > 0 && getEntryId(entry) === itemId) {
+      if (typeof entry === 'string') {
+        remaining -= 1;
+        continue;
+      }
+      const q = (entry as { quantity?: number }).quantity ?? 1;
+      if (q <= remaining) {
+        remaining -= q;
+        continue;
+      }
+      (entry as { quantity: number }).quantity = q - remaining;
+      remaining = 0;
+    }
+    next.push(entry);
+  }
+  character.inventory = next;
+  return true;
+}
+
+function learnSkill(character: any, skillId: string): void {
+  if (!Array.isArray(character.learnedSkills)) character.learnedSkills = [];
+  if (!character.learnedSkills.includes(skillId)) {
+    character.learnedSkills.push(skillId);
+  }
+  if (!character.skills || Array.isArray(character.skills)) {
+    const arr = Array.isArray(character.skills) ? character.skills : [];
+    const map: Record<string, number> = {};
+    for (const s of arr) map[s] = 1;
+    character.skills = map;
+  }
+  character.skills[skillId] = character.skills[skillId] ?? 1;
+}
+
+const TRACK_MAP: Record<string, { type: 'skill' | 'item'; id: string; silver: number; exp: number; rep: number }> = {
+  ql20108_track_a_skill_disassemble: { type: 'skill', id: 'SK40206', silver: 1000, exp: 500, rep: 15 },
+  ql20108_track_a_skill_beast: { type: 'skill', id: 'SK10208', silver: 1000, exp: 500, rep: 15 },
+  ql20108_track_b_blueprint_goggles: { type: 'item', id: 'MT81004', silver: 1000, exp: 500, rep: 15 },
+  ql20109_track_a_skill_herb: { type: 'skill', id: 'SK60002', silver: 1000, exp: 500, rep: 15 },
+  ql20109_track_a_skill_fieldprep: { type: 'skill', id: 'SK30206', silver: 1000, exp: 500, rep: 15 },
+  ql20109_track_a_skill_flame: { type: 'skill', id: 'SK10213', silver: 1000, exp: 500, rep: 15 },
+  ql20109_track_b_blueprint_pouch: { type: 'item', id: 'MT81005', silver: 1000, exp: 500, rep: 15 },
+  ql20110_track_a_skill_heavyfoot: { type: 'skill', id: 'SK60003', silver: 1000, exp: 500, rep: 15 },
+  ql20110_track_a_skill_repair: { type: 'skill', id: 'SK50208', silver: 1000, exp: 500, rep: 15 },
+  ql20110_track_a_skill_breakershell: { type: 'skill', id: 'SK50209', silver: 1000, exp: 500, rep: 15 },
+  ql20110_track_b_blueprint_belt: { type: 'item', id: 'MT81006', silver: 1000, exp: 500, rep: 15 },
+  ql20111_track_a_skill_requiem: { type: 'skill', id: 'SK70208', silver: 1000, exp: 500, rep: 15 },
+  ql20111_track_b_blueprint_bell: { type: 'item', id: 'MT81007', silver: 1000, exp: 500, rep: 15 },
+  ql20112_track_a_skill_dualwield: { type: 'skill', id: 'SK60001', silver: 1500, exp: 600, rep: 20 },
+  ql20112_track_a_skill_hammer: { type: 'skill', id: 'SK50207', silver: 1500, exp: 600, rep: 20 },
+  ql20112_track_b_blueprint_hammer: { type: 'item', id: 'MT81002', silver: 1500, exp: 600, rep: 20 },
+  ql20112_track_b_blueprint_dagger: { type: 'item', id: 'MT81003', silver: 1500, exp: 600, rep: 20 },
+  ql20113_track_a_skill_guard: { type: 'skill', id: 'SK20208', silver: 1200, exp: 500, rep: 15 },
+  ql20113_track_a_skill_scale: { type: 'skill', id: 'SK10209', silver: 1200, exp: 500, rep: 15 },
+  ql20113_track_b_blueprint_cloak: { type: 'item', id: 'MT81008', silver: 1200, exp: 500, rep: 15 },
+  ql20114_track_a_skill_reap: { type: 'skill', id: 'SK10210', silver: 1200, exp: 500, rep: 15 },
+  ql20114_track_b_blueprint_bracer: { type: 'item', id: 'MT81009', silver: 1200, exp: 500, rep: 15 },
+  ql20115_track_a_skill_spear: { type: 'skill', id: 'SK10211', silver: 1500, exp: 600, rep: 20 },
+  ql20115_track_a_skill_palm: { type: 'skill', id: 'SK10212', silver: 1500, exp: 600, rep: 20 },
+  ql20115_track_b_blueprint_shield: { type: 'item', id: 'MT81010', silver: 1500, exp: 600, rep: 20 },
+  ql20116_track_a_skill_shadow: { type: 'skill', id: 'SK10214', silver: 1500, exp: 600, rep: 20 },
+  ql20116_track_a_skill_intuition: { type: 'skill', id: 'SK60004', silver: 1500, exp: 600, rep: 20 },
+  ql20116_track_b_blueprint_mask: { type: 'item', id: 'MT81011', silver: 1500, exp: 600, rep: 20 },
+  ql20117_track_a_skill_smashmech: { type: 'skill', id: 'SK50210', silver: 1500, exp: 600, rep: 20 },
+  ql20117_track_b_blueprint_ring: { type: 'item', id: 'MT81012', silver: 1500, exp: 600, rep: 20 },
+  ql20118_track_a_skill_burst: { type: 'skill', id: 'SK70209', silver: 1500, exp: 600, rep: 20 },
+  ql20118_track_a_skill_conserve: { type: 'skill', id: 'SK60005', silver: 1500, exp: 600, rep: 20 },
+  ql20118_track_b_blueprint_robe: { type: 'item', id: 'MT81013', silver: 1500, exp: 600, rep: 20 }
+};
+
+/**
+ * Pure domain executor for all story node `actionValue` choices across `storyActs`.
+ */
+export function executeStoryChoice(
+  actionValue: string,
+  character: any,
+  ctx: StoryChoiceContext
+): StoryChoiceResult {
+  if (character && !character.flags) character.flags = {};
+
+  if (actionValue === 'borrow_strange_knife') {
+    if ((character.silver || 0) >= 2000) {
+      character.silver -= 2000;
+      character.flags.foca_knife_deposit_paid = true;
+      grantItem(character, 'WP02901', 1);
+      return {
+        applied: true,
+        message: '交付 2,000 銀幣押金，借得 [形狀奇怪的刀]。前往暗巷！',
+        completedActIds: ['act_10101_06'],
+        nextActId: 'act_10101_07',
+        nextNodeIndex: 0,
+        logCategory: 'story'
+      };
+    }
+    const msg = '[任務] 借出 奇怪形狀的刀 需要支付 銀幣 2,000。';
+    return { applied: false, message: msg, error: msg, logCategory: 'story' };
+  }
+
+  if (actionValue === 'barbary_branch_give_knife') {
+    removeItemQty(character, 'WP02901', 1);
+    character.flags.barbary_branch_give_knife = true;
+    character.flags.pigeon_hideout_unlocked = true;
+    character.flags.pigeon_hideout_closed = false;
+    return {
+      applied: true,
+      message: '短刀被昆比奪走。解鎖 [皮皮幫據點] 與昆比盜賊全套訓練！',
+      completedActIds: ['act_10101_07'],
+      nextActId: 'act_10101_08a',
+      nextNodeIndex: 0,
+      logCategory: 'action'
+    };
+  }
+
+  if (actionValue === 'barbary_branch_fight_quinby') {
+    return {
+      applied: true,
+      message: '擊退了昆比的偷襲！逼問出皮皮幫秘密巢穴位置。',
+      nextNodeIndex: 1,
+      logCategory: 'story'
+    };
+  }
+
+  if (actionValue === 'barbary_branch_go_hideout') {
+    removeItemQty(character, 'WP02901', 1);
+    character.flags.barbary_branch_hideout = true;
+    character.flags.pigeon_hideout_unlocked = true;
+    character.flags.pigeon_hideout_closed = false;
+    return {
+      applied: true,
+      message: '前往皮皮幫據點見柯門塔，短刀被收繳。解鎖 [皮皮幫據點] 與昆比盜賊訓練！',
+      completedActIds: ['act_10101_07'],
+      nextActId: 'act_10101_08a',
+      nextNodeIndex: 0,
+      logCategory: 'action'
+    };
+  }
+
+  if (actionValue === 'barbary_branch_return_mansion') {
+    character.flags.barbary_branch_noble = true;
+    character.flags.germien_training_unlocked = true;
+    character.flags.pigeon_hideout_closed = true;
+    character.silver = (character.silver || 0) + 5000;
+    learnSkill(character, 'SK20108');
+    return {
+      applied: true,
+      message: '短刀借沙奈鑑賞後歸還。獲得 5,000 銀幣賞金與技能 [忠誠]，解鎖傑米恩騎士訓練！皮皮幫據點暫時關閉。',
+      completedActIds: ['act_10101_07'],
+      nextActId: 'act_10101_08b',
+      nextNodeIndex: 0,
+      logCategory: 'action'
+    };
+  }
+
+  if (actionValue === 'foca_refund_knife_deposit') {
+    if (hasItem(character, 'WP02901') && character.flags.foca_knife_deposit_paid) {
+      removeItemQty(character, 'WP02901', 1);
+      character.silver = (character.silver || 0) + 2000;
+      character.flags.foca_knife_deposit_paid = false;
+      character.flags.foca_knife_deposit_refunded = true;
+      return {
+        applied: true,
+        message: '將 [形狀奇怪的刀] 歸還佛卡，全額領回 2,000 銀幣押金！',
+        logCategory: 'action'
+      };
+    }
+    return { applied: false, message: '未持有 [形狀奇怪的刀] 或未支付押金。', error: 'REFUND_PRECONDITION_UNMET', logCategory: 'action' };
+  }
+
+  if (actionValue === 'mumu_quest_smell') {
+    if ((character.reputation || 0) >= 5 && ctx.completedActs.includes('act_10000_05')) {
+      return {
+        applied: true,
+        message: '在聖所察覺異樣的濃烈酒氣……',
+        nextActId: 'act_10102_01',
+        nextNodeIndex: 0,
+        logCategory: 'story'
+      };
+    }
+    return { applied: false, message: '聲望不足 5 或尚未完成序章。', error: 'QUEST_PRECONDITION_UNMET', logCategory: 'story' };
+  }
+
+  if (actionValue === 'mumu_beja_excuse' || actionValue === 'mumu_beja_blame_friend') {
+    return {
+      applied: true,
+      message: '貝加要求準備解酒材料：蟻酸、黏液球、生命藥劑、湖畔草。',
+      nextNodeIndex: 1,
+      logCategory: 'story'
+    };
+  }
+
+  if (actionValue === 'deliver_sobering_materials') {
+    const needed = ['MT41005', 'MT41004', 'CS11001', 'MT21005'];
+    if (needed.every((id) => hasItem(character, id))) {
+      needed.forEach((id) => removeItemQty(character, id, 1));
+      grantItem(character, 'CS11007', 1);
+      return {
+        applied: true,
+        message: '[特製解酒劑] 製作成功！',
+        completedActIds: ['act_10102_02'],
+        logCategory: 'story'
+      };
+    }
+    const msg = formatShortage([
+      { name: '蟻酸', required: 1, current: hasItem(character, 'MT41005') ? 1 : 0 },
+      { name: '黏液球', required: 1, current: hasItem(character, 'MT41004') ? 1 : 0 },
+      { name: '生命藥劑', required: 1, current: hasItem(character, 'CS11001') ? 1 : 0 },
+      { name: '湖畔草', required: 1, current: hasItem(character, 'MT21005') ? 1 : 0 }
+    ]);
+    return { applied: false, message: msg, error: msg, logCategory: 'action' };
+  }
+
+  if (actionValue === 'couple_quest_start') {
+    return { applied: true, message: '承接委託。', completedActIds: ['act_10103_01'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'deliver_couple_materials') {
+    const leather = getItemQty(character, 'MT31005');
+    const metal = getItemQty(character, 'MT11004');
+    const acid = getItemQty(character, 'MT41005');
+    if (leather >= 30 && metal >= 30 && acid >= 10) {
+      removeItemQty(character, 'MT31005', 30);
+      removeItemQty(character, 'MT11004', 30);
+      removeItemQty(character, 'MT41005', 10);
+      return {
+        applied: true,
+        message: '前往鍛造鋪找佛卡借用火爐。',
+        completedActIds: ['act_10103_02'],
+        logCategory: 'story'
+      };
+    }
+    const msg = formatShortage([
+      { name: '硬皮', required: 30, current: leather },
+      { name: '金屬廢料', required: 30, current: metal },
+      { name: '蟻酸', required: 10, current: acid }
+    ]);
+    return { applied: false, message: msg, error: msg, logCategory: 'action' };
+  }
+
+  if (actionValue === 'deliver_bandolier_to_zomi') {
+    return { applied: true, message: '送回肩帶。', completedActIds: ['act_10103_03'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'foca_craft_bandolier') {
+    const hasBp = hasItem(character, 'MT81001');
+    const leather = getItemQty(character, 'MT31005');
+    const metal = getItemQty(character, 'MT11004');
+    const acid = getItemQty(character, 'MT41005');
+    if (hasBp && leather >= 10 && metal >= 10 && acid >= 5) {
+      removeItemQty(character, 'MT81001', 1);
+      removeItemQty(character, 'MT31005', 10);
+      removeItemQty(character, 'MT11004', 10);
+      removeItemQty(character, 'MT41005', 5);
+      grantItem(character, 'AR12101', 1);
+      return { applied: true, message: '[野戰肩帶] 製作成功！', logCategory: 'action' };
+    }
+    const msg = formatShortage([
+      { name: '野戰肩帶設計圖紙', required: 1, current: hasBp ? 1 : 0 },
+      { name: '硬皮', required: 10, current: leather },
+      { name: '金屬廢料', required: 10, current: metal },
+      { name: '蟻酸', required: 5, current: acid }
+    ]);
+    return { applied: false, message: msg, error: msg, logCategory: 'action' };
+  }
+
+  if (actionValue === 'foca_quest_start') {
+    return { applied: true, message: '佛卡嘗試突破七十層折疊鍛造。', nextActId: 'act_10104_01', nextNodeIndex: 0, logCategory: 'action' };
+  }
+
+  if (actionValue === 'deliver_foca_ore_materials') {
+    const ore = getItemQty(character, 'MT11001');
+    const metal = getItemQty(character, 'MT11004');
+    if (ore >= 50 && metal >= 50) {
+      removeItemQty(character, 'MT11001', 50);
+      removeItemQty(character, 'MT11004', 50);
+      return { applied: true, message: '佛卡開始折疊鍛打。', completedActIds: ['act_10104_01'], logCategory: 'story' };
+    }
+    const msg = formatShortage([
+      { name: '黑鐵礦石', required: 50, current: ore },
+      { name: '金屬廢料', required: 50, current: metal }
+    ]);
+    return { applied: false, message: msg, error: msg, logCategory: 'action' };
+  }
+
+  if (actionValue === 'deliver_foca_food_materials') {
+    const meat = getItemQty(character, 'MT31006');
+    const tuber = getItemQty(character, 'MT21011');
+    if (meat >= 50 && tuber >= 50) {
+      removeItemQty(character, 'MT31006', 50);
+      removeItemQty(character, 'MT21011', 50);
+      return { applied: true, message: '前往道具店找泰納。', completedActIds: ['act_10104_02'], logCategory: 'story' };
+    }
+    const msg = formatShortage([
+      { name: '野獸精肉', required: 50, current: meat },
+      { name: '高能塊莖', required: 50, current: tuber }
+    ]);
+    return { applied: false, message: msg, error: msg, logCategory: 'action' };
+  }
+
+  if (actionValue === 'foca_ask_barney_powder') {
+    grantItem(character, 'MT91001', 1);
+    return { applied: true, message: '前往醫護所請貝加查驗劑量。', nextNodeIndex: 1, logCategory: 'story' };
+  }
+
+  if (actionValue === 'foca_beja_check_powder') {
+    removeItemQty(character, 'MT91001', 1);
+    grantItem(character, 'MT91003', 1);
+    return { applied: true, message: '貝加確認劑量無虞。', nextNodeIndex: 2, logCategory: 'story' };
+  }
+
+  if (actionValue === 'foca_cook_muscle_feast') {
+    removeItemQty(character, 'MT91003', 1);
+    grantItem(character, 'CS22001', 1);
+    return { applied: true, message: '[巨大漢堡排] 製作成功！', completedActIds: ['act_10104_03'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'foca_feed_feast') {
+    removeItemQty(character, 'CS22001', 1);
+    return { applied: true, message: '佛卡恢復體力。', completedActIds: ['act_10104_04'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'kaidra_quest_start') {
+    return { applied: true, message: '開始凱德拉委託。', completedActIds: ['act_10105_01'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'kaidra_report_desert') {
+    return { applied: true, message: '向凱德拉覆命。', completedActIds: ['act_10105_02'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'kaidra_choice_pee' || actionValue === 'kaidra_choice_belly') {
+    return { applied: true, message: '多多羅認可你的回報。', completedActIds: ['act_10105_03'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'kaidra_choice_blame_kaidra') {
+    return { applied: true, message: '多多羅要求你保守秘密。', completedActIds: ['act_10105_03'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'kaidra_choice_opened_note') {
+    let message = '已選擇古祭壇情報選項。';
+    if (character.flags?.opened_herbalist_note) {
+      character.reputation = (character.reputation || 0) + 10;
+      message = '多多羅收下古祭壇情報，聲望 +10。';
+    }
+    return { applied: true, message, completedActIds: ['act_10105_03'], logCategory: 'story' };
+  }
+
+  if (actionValue === 'stir_answer_call') {
+    character.stirSecretKey = true;
+    character.flags.stir_awakened_key = true;
+    return {
+      applied: true,
+      message: '解鎖斯提爾秘鑰與專屬論壇板塊。',
+      nextActId: 'act_10030_03a',
+      nextNodeIndex: 0,
+      sendMailId: 'mail_stir_awakening',
+      logCategory: 'story'
+    };
+  }
+
+  if (actionValue === 'stir_report_totoro') {
+    return {
+      applied: true,
+      message: '將信件交給多多羅。',
+      nextActId: 'act_10030_03b',
+      nextNodeIndex: 0,
+      sendMailId: 'mail_stir_awakening',
+      logCategory: 'story'
+    };
+  }
+
+  if (actionValue === 'teyna_herb_repeat_handin') {
+    const flowerCount = getItemQty(character, 'MT21001');
+    if (flowerCount >= 100) {
+      removeItemQty(character, 'MT21001', 100);
+      const repeatCount = character.flags.teyna_herb_repeat_count || 0;
+      const reward = evaluateTeynaHerbReward(repeatCount);
+      character.silver = (character.silver || 0) + reward.silver;
+      character.exp = (character.exp || 0) + reward.exp;
+      character.reputation = (character.reputation || 0) + reward.rep;
+      grantItem(character, reward.itemId, 1);
+      character.flags.teyna_herb_repeat_count = repeatCount + 1;
+      return {
+        applied: true,
+        message: `獲得 銀幣 ${reward.silver}、經驗 ${reward.exp} EXP、聲望 ${reward.rep}。`,
+        completedActIds: ['act_10106_01'],
+        logCategory: 'action'
+      };
+    }
+    const msg = `[任務] 素材不足：[晨星淚的花] 尚缺 ${100 - flowerCount}`;
+    return { applied: false, message: msg, error: msg, logCategory: 'action' };
+  }
+
+  if (actionValue === 'to_act_10107_02') {
+    return { applied: true, message: '前往鍛造鋪。', nextActId: 'act_10107_02', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'guard_supply_submit_materials') {
+    return { applied: true, message: '佛卡開始加固衛兵軍械。', completedActIds: ['act_10107_02'], nextActId: 'act_10107_03', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'guard_supply_dispatch_escort') {
+    return { applied: true, message: '軍械車隊抵達平原哨所並完成驗收。', completedActIds: ['act_10107_03'], nextActId: 'act_10107_04', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'guard_supply_finish') {
+    return { applied: true, message: '完成邊境巡防軍需，解鎖進階防具目錄。', completedActIds: ['act_10107_04'], logCategory: 'action' };
+  }
+
+  if (actionValue === 'barbary_dispatch_heist') {
+    return { applied: true, message: '出發執行委託。', nextActId: 'act_10101_09a', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'to_act_10101_10a') {
+    return { applied: true, message: '進入審問環節。', nextActId: 'act_10101_10a', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'barbary_clue_green' || actionValue === 'barbary_clue_purple' || actionValue === 'barbary_clue_gray') {
+    const color = actionValue === 'barbary_clue_green' ? 'green' : actionValue === 'barbary_clue_purple' ? 'purple' : 'gray';
+    const evalRes = evaluateQuinbyCloakClue(color);
+    character.flags.quinby_clue_correct = evalRes.isCorrect;
+    return {
+      applied: true,
+      message: '線索已確認。',
+      nextActId: ctx.currentActId === 'act_10101_10a' ? 'act_10101_11a' : 'act_10101_12b',
+      nextNodeIndex: 0,
+      logCategory: 'story'
+    };
+  }
+  if (actionValue === 'barbary_dispatch_duel') {
+    return { applied: true, message: '進入決鬥。', nextActId: 'act_10101_12a', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'barbary_duel_settle') {
+    const duelRes = evaluateGermienDuelResult(true, 1000, 500);
+    character.silver = (character.silver || 0) + duelRes.silverReward;
+    character.exp = (character.exp || 0) + duelRes.expReward;
+    character.flags.barbary_duel_victory = true;
+    return { applied: true, message: '決鬥結算完成。', nextActId: duelRes.nextActId, nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'barbary_dispatch_mansion_escort') {
+    return { applied: true, message: '出發護衛。', nextActId: 'act_10101_09b', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'to_act_10101_10b') {
+    return { applied: true, message: '前往下一節。', nextActId: 'act_10101_10b', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'barbary_open_pigeon_hideout') {
+    character.flags.pigeon_hideout_unlocked = true;
+    character.flags.pigeon_hideout_closed = false;
+    return { applied: true, message: '解鎖皮皮幫據點。', nextActId: 'act_10101_11b', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'to_act_10101_13b') {
+    return { applied: true, message: '前往下一節。', nextActId: 'act_10101_13b', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'barbary_phase2_finish') {
+    character.flags.barbary_necklace_phase2_completed = true;
+    const targetAct = ctx.currentActId === 'act_10101_13a' ? 'act_10101_13a' : 'act_10101_13b';
+    return {
+      applied: true,
+      message: '巴巴利家的項鍊第二階段完結！項鍊去向已獲知，等待北方區域開放。',
+      completedActIds: [targetAct],
+      logCategory: 'action'
+    };
+  }
+
+  if (actionValue === 'to_act_10112_02') {
+    return { applied: true, message: '前往下一節。', completedActIds: ['act_10112_01'], nextActId: 'act_10112_02', nextNodeIndex: 0, logCategory: 'story' };
+  }
+  if (actionValue === 'foca_hundredfold_complete') {
+    removeItemQty(character, 'QT91002', 1);
+    character.silver = (character.silver || 0) + 2000;
+    character.exp = (character.exp || 0) + 1000;
+    character.flags.foca_hundredfold_mastered = true;
+    return {
+      applied: true,
+      message: '佛卡完成鍛藝突破！獲得 2,000 銀幣、1,000 EXP，解鎖高階名器鍛造！',
+      completedActIds: ['act_10112_02'],
+      logCategory: 'story'
+    };
+  }
+
+  if (actionValue === 'scout_repeat_handin') {
+    if (getItemQty(character, 'item_forest_wolf_fang') >= 5 && getItemQty(character, 'item_rough_leather') >= 3) {
+      removeItemQty(character, 'item_forest_wolf_fang', 5);
+      removeItemQty(character, 'item_rough_leather', 3);
+      character.silver = (character.silver || 0) + 400;
+      character.exp = (character.exp || 0) + 150;
+      grantItem(character, 'MT51001', 1);
+      return { applied: true, message: '完成斥候重複交付。', completedActIds: ['act_10108_01'], logCategory: 'action' };
+    }
+    return { applied: false, message: '素材不足。', error: 'INSUFFICIENT_MATERIALS', logCategory: 'action' };
+  }
+
+  if (actionValue === 'caregiver_repeat_handin') {
+    if (getItemQty(character, 'MT21003') >= 5 && getItemQty(character, 'CS11004') >= 3) {
+      removeItemQty(character, 'MT21003', 5);
+      removeItemQty(character, 'CS11004', 3);
+      character.silver = (character.silver || 0) + 350;
+      character.exp = (character.exp || 0) + 120;
+      grantItem(character, 'MT51001', 1);
+      return { applied: true, message: '完成照護重複交付。', completedActIds: ['act_10109_01'], logCategory: 'action' };
+    }
+    return { applied: false, message: '素材不足。', error: 'INSUFFICIENT_MATERIALS', logCategory: 'action' };
+  }
+
+  if (actionValue === 'foreman_repeat_handin') {
+    if (getItemQty(character, 'MT21001') >= 5 && getItemQty(character, 'MT11002') >= 5 && getItemQty(character, 'MT11001') >= 3) {
+      removeItemQty(character, 'MT21001', 5);
+      removeItemQty(character, 'MT11002', 5);
+      removeItemQty(character, 'MT11001', 3);
+      character.silver = (character.silver || 0) + 450;
+      character.exp = (character.exp || 0) + 160;
+      grantItem(character, 'MT51001', 1);
+      return { applied: true, message: '完成工頭重複交付。', completedActIds: ['act_10110_01'], logCategory: 'action' };
+    }
+    return { applied: false, message: '素材不足。', error: 'INSUFFICIENT_MATERIALS', logCategory: 'action' };
+  }
+
+  if (actionValue === 'attendant_repeat_handin') {
+    if (getItemQty(character, 'MT21004') >= 3 && getItemQty(character, 'MT41004') >= 3) {
+      removeItemQty(character, 'MT21004', 3);
+      removeItemQty(character, 'MT41004', 3);
+      character.silver = (character.silver || 0) + 400;
+      character.exp = (character.exp || 0) + 150;
+      grantItem(character, 'MT51001', 1);
+      return { applied: true, message: '完成侍從重複交付。', completedActIds: ['act_10111_01'], logCategory: 'action' };
+    }
+    return { applied: false, message: '素材不足。', error: 'INSUFFICIENT_MATERIALS', logCategory: 'action' };
+  }
+
+  if (actionValue === 'oasis_repeat_handin') {
+    if (getItemQty(character, 'MT41001') >= 5 && getItemQty(character, 'item_scorpion_venom_gland') >= 3) {
+      removeItemQty(character, 'MT41001', 5);
+      removeItemQty(character, 'item_scorpion_venom_gland', 3);
+      character.silver = (character.silver || 0) + 600;
+      character.exp = (character.exp || 0) + 250;
+      grantItem(character, 'CS11005', 2);
+      return { applied: true, message: '完成綠洲重複交付。', completedActIds: ['act_10113_01'], logCategory: 'action' };
+    }
+    return { applied: false, message: '素材不足。', error: 'INSUFFICIENT_MATERIALS', logCategory: 'action' };
+  }
+
+  if (actionValue === 'forest_repeat_handin') {
+    if (getItemQty(character, 'item_forest_wolf_fang') >= 5 && getItemQty(character, 'MT21002') >= 5) {
+      removeItemQty(character, 'item_forest_wolf_fang', 5);
+      removeItemQty(character, 'MT21002', 5);
+      character.silver = (character.silver || 0) + 650;
+      character.exp = (character.exp || 0) + 280;
+      grantItem(character, 'MT52001', 1);
+      return { applied: true, message: '完成森林重複交付。', completedActIds: ['act_10114_01'], logCategory: 'action' };
+    }
+    return { applied: false, message: '素材不足。', error: 'INSUFFICIENT_MATERIALS', logCategory: 'action' };
+  }
+
+  if (
+    actionValue === 'ql20116_stance_restoration' ||
+    actionValue === 'ql20116_stance_kingdom' ||
+    actionValue === 'ql20117_stance_restoration' ||
+    actionValue === 'ql20117_stance_kingdom' ||
+    actionValue === 'ql20118_stance_restoration' ||
+    actionValue === 'ql20118_stance_kingdom'
+  ) {
+    const prefix = actionValue.slice(0, 7);
+    const stance = actionValue.endsWith('_restoration') ? 'RESTORATION' : 'KINGDOM';
+    character.flags[`stance_${prefix}`] = stance;
+    return {
+      applied: true,
+      message: `已記錄立場：[${stance}]。`,
+      nextNodeIndex: 1,
+      logCategory: 'story'
+    };
+  }
+
+  const reward = TRACK_MAP[actionValue];
+  if (reward) {
+    if (reward.type === 'skill') {
+      learnSkill(character, reward.id);
+    } else {
+      grantItem(character, reward.id, 1);
+    }
+    character.silver = (character.silver || 0) + reward.silver;
+    character.exp = (character.exp || 0) + reward.exp;
+    character.reputation = (character.reputation || 0) + reward.rep;
+    return {
+      applied: true,
+      message: `完成支線任務！獲得 銀幣 ${reward.silver}、經驗 ${reward.exp} EXP、聲望 ${reward.rep}。`,
+      completedActIds: [ctx.currentActId],
+      logCategory: 'action'
+    };
+  }
+
+  if (actionValue.startsWith('SK') || actionValue.startsWith('sk_') || actionValue.startsWith('skill_')) {
+    learnSkill(character, actionValue);
+    return {
+      applied: true,
+      message: `習得戰術技能 [${actionValue}]。`,
+      nextNodeIndex: (ctx.currentNodeIndex ?? 0) + 1,
+      logCategory: 'menu'
+    };
+  }
+
+  return { applied: false, message: `未知的劇情選項：${actionValue}`, error: 'UNKNOWN_STORY_CHOICE', logCategory: 'story' };
+}

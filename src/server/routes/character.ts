@@ -77,12 +77,7 @@ export const characterRoutes: FastifyPluginAsync = async (server) => {
       skillThresholdMode: 'simple' as const,
       skillThresholds: {},
       formulaSlots: [null, null, null],
-      skills: {
-        'SK10102': 1,
-        'SK30102': 1,
-        'SK40103': 1,
-        'SK50101': 1
-      },
+      skills: {},
       inventory: [],
       equippedItems: [],
       learnedSkills: [],

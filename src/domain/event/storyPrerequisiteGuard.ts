@@ -6,6 +6,9 @@ export interface StoryGuardContext {
     equippedItemIds: string[];
     equippedSkills: string[];
     completedMissionsCount: number;
+    completedMissionIds?: string[];
+    inventory?: unknown[];
+    isInParty?: boolean;
     visitedTabs?: Record<string, boolean>;
     flags?: Record<string, unknown>;
 }
@@ -31,6 +34,13 @@ export function validateStoryOrderAndChoice(
             return { allowed: false, blockedBy: { code: 'PREREQUISITE_ACT_INCOMPLETE', reason: `需要先完成前置階段`, unlockAction: 'COMPLETE_PREREQUISITE_ACT' } };
         }
     }
+    const branchMatch = /^([a-z]+_\d+_\d+)([ab])$/.exec(act.id);
+    if (branchMatch) {
+        const siblingId = `${branchMatch[1]}${branchMatch[2] === 'a' ? 'b' : 'a'}`;
+        if (completedActs.includes(siblingId)) {
+            return { allowed: false, blockedBy: { code: 'BRANCH_MUTUALLY_EXCLUSIVE', reason: '已完成另一條互斥分支', unlockAction: 'SELECT_VALID_CHOICE' } };
+        }
+    }
     if (choiceIndex !== undefined && (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= act.nodes.length)) {
         return { allowed: false, blockedBy: { code: 'INVALID_CHOICE', reason: `選項索引無效`, unlockAction: 'SELECT_VALID_CHOICE' } };
     }
@@ -41,6 +51,9 @@ const LOCK_TOOL_MAP: Record<string, string> = {
     TALK_NPC: 'game_interact_npc',
     EQUIP_GEAR: 'game_act',
     EQUIP_SKILL: 'game_act',
+    HOLD_ITEM: 'game_interact_npc',
+    HAVE_ITEM_QTY: 'game_dispatch_mission',
+    NOT_IN_PARTY: 'game_leave_party',
     SWITCH_TAB: 'game_read_board',
     COMPLETE_STANDARD_MISSION: 'game_dispatch_mission',
 };
@@ -62,7 +75,10 @@ export function validateStoryAdvance(
         }
         const ev = evaluateEventLock(lock, ctx);
         if (ev.isLocked) {
-            return { allowed: false, blockedBy: { code: 'EVENT_LOCK_UNMET', reason: ev.promptText || lock.promptText || '事件鎖條件未滿足', unlockAction: LOCK_TOOL_MAP[ev.lockType ?? ''] ?? 'RESOLVE_EVENT_LOCK' } };
+            const unlockAction = ev.lockType === 'SWITCH_TAB' && lock.target?.tabLink === 'party'
+                ? 'game_form_party'
+                : (LOCK_TOOL_MAP[ev.lockType ?? ''] ?? 'RESOLVE_EVENT_LOCK');
+            return { allowed: false, blockedBy: { code: 'EVENT_LOCK_UNMET', reason: ev.promptText || lock.promptText || '事件鎖條件未滿足', unlockAction } };
         }
     }
     return { allowed: true };

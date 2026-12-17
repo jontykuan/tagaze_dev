@@ -1,17 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { terminalStore, CharacterSlotData } from '../store/terminalStore';
-import { RACE_PROFILES } from '../../domain/character/character';
+import { RACE_PROFILES, RaceType } from '../../domain/character/character';
 
 export const CharacterSelectScreen: React.FC = () => {
   const [selectedSlotIndex, setSelectedSlotIndex] = useState<number>(0);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
   const [showCreateConfirm, setShowCreateConfirm] = useState<boolean>(false);
+  const [newCharName, setNewCharName] = useState<string>('冒險者');
+  const [newCharRace, setNewCharRace] = useState<RaceType>('human');
+  const [newCharGender, setNewCharGender] = useState<'male' | 'female'>('male');
+  const [isCreating, setIsCreating] = useState<boolean>(false);
   const [, setTick] = useState<number>(0);
 
   useEffect(() => {
     // Refresh slots upon mounting
     terminalStore.refreshCharacterSlots();
+    if (terminalStore.currentUser?.id) {
+      terminalStore.loadUserCharactersFromServer(terminalStore.currentUser.id);
+    }
   }, []);
 
   useEffect(() => {
@@ -23,11 +30,23 @@ export const CharacterSelectScreen: React.FC = () => {
 
   const slots = terminalStore.characterSlots;
   const currentSlot: CharacterSlotData | null = slots[selectedSlotIndex] || null;
-  const isCharValid = (char: any) => Boolean(char && char.id && char.name && char.name !== '未知' && char.name !== '未知的冒險者' && char.race);
+  const isCharValid = (char: any) => Boolean(char && char.id && char.name && char.name !== '未知' && char.race);
   const isEmpty = !currentSlot || !isCharValid(currentSlot.character);
 
-  const handleCreate = () => {
-    terminalStore.createCharacterInSlot(selectedSlotIndex);
+  const handleCreate = async () => {
+    if (isCreating) return;
+    setIsCreating(true);
+    try {
+      await terminalStore.createCharacterInSlot(
+        selectedSlotIndex,
+        newCharRace,
+        'commoner',
+        newCharName.trim() || '冒險者',
+        newCharGender
+      );
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   const handleSelect = () => {
@@ -126,17 +145,52 @@ export const CharacterSelectScreen: React.FC = () => {
         ) : showCreateConfirm ? (
           <View style={styles.confirmBox}>
             <Text style={styles.confirmPrompt}>
-              在此槽位創建新角色？
+              在此槽位創建新角色
             </Text>
+            <TextInput
+              style={styles.nameInput}
+              value={newCharName}
+              onChangeText={setNewCharName}
+              placeholder="輸入角色名稱"
+              placeholderTextColor="#666666"
+              maxLength={24}
+            />
+            <View style={styles.optionRow}>
+              {(Object.keys(RACE_PROFILES) as RaceType[]).map((r) => (
+                <TouchableOpacity
+                  key={r}
+                  style={[styles.optionChip, newCharRace === r && styles.optionChipSelected]}
+                  onPress={() => setNewCharRace(r)}
+                >
+                  <Text style={[styles.optionChipText, newCharRace === r && styles.optionChipTextSelected]}>
+                    {RACE_PROFILES[r].name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={styles.optionRow}>
+              {(['male', 'female'] as const).map((g) => (
+                <TouchableOpacity
+                  key={g}
+                  style={[styles.optionChip, newCharGender === g && styles.optionChipSelected]}
+                  onPress={() => setNewCharGender(g)}
+                >
+                  <Text style={[styles.optionChipText, newCharGender === g && styles.optionChipTextSelected]}>
+                    {g === 'male' ? '男' : '女'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <View style={styles.confirmBtnRow}>
               <TouchableOpacity
                 style={styles.confirmDeleteBtn}
+                disabled={isCreating}
                 onPress={() => {
                   setShowCreateConfirm(false);
                   handleCreate();
                 }}
               >
-                <Text style={styles.confirmDeleteText}>[ 確認 ]</Text>
+                <Text style={styles.confirmDeleteText}>{isCreating ? '[ 創建中... ]' : '[ 確認 ]'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowCreateConfirm(false)}>
                 <Text style={styles.cancelText}>[ 取消 ]</Text>
@@ -145,6 +199,9 @@ export const CharacterSelectScreen: React.FC = () => {
           </View>
         ) : (
           <View style={styles.btnGroup}>
+            {terminalStore.characterCreateError ? (
+              <Text style={styles.errorBanner}>{terminalStore.characterCreateError}</Text>
+            ) : null}
             {isEmpty ? (
               <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowCreateConfirm(true)}>
                 <Text style={styles.primaryBtnText}>[ 創建角色 ]</Text>
@@ -367,5 +424,50 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     fontSize: 12,
     color: '#666666',
+  },
+  nameInput: {
+    borderWidth: 1,
+    borderColor: '#444444',
+    backgroundColor: '#0a0a0a',
+    color: '#ffffff',
+    fontFamily: 'monospace',
+    fontSize: 13,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 8,
+  },
+  optionChip: {
+    borderWidth: 1,
+    borderColor: '#444444',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  optionChipSelected: {
+    borderColor: '#2ecc71',
+    backgroundColor: '#132a1d',
+  },
+  optionChipText: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    color: '#aaaaaa',
+  },
+  optionChipTextSelected: {
+    color: '#2ecc71',
+    fontWeight: 'bold',
+  },
+  errorBanner: {
+    fontFamily: 'monospace',
+    fontSize: 12,
+    color: '#e74c3c',
+    textAlign: 'center',
+    marginBottom: 6,
   },
 });

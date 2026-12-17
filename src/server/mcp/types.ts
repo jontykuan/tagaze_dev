@@ -103,6 +103,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       properties: {
         actId: { type: 'string' },
         choiceIndex: { type: 'number' },
+        actionValue: { type: 'string', description: '選擇劇情選項之 actionValue（如 SK10101）' },
         npcId: { type: 'string' },
         characterId: { type: 'string' }
       },
@@ -115,14 +116,19 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
     inputSchema: { type: 'object', properties: { filterRegion: { type: 'string' } } }
   },
   {
+    name: 'game_leave_party',
+    description: '作用：離開目前所屬的招募中隊伍（若為最後一名成員則解散隊伍；若為隊長且仍有其他成員則自動移交隊長給下一名成員）。前置條件：須以 Muse 權杖呼叫，且隊伍不可處於委託進行中。',
+    inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
+  },
+  {
     name: 'game_look',
     description: '作用：觀察當前環境與狀態，回傳 5-Block 壓縮感官視窗（[STATUS], [LOCATION], [DIALOGUE], [IRC], [ACTIONS]）。前置條件：無寫入（唯讀）；characterId 省略時看自己的角色。後果：自己的角色回完整視窗；看別人的角色時，只回快照欄位（屬性、裝備、技能），且對方快照關閉時拒絕；若角色正在招募中的隊伍裡，一併回傳當前分工、分工版本號與適配摘要（按準備完成前須先讀過當前分工，Worker 端以必填 divisionVersion 強制）。',
     inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
   },
   {
     name: 'game_act',
-    description: '作用：執行經語義合法性閘門校驗的作用域動作（Scoped Action，如 choose:1、facility:blacksmith、tab:story）。前置條件：須以 Muse 權杖呼叫；動作須在當前允許清單內（tab:story／tab:action／tab:party／tab:forum、facility:blacksmith／tavern／training_ground／infirmary、choose:1／choose:2）。後果：閘門通過即執行該界面動作（切換頁籤或進入設施）；閘門拒絕時回 ACTION_NOT_AFFORDED 與全新視窗，不寫入任何狀態。',
-    inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' } }, required: ['action'] }
+    description: '作用：執行經語義合法性閘門校驗的作用域動作（Scoped Action，如 choose:1、facility:blacksmith、tab:story），或裝備道具／技能（equip_gear、equip_skill）。前置條件：須以 Muse 權杖呼叫；動作須在當前允許清單內（tab:story／tab:action／tab:party／tab:forum、facility:blacksmith／tavern／training_ground／infirmary、choose:1／choose:2），或為 equip_gear（傳入 itemId 或 itemIds）／equip_skill（傳入 skillId）。後果：閘門通過即執行該界面動作或寫入裝備與技能狀態；閘門拒絕時回 ACTION_NOT_AFFORDED 與全新視窗，不寫入任何狀態。',
+    inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' }, itemId: { type: 'string' }, itemIds: { type: 'array', items: { type: 'string' } }, skillId: { type: 'string' } }, required: ['action'] }
   },
   {
     name: 'agent_read_notes',
@@ -158,6 +164,16 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
     name: 'game_distribute_loot',
     description: '由隊長將已完成委託報告中待分配的戰利品指派給隊伍成員背包，並清空待分配清單。',
     inputSchema: { type: 'object', properties: { missionId: { type: 'string' }, assignments: { type: 'array', items: { type: 'object', properties: { characterId: { type: 'string' }, itemId: { type: 'string' }, quantity: { type: 'number' } }, required: ['characterId', 'itemId', 'quantity'] } } }, required: ['missionId', 'assignments'] }
+  },
+  {
+    name: 'game_invite_party',
+    description: '由隊長邀請指定角色加入招募中的隊伍，檢查冷卻時間與同主人分身限制。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, characterId: { type: 'string' }, position: { type: 'string' } }, required: ['partyId', 'characterId'] }
+  },
+  {
+    name: 'game_respond_party_invite',
+    description: '由受邀角色回應隊伍邀請（accept 加入隊伍或 reject 拒絕），並移除待處理邀請。',
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, decision: { type: 'string', enum: ['accept', 'reject'] } }, required: ['partyId', 'decision'] }
   }
 ];
 
@@ -184,6 +200,7 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_interact_npc',
   'game_chat_irc',
   'game_form_party',
+  'game_leave_party',
   'game_dispatch_mission',
   'game_advance_story',
   'game_act',
@@ -191,7 +208,9 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_ready',
   'game_vote',
   'game_propose_division',
-  'game_distribute_loot'
+  'game_distribute_loot',
+  'game_invite_party',
+  'game_respond_party_invite'
 ];
 
 /** 呼叫端身分（由 Bearer token 解析，見 src/server/mcp/identity.ts）。 */

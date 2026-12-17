@@ -202,12 +202,18 @@ export function evaluateAtomicCondition(
       }
       return true;
 
-    case 'COMPLETE_STANDARD_MISSION':
+    case 'COMPLETE_STANDARD_MISSION': {
       if ((ctx.completedMissionsCount || 0) < 1) return false;
       if (condition.missionType && ctx.lastCompletedMissionType !== condition.missionType) {
         return false;
       }
+      const completedIds = (ctx as { completedMissionIds?: string[] }).completedMissionIds ?? ctx.completedCommissions ?? [];
+      const reqId = condition.commissionId || (condition as { targetKey?: string }).targetKey;
+      if (reqId && !completedIds.includes(reqId)) {
+        return false;
+      }
       return true;
+    }
 
     case 'COMPLETE_QUEST': {
       const qCode = condition.questCode || (condition.numericQuestId ? `Q${condition.numericQuestId}` : undefined);
@@ -247,11 +253,14 @@ export function evaluateEventLock(
 
   let cond = lock.condition;
   if (!cond && (lock as any).lockType) {
+    const l = lock as any;
     cond = {
-      type: (lock as any).lockType,
-      npcId: (lock as any).targetKey || (lock as any).npcId,
-      itemId: (lock as any).itemId,
-      minLevel: (lock as any).minLevel
+      type: l.lockType,
+      npcId: l.targetKey || l.npcId,
+      itemId: l.itemId,
+      minQty: l.minQty || l.requiredCount,
+      minLevel: l.minLevel,
+      commissionId: l.commissionId || (l.lockType === 'COMPLETE_STANDARD_MISSION' || l.lockType === 'COMPLETE_COMMISSION' ? l.targetKey : undefined)
     };
   }
   if (!cond) {
