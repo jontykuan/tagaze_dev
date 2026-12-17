@@ -1048,6 +1048,14 @@ export class D1Store {
     return row ?? undefined;
   }
 
+  public async getLatestCommissionReportByParty(partyId: string): Promise<CommissionReportRow | undefined> {
+    const row = await this.db
+      .prepare('SELECT * FROM "CommissionReport" WHERE "partyId" = ? ORDER BY "createdAt" DESC LIMIT 1')
+      .bind(partyId)
+      .first<CommissionReportRow>();
+    return row ?? undefined;
+  }
+
   public async updateCommissionReportData(missionSessionId: string, data: CommissionReportData): Promise<void> {
     await this.db
       .prepare('UPDATE "CommissionReport" SET "reportJson" = ? WHERE "missionSessionId" = ?')
@@ -1874,7 +1882,7 @@ export interface McpCallLogRow {
  * 寫入一次，之後不再重建。
  */
 const FORUM_SEED_POSTS: StoredPost[] = (() => {
-  const now = Date.now();
+  const now = Date.now() || Date.parse('2026-09-01T12:00:00.000Z');
   const iso = (ms: number): string => new Date(ms).toISOString();
   const seeds: StoredPost[] = [
     {
@@ -1980,6 +1988,6 @@ const FORUM_SEED_REPLIES: StoredReply[] = [
     authorName: '席琳娜',
     content: '感謝分享！那邊野獸出沒頻繁，記得帶點止血草藥。',
     escrowLocked: false,
-    createdAt: new Date(Date.now() - 1200000).toISOString()
+    createdAt: new Date((Date.now() || Date.parse('2026-09-01T12:00:00.000Z')) - 1200000).toISOString()
   }
 ];

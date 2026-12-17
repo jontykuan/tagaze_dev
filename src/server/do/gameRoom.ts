@@ -367,14 +367,19 @@ export class GameRoom {
         lootItems
       );
       pendingLeaderLoot = lootRes.pendingLeaderLoot;
+      const partySize = Math.max(1, playerChars.length);
+      const silverShare = Math.max(1, Math.floor((commission.rewardSilver ?? 0) / partySize));
+      const baseExpShare = Math.max(1, Math.floor((commission.rewardExp ?? 0) / partySize));
+      const recLevel = commission.minLevel ?? 1;
       for (const ch of playerChars) {
-        ch.silver = (ch.silver ?? 0) + (commission.rewardSilver ?? 0);
-        const leveled = applyExpAndAutoLevel(ch.level ?? 1, ch.exp ?? 0, commission.rewardExp ?? 0);
-        ch.level = leveled.level;
-        ch.exp = leveled.exp;
-        if (leveled.levelsGained > 0) {
-          session.logs.push(`[升級] ${ch.name} 升至 Lv.${leveled.level}！`);
-        }
+        const overLevel = Math.max(0, (ch.level ?? 1) - (recLevel + 2));
+        const expFactor = Math.max(0.2, 1 - overLevel * 0.15);
+        const gainedExp = Math.max(1, Math.floor(baseExpShare * expFactor));
+        ch.silver = (ch.silver ?? 0) + silverShare;
+        ch.exp = (ch.exp ?? 0) + gainedExp;
+        session.logs.push(
+          `[結算] ${ch.name} 獲得 銀幣 ${silverShare}、經驗 ${gainedExp} EXP（累計 ${ch.exp} EXP，可透過 upgrade_stat 消耗經驗提升屬性與等級）。`
+        );
         ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
         ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
         const prevIds = Array.isArray(ch.completedMissionIds) ? ch.completedMissionIds : [];

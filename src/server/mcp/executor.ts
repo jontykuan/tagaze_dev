@@ -29,6 +29,7 @@ import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
 import type { RateLimiter } from '../../domain/security/rateLimiter';
 import { validateLootAssignments } from '../../domain/mission/lootDistributor';
+import { expRequiredForNextLevel } from '../../domain/character/levelUp';
 
 export function buildStoryGuardContext(target: StoredCharacter, isInParty: boolean = false): StoryGuardContext {
   const t = target as any;
@@ -320,7 +321,18 @@ export async function executeMcpTool(
           currentLocation: location,
           semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
           availableActions,
-          blockedActions
+          blockedActions,
+          availableCommissions: SEEDED_COMMISSIONS.map((c) => ({
+            commissionId: c.id,
+            title: c.title,
+            rank: c.rank ?? 'E',
+            regionId: c.regionId ?? '',
+            minMembers: c.minMembers ?? 2,
+            recommendedMembers: c.recommendedMembers ?? 2,
+            rewardSilver: c.rewardSilver ?? 0,
+            rewardExp: c.rewardExp ?? 0,
+            lootPreview: (c.lootTable ?? []).map((l) => ({ itemId: l.itemId, minQty: l.minQty }))
+          }))
         });
       }
 
@@ -509,9 +521,23 @@ export async function executeMcpTool(
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
           services: [
-            ...(npc.services ?? []).map((s) => ({ id: s.id, label: s.label, actionType: s.actionType })),
+            ...(npc.services ?? []).map((s) => ({
+              id: s.id,
+              label: s.label,
+              actionType: s.actionType,
+              callable: s.actionType === 'catalog_items',
+              ...(s.actionType === 'catalog_items'
+                ? { suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: 'CS11001', quantity: 1 } } }
+                : {})
+            })),
             ...(hasKnifeDeposit
-              ? [{ id: 'foca_refund_knife_deposit', label: '歸還 [形狀奇怪的刀] 領回 2,000 銀幣押金', actionType: 'foca_refund_knife_deposit' }]
+              ? [{
+                  id: 'foca_refund_knife_deposit',
+                  label: '歸還 [形狀奇怪的刀] 領回 2,000 銀幣押金',
+                  actionType: 'foca_refund_knife_deposit',
+                  callable: true,
+                  suggestedCall: { tool: 'game_interact_npc', args: { npcId: 'NP50050', actionType: 'foca_refund_knife_deposit' } }
+                }]
               : [])
           ],
           ...(npc.id === 'NP50070'
@@ -618,11 +644,57 @@ export async function executeMcpTool(
         return ok({ boardId, subBoardId: subBoardId ?? null, posts: sanitizedPosts });
       }
 
+      case 'game_post_board': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const boardId = a.boardId as string | undefined;
+        const subBoardId = a.subBoardId as string | undefined;
+        const rawTitle = a.title as string | undefined;
+        const rawContent = a.content as string | undefined;
+        if (!boardId || !rawTitle || !rawContent) {
+          return err('INVALID_ARGS', 'boardId, title, and content are required.');
+        }
+        const board = deps.boards.find((b) => b.id === boardId);
+        if (!board) return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色發表文章。');
+        }
+        if (board.isUnderground) {
+          const flags = charFlags(target);
+          if (!flags.stir_secret_unlocked && !flags.pigeon_hideout_unlocked) {
+            return err('BOARD_NOT_FOUND', 'Board not found');
+          }
+        }
+        const post = {
+          id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          boardId,
+          subBoardId,
+          authorId: target.id,
+          authorName: displayName(target),
+          title: sanitizeUntrustedText(rawTitle, 120),
+          content: sanitizeUntrustedText(rawContent, 500),
+          postType: 'general' as const,
+          pushCount: 0,
+          booCount: 0,
+          reputationRequired: 0,
+          isLocked: false,
+          createdAt: new Date().toISOString()
+        };
+        await store.createPost(post);
+        return ok({ success: true, post });
+      }
+
       case 'game_form_party': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const destination = a.destination as string | undefined;
-        if (!destination) return err('INVALID_ARGS', 'destination is required.');
+        const destination = (a.destination as string | undefined) ?? (a.commissionId as string | undefined);
+        if (!destination) return err('INVALID_ARGS', 'destination (or commissionId) is required.');
         const maxMembers = a.maxMembers === undefined ? 8 : a.maxMembers;
         if (!Number.isInteger(maxMembers) || (maxMembers as number) < 2 || (maxMembers as number) > 8) {
           return err('INVALID_ARGS', 'maxMembers must be an integer between 2 and 8');
@@ -913,6 +985,9 @@ export async function executeMcpTool(
         if (party.leaderId !== caller.characterId) {
           return err('PERMISSION_DENIED', '只有隊長可以派遣隊伍出發。');
         }
+        if (party.rule?.departureRule === 'immediate_when_full' && party.members.some((m) => !m.isReady)) {
+          return err('PARTY_NOT_READY', '尚有隊員未完成準備（請全員先呼叫 game_ready）。');
+        }
         try {
           const { missionId, session } = await dispatchParty(store, party, undefined, commissionId);
           return ok({
@@ -1175,7 +1250,70 @@ export async function executeMcpTool(
           ircLines,
           actionList: pendingVotingEvents.length > 0 ? [...GAME_ACT_ALLOWED_ACTIONS, 'game_vote'] : GAME_ACT_ALLOWED_ACTIONS
         });
-        const payload: Record<string, unknown> = { view: 'full', viewport };
+        const equippedSet = new Set((target.equippedItems ?? []).map((e: any) => (typeof e === 'string' ? e : e?.itemId)));
+        const inventorySummary = (target.inventory ?? []).map((e: any) => {
+          const itemId = typeof e === 'string' ? e : String(e?.itemId ?? e?.id ?? '');
+          const def = SEEDED_ITEMS.find((i) => i.id === itemId);
+          return {
+            itemId,
+            name: def?.name ?? itemId,
+            itemType: def?.itemType ?? 'UNKNOWN',
+            quantity: typeof e === 'string' ? 1 : (e?.quantity ?? 1),
+            equipped: equippedSet.has(itemId)
+          };
+        });
+        const learnedSkillsSummary = (target.learnedSkills ?? []).map((skillId) => ({
+          skillId,
+          name: resolveNarrativeText(`{{skill:${skillId}}}`)
+        }));
+        const equippedSkillsSummary = (target.equippedSkills ?? []).map((s) => ({
+          slot: s.slot,
+          skillId: s.skillId,
+          name: resolveNarrativeText(`{{skill:${s.skillId}}}`)
+        }));
+        const nextLevelExpCost = expRequiredForNextLevel(target.level ?? 1);
+        const latestReportRow = party ? await store.getLatestCommissionReportByParty(party.id) : undefined;
+        let lastMissionReport: Record<string, unknown> | undefined;
+        if (latestReportRow) {
+          try {
+            const parsed = JSON.parse(latestReportRow.reportJson || '{}');
+            lastMissionReport = {
+              missionId: latestReportRow.missionSessionId,
+              destination: latestReportRow.destination,
+              status: latestReportRow.status,
+              createdAt: latestReportRow.createdAt,
+              ...parsed
+            };
+          } catch {
+            lastMissionReport = {
+              missionId: latestReportRow.missionSessionId,
+              destination: latestReportRow.destination,
+              status: latestReportRow.status,
+              createdAt: latestReportRow.createdAt
+            };
+          }
+        }
+        const payload: Record<string, unknown> = {
+          view: 'full',
+          viewport,
+          character: {
+            id: target.id,
+            name: displayName(target),
+            level: target.level ?? 1,
+            exp: target.exp ?? 0,
+            nextLevelExpCost,
+            canUpgradeStat: (target.exp ?? 0) >= nextLevelExpCost,
+            silver: target.silver ?? 0,
+            reputation: target.reputation ?? 0,
+            attributes: target.attributes,
+            combatStats: derived
+          },
+          inventory: inventorySummary,
+          equippedItems: target.equippedItems ?? [],
+          learnedSkills: learnedSkillsSummary,
+          equippedSkills: equippedSkillsSummary,
+          ...(lastMissionReport ? { lastMissionReport } : {})
+        };
         if (pendingVotingEvents.length > 0) {
           payload.pendingVotingEvents = pendingVotingEvents;
         }
@@ -1364,6 +1502,38 @@ export async function executeMcpTool(
           target.silver = (target.silver ?? 0) + gainedSilver;
           await store.saveCharacter(target);
           return ok({ success: true, action, itemId, quantity: qty, unitPrice, gainedSilver, silver: target.silver });
+        }
+        if (action === 'upgrade_stat') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const stat = a.stat as string | undefined;
+          const validStats = ['STR', 'AGI', 'VIT', 'INT', 'DEX', 'LUK', 'SPR'] as const;
+          if (!stat || !(validStats as readonly string[]).includes(stat)) {
+            return err('INVALID_ARGS', 'stat 必須為 STR, AGI, VIT, INT, DEX, LUK, SPR 之一。');
+          }
+          const currentLevel = target.level ?? 1;
+          const cost = expRequiredForNextLevel(currentLevel);
+          const currentExp = target.exp ?? 0;
+          if (currentExp < cost) {
+            return err('INSUFFICIENT_EXP', `經驗值不足：升至 Lv.${currentLevel + 1} 需要 ${cost} EXP，目前僅有 ${currentExp} EXP。`);
+          }
+          target.exp = currentExp - cost;
+          target.level = currentLevel + 1;
+          const attrs = { ...(target.attributes ?? { STR: 5, AGI: 5, VIT: 5, INT: 5, DEX: 5, LUK: 5, SPR: 5 }) };
+          attrs[stat as keyof typeof attrs] = (attrs[stat as keyof typeof attrs] ?? 5) + 1;
+          target.attributes = attrs;
+          const newDerived = calculateDerivedStats(target as any);
+          (target as any).combatStats = newDerived;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            stat,
+            newValue: attrs[stat as keyof typeof attrs],
+            level: target.level,
+            exp: target.exp,
+            nextLevelExpCost: expRequiredForNextLevel(target.level),
+            combatStats: newDerived
+          });
         }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);
         if (!gateRes.allowed) {

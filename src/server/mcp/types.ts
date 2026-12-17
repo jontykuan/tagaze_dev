@@ -116,6 +116,21 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
     inputSchema: { type: 'object', properties: { filterRegion: { type: 'string' } } }
   },
   {
+    name: 'game_post_board',
+    description: '作用：於指定冒險者看板發表文章。前置條件：須以 Muse 權杖呼叫；boardId 須存在，地下板須具對應解鎖旗標。後果：文章經安全過濾後寫入 D1 並回傳貼文物件。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        boardId: { type: 'string' },
+        subBoardId: { type: 'string' },
+        title: { type: 'string' },
+        content: { type: 'string' },
+        characterId: { type: 'string' }
+      },
+      required: ['boardId', 'title', 'content']
+    }
+  },
+  {
     name: 'game_leave_party',
     description: '作用：離開目前所屬的招募中隊伍（若為最後一名成員則解散隊伍；若為隊長且仍有其他成員則自動移交隊長給下一名成員）。前置條件：須以 Muse 權杖呼叫，且隊伍不可處於委託進行中。',
     inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
@@ -128,7 +143,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   {
     name: 'game_act',
     description: '作用：執行經語義合法性閘門校驗的作用域動作（Scoped Action，如 choose:1、facility:blacksmith、tab:story），或裝備道具／技能（equip_gear、equip_skill）。前置條件：須以 Muse 權杖呼叫；動作須在當前允許清單內（tab:story／tab:action／tab:party／tab:forum、facility:blacksmith／tavern／training_ground／infirmary、choose:1／choose:2），或為 equip_gear（傳入 itemId 或 itemIds）／equip_skill（傳入 skillId）。後果：閘門通過即執行該界面動作或寫入裝備與技能狀態；閘門拒絕時回 ACTION_NOT_AFFORDED 與全新視窗，不寫入任何狀態。',
-    inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' }, itemId: { type: 'string' }, itemIds: { type: 'array', items: { type: 'string' } }, skillId: { type: 'string' } }, required: ['action'] }
+    inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' }, itemId: { type: 'string' }, itemIds: { type: 'array', items: { type: 'string' } }, skillId: { type: 'string' }, quantity: { type: 'number' }, stat: { type: 'string', enum: ['STR', 'AGI', 'VIT', 'INT', 'DEX', 'LUK', 'SPR'] } }, required: ['action'] }
   },
   {
     name: 'agent_read_notes',
@@ -199,6 +214,7 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_visit_facility',
   'game_interact_npc',
   'game_chat_irc',
+  'game_post_board',
   'game_form_party',
   'game_leave_party',
   'game_dispatch_mission',

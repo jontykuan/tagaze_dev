@@ -9,8 +9,8 @@ import {
 } from './types';
 
 describe('Slice 01: MCP Protocol Types & Tool Schemas Specification (Step 8)', () => {
-  it('should register exactly 23 tools: original 15 plus game_manual, three party tools, game_distribute_loot, and two invite tools', () => {
-    expect(ALL_MCP_TOOL_SCHEMAS.length).toBe(23);
+  it('should register exactly 24 tools: original 15 plus game_manual, three party tools, game_distribute_loot, and two invite tools', () => {
+    expect(ALL_MCP_TOOL_SCHEMAS.length).toBe(24);
     const names = ALL_MCP_TOOL_SCHEMAS.map((t) => t.name);
     expect(names).toContain('game_manual');
     expect(names).toContain('game_auth');
@@ -24,9 +24,9 @@ describe('Slice 01: MCP Protocol Types & Tool Schemas Specification (Step 8)', (
     expect(names).toContain('game_distribute_loot');
   });
 
-  it('should list the same 23 tools for muse and owner roles', () => {
-    expect(MUSE_TOOL_NAMES.length).toBe(23);
-    expect(OWNER_TOOL_NAMES.length).toBe(23);
+  it('should list the same 24 tools for muse and owner roles', () => {
+    expect(MUSE_TOOL_NAMES.length).toBe(24);
+    expect(OWNER_TOOL_NAMES.length).toBe(24);
     expect(OWNER_TOOL_NAMES).toContain('game_get_world_telemetry');
   });
 

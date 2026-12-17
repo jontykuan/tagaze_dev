@@ -15,7 +15,15 @@ export interface StoryGuardContext {
 
 export type StoryAdvanceValidation =
     | { allowed: true }
-    | { allowed: false; blockedBy: { code: string; reason: string; unlockAction: string } };
+    | {
+        allowed: false;
+        blockedBy: {
+            code: string;
+            reason: string;
+            unlockAction: string;
+            suggestedCall?: { tool: string; args: Record<string, unknown> };
+        };
+    };
 
 export function validateStoryOrderAndChoice(
     act: { id: string; nodes: readonly unknown[] },
@@ -71,14 +79,51 @@ export function validateStoryAdvance(
         const lock = node.eventLock;
         if (!lock) continue;
         if (lock.target?.facilityId && lock.target.facilityId !== ctx.currentFacilityId) {
-            return { allowed: false, blockedBy: { code: 'FACILITY_MISMATCH', reason: lock.promptText || '所在設施不符', unlockAction: 'game_visit_facility' } };
+            return {
+                allowed: false,
+                blockedBy: {
+                    code: 'FACILITY_MISMATCH',
+                    reason: lock.promptText || '所在設施不符',
+                    unlockAction: 'game_visit_facility',
+                    suggestedCall: { tool: 'game_visit_facility', args: { facilityId: lock.target.facilityId } }
+                }
+            };
         }
         const ev = evaluateEventLock(lock, ctx);
         if (ev.isLocked) {
             const unlockAction = ev.lockType === 'SWITCH_TAB' && lock.target?.tabLink === 'party'
                 ? 'game_form_party'
                 : (LOCK_TOOL_MAP[ev.lockType ?? ''] ?? 'RESOLVE_EVENT_LOCK');
-            return { allowed: false, blockedBy: { code: 'EVENT_LOCK_UNMET', reason: ev.promptText || lock.promptText || '事件鎖條件未滿足', unlockAction } };
+            const cond = (lock.condition ?? lock) as Record<string, any>;
+            let suggestedCall: { tool: string; args: Record<string, unknown> } | undefined;
+            if (ev.lockType === 'EQUIP_GEAR') {
+                const reqItems = Array.isArray(cond.itemIds) ? cond.itemIds : (cond.itemId ? [cond.itemId] : ['WP01001', 'AR04001']);
+                suggestedCall = { tool: 'game_act', args: { action: 'equip_gear', itemIds: reqItems } };
+            } else if (ev.lockType === 'EQUIP_SKILL') {
+                const reqSkill = Array.isArray(cond.skillIds) ? cond.skillIds[0] : (cond.skillId ?? 'SK10101');
+                suggestedCall = { tool: 'game_act', args: { action: 'equip_skill', skillId: reqSkill } };
+            } else if (ev.lockType === 'TALK_NPC') {
+                const npcId = cond.npcId || cond.targetKey || lock.target?.npcId;
+                if (npcId) suggestedCall = { tool: 'game_interact_npc', args: { npcId } };
+            } else if (ev.lockType === 'NOT_IN_PARTY') {
+                suggestedCall = { tool: 'game_leave_party', args: {} };
+            } else if (ev.lockType === 'SWITCH_TAB') {
+                suggestedCall = lock.target?.tabLink === 'party'
+                    ? { tool: 'game_form_party', args: { destination: 'CM40201' } }
+                    : { tool: 'game_read_board', args: { boardId: 'tavern_square' } };
+            } else if (ev.lockType === 'COMPLETE_STANDARD_MISSION') {
+                const commId = cond.commissionId || cond.targetKey || 'CM40201';
+                suggestedCall = { tool: 'game_dispatch_mission', args: { destination: commId } };
+            }
+            return {
+                allowed: false,
+                blockedBy: {
+                    code: 'EVENT_LOCK_UNMET',
+                    reason: ev.promptText || lock.promptText || '事件鎖條件未滿足',
+                    unlockAction,
+                    ...(suggestedCall ? { suggestedCall } : {})
+                }
+            };
         }
     }
     return { allowed: true };
