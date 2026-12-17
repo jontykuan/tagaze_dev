@@ -381,7 +381,13 @@ export class GameRoom {
         if (session.destination && !prevIds.includes(session.destination)) {
           ch.completedMissionIds = [...prevIds, session.destination];
         }
-        ch.inventory = [...(ch.inventory ?? []), ...(lootRes.perMemberLoot[ch.id] ?? []).map((i) => ({ itemId: i.itemId, quantity: i.quantity }))];
+        const inv = Array.isArray(ch.inventory) ? ch.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+        for (const drop of lootRes.perMemberLoot[ch.id] ?? []) {
+          const existing = inv.find((e: { itemId?: string }) => e.itemId === drop.itemId);
+          if (existing) existing.quantity = (existing.quantity ?? 1) + drop.quantity;
+          else inv.push({ itemId: drop.itemId, quantity: drop.quantity });
+        }
+        ch.inventory = inv;
         await store.saveCharacter(ch);
       }
     }

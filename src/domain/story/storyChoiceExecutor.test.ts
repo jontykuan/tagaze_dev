@@ -20,7 +20,7 @@ describe('executeStoryChoice', () => {
     expect(failRes.applied).toBe(false);
     expect(poor.silver).toBe(1000);
 
-    const rich: any = { id: 'c1', silver: 6000, inventory: [], flags: {} };
+    const rich: any = { id: 'c1', silver: 3000, inventory: [], flags: {} };
     const okRes = executeStoryChoice('borrow_strange_knife', rich, { currentActId: 'act_10101_06', completedActs: [] });
     expect(okRes.applied).toBe(true);
     expect(rich.silver).toBe(1000);

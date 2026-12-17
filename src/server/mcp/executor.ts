@@ -293,7 +293,12 @@ export async function executeMcpTool(
           const inParty = Boolean(await store.findPartyForCharacter(char.id));
           const ctx = buildStoryGuardContext(char, inParty);
           const completed = await store.getCompletedActs(char.id);
-          for (const act of SEEDED_QUEST_ACTS) {
+          const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
+            const xm = /^act_100\d\d_/.test(x.id) ? 0 : 1;
+            const ym = /^act_100\d\d_/.test(y.id) ? 0 : 1;
+            return xm - ym;
+          });
+          for (const act of sortedActs) {
             if (completed.includes(act.id)) continue;
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
             if (v.allowed) {
@@ -1228,6 +1233,47 @@ export async function executeMcpTool(
           target.inventory = inv;
           await store.saveCharacter(target);
           return ok({ success: true, action, itemId, quantity: qty, cost: totalCost, silver: target.silver });
+        }
+        if (action === 'sell_item') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          if ((target as any).currentFacilityId !== 'FC00105') {
+            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105) 才能出售道具。');
+          }
+          const itemId = a.itemId as string | undefined;
+          const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
+          if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
+          const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
+          if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
+          if (itemDef.itemType === 'QUEST' || (itemDef as { sellableToShop?: boolean }).sellableToShop === false || !(itemDef.priceSilver > 0)) {
+            return err('ITEM_NOT_SELLABLE', `道具 "${itemId}" 無法在道具店出售。`);
+          }
+          const inv = Array.isArray(target.inventory) ? target.inventory : [];
+          const owned = inv.reduce((sum: number, e: any) => {
+            const eid = typeof e === 'string' ? e : e?.itemId;
+            return eid === itemId ? sum + (typeof e === 'string' ? 1 : (e.quantity ?? 1)) : sum;
+          }, 0);
+          if (owned < qty) {
+            return err('ITEM_NOT_OWNED', `背包中道具 ${itemId} 數量不足（需要 ${qty}，目前僅有 ${owned}）。`);
+          }
+          let rem = qty;
+          const nextInv: unknown[] = [];
+          for (const entry of inv) {
+            const eid = typeof entry === 'string' ? entry : (entry as any)?.itemId;
+            if (rem > 0 && eid === itemId) {
+              if (typeof entry === 'string') { rem -= 1; continue; }
+              const q = (entry as any).quantity ?? 1;
+              if (q <= rem) { rem -= q; continue; }
+              (entry as any).quantity = q - rem;
+              rem = 0;
+            }
+            nextInv.push(entry);
+          }
+          const unitPrice = Math.max(1, itemDef.sellPrice ?? Math.floor(itemDef.priceSilver * 0.5));
+          const gainedSilver = unitPrice * qty;
+          target.inventory = nextInv as any;
+          target.silver = (target.silver ?? 0) + gainedSilver;
+          await store.saveCharacter(target);
+          return ok({ success: true, action, itemId, quantity: qty, unitPrice, gainedSilver, silver: target.silver });
         }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);
         if (!gateRes.allowed) {

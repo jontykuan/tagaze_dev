@@ -1001,7 +1001,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10101_06',
     title: '支線：巴巴利家的項鍊 (S6: 工房借刀)',
-    summary: '前往佛卡工房，支付 5,000 押金借出形狀奇怪的武士刀。',
+    summary: '前往佛卡工房，支付 2,000 押金借出形狀奇怪的武士刀。',
     nodes: [
       {
         nodeOrder: 1,
@@ -1011,15 +1011,15 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '佛卡',
-        text: '押金 5,000 銀幣，只要完好無損帶回來，佛卡一分不少全額退給你呦！',
+        text: '押金 2,000 銀幣，只要完好無損帶回來，佛卡一分不少全額退給你呦！',
         choices: [
-          { label: '支付 5,000 銀幣押金借出武士刀', actionValue: 'borrow_strange_knife' }
+          { label: '支付 2,000 銀幣押金借出武士刀', actionValue: 'borrow_strange_knife' }
         ]
       },
       {
         nodeOrder: 3,
         speaker: '劇情旁白',
-        text: '你交付了 5,000 銀幣押金，小心翼翼地收下了 [形狀奇怪的刀]。'
+        text: '你交付了 2,000 銀幣押金，小心翼翼地收下了 [形狀奇怪的刀]。'
       }
     ]
   },
@@ -1049,7 +1049,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 3,
         speaker: '劇情旁白',
-        text: '[支線進展] 若選擇前往據點，將解鎖昆比盜賊全套訓練；若選擇回貴族宅邸，將獲得 5,000 銀幣賞金與技能 [忠誠]，解鎖執事傑米恩傳授騎士技能！走 2-B 路線者可回佛卡工房退還 5,000 銀幣押金！'
+        text: '[支線進展] 若選擇前往據點，將解鎖昆比盜賊全套訓練；若選擇回貴族宅邸，將獲得 5,000 銀幣賞金與技能 [忠誠]，解鎖執事傑米恩傳授騎士技能！走 2-B 路線者可回佛卡工房退還 2,000 銀幣押金！'
       }
     ]
   },

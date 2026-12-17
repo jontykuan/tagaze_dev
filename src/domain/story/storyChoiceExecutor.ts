@@ -148,20 +148,20 @@ export function executeStoryChoice(
   if (character && !character.flags) character.flags = {};
 
   if (actionValue === 'borrow_strange_knife') {
-    if ((character.silver || 0) >= 5000) {
-      character.silver -= 5000;
+    if ((character.silver || 0) >= 2000) {
+      character.silver -= 2000;
       character.flags.foca_knife_deposit_paid = true;
       grantItem(character, 'WP02901', 1);
       return {
         applied: true,
-        message: '交付 5,000 銀幣押金，借得 [形狀奇怪的刀]。前往暗巷！',
+        message: '交付 2,000 銀幣押金，借得 [形狀奇怪的刀]。前往暗巷！',
         completedActIds: ['act_10101_06'],
         nextActId: 'act_10101_07',
         nextNodeIndex: 0,
         logCategory: 'story'
       };
     }
-    const msg = '[任務] 借出 奇怪形狀的刀 需要支付 銀幣 5,000。';
+    const msg = '[任務] 借出 奇怪形狀的刀 需要支付 銀幣 2,000。';
     return { applied: false, message: msg, error: msg, logCategory: 'story' };
   }
 
@@ -223,12 +223,12 @@ export function executeStoryChoice(
   if (actionValue === 'foca_refund_knife_deposit') {
     if (hasItem(character, 'WP02901') && character.flags.foca_knife_deposit_paid) {
       removeItemQty(character, 'WP02901', 1);
-      character.silver = (character.silver || 0) + 5000;
+      character.silver = (character.silver || 0) + 2000;
       character.flags.foca_knife_deposit_paid = false;
       character.flags.foca_knife_deposit_refunded = true;
       return {
         applied: true,
-        message: '將 [形狀奇怪的刀] 歸還佛卡，全額領回 5,000 銀幣押金！',
+        message: '將 [形狀奇怪的刀] 歸還佛卡，全額領回 2,000 銀幣押金！',
         logCategory: 'action'
       };
     }
