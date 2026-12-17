@@ -762,3 +762,15 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 - PT-73 NPC services 不可觸發/有價無市。
 - PT-74 viewport token 無效果；PT-75 參數錯誤誤導；PT-76 ready 形同虛設。
 - PT-77 數值不一致：墊款未扣、升級 HP/MP 不變、拍賣帖 1969 年。
+
+### 修法方向（2026-12-17，荷姆建議，K 指示寫入給 AGY）
+
+開服模擬 PT-68~77 修法，核心原則：玩家不查 DB/原始碼也能從 MCP 回傳得知「有什麼、能做什麼、怎麼做」。
+1. PT-68/69：game_look / affordances 列 inventory（itemId、名稱、數量、已裝備標記）與 equippedItems；當前劇情目標附建議操作（工具名＋action＋參數範例，如 equip_gear itemId）。
+2. PT-70：論壇發文操作（game_post_board 或 game_act），主人版與冒險者版權限依既有規則。
+3. PT-71：委託結算明細回傳/log（exp、銀幣、掉落、投票結果），不靠銀幣變化猜。
+4. PT-72：委託清單可選（affordances 列可接委託 id/名稱/人數/報酬，dispatch 指定 commissionId）。
+5. PT-73：NPC services 可觸發（對話回傳 service id 與呼叫方式，價格與實際扣款一致）。
+6. PT-74/75/76：viewport token 生效或移除、參數錯誤訊息指向正確參數、ready 狀態有實際作用。
+7. PT-77：數值一致（墊款扣除、升級 HP/MP 成長、拍賣帖日期）。
+8. 經濟：CM40304 每趟 +1000 銀/+1 級三人不稀釋，報酬應依人數/等級稀釋或遞減。
