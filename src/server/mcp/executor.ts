@@ -409,6 +409,16 @@ export async function executeMcpTool(
         (target as unknown as Record<string, unknown>).currentRegion = regionName;
         (target as unknown as Record<string, unknown>).currentFacilityId = facility.id;
         await store.saveCharacter(target);
+        const completedActsForFacility = await store.getCompletedActs(target.id);
+        const facilityNpcs = (facility.npcs ?? []).map((n) => ({ id: n.id, name: n.name, role: n.role }));
+        if (
+          facility.id === 'FC00104' &&
+          completedActsForFacility.includes('act_10020_02') &&
+          !completedActsForFacility.includes('act_10020_03') &&
+          !facilityNpcs.some((n) => n.id === 'NP50030')
+        ) {
+          facilityNpcs.push({ id: 'NP50030', name: '巴尼', role: '公會物資調度' });
+        }
         return ok({
           success: true,
           facility: {
@@ -420,7 +430,7 @@ export async function executeMcpTool(
             description: facility.description,
             npcName: facility.npcName
           },
-          npcs: (facility.npcs ?? []).map((n) => ({ id: n.id, name: n.name, role: n.role })),
+          npcs: facilityNpcs,
           ...(facility.id === 'FC00105'
             ? {
                 shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
@@ -602,7 +612,7 @@ export async function executeMcpTool(
         }
         const sanitizedPosts = posts.map((p: any) => ({
           ...p,
-          title: typeof p.title === 'string' ? sanitizeUntrustedText(p.title, 120) : p.title,
+          title: typeof p.title === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.title, 120)}` : p.title,
           content: typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)}` : p.content
         }));
         return ok({ boardId, subBoardId: subBoardId ?? null, posts: sanitizedPosts });
@@ -1053,6 +1063,11 @@ export async function executeMcpTool(
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
         }
+        if (actId === 'act_10030_03b') {
+          target.silver = (target.silver ?? 0) + 50000;
+          target.reputation = (target.reputation ?? 0) + 10;
+          await store.saveCharacter(target);
+        }
         let choiceIndex: number | undefined;
         if (a.choiceIndex !== undefined) {
           const nodes = (act as { nodes?: unknown[] }).nodes ?? [];
@@ -1066,16 +1081,21 @@ export async function executeMcpTool(
         }
         const actIdx = SEEDED_QUEST_ACTS.indexOf(act);
         const questPrefix = /^([a-z]+_\d+)_/.exec(actId)?.[1];
-        const fallbackNextAct = actIdx >= 0 && questPrefix
+        const isBranchEnd = actId === 'act_10030_03a' || actId === 'act_10030_03b';
+        const samePrefixNext = actIdx >= 0 && questPrefix && !isBranchEnd
           ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => x.id.startsWith(`${questPrefix}_`))
           : undefined;
-        const nextAct = choiceNextActId
-          ? (SEEDED_QUEST_ACTS.find((x) => x.id === choiceNextActId) ?? fallbackNextAct)
-          : fallbackNextAct;
-        const isBranchEnd = actId === 'act_10030_03a' || actId === 'act_10030_03b' || (!nextAct && /^act_100\d\d_/.test(actId));
+        const mainlineNext = actIdx >= 0 && !samePrefixNext && !isBranchEnd && /^act_100\d\d_/.test(actId)
+          ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => /^act_100\d\d_/.test(x.id))
+          : undefined;
+        const fallbackNextAct = samePrefixNext ?? mainlineNext;
+        const nextAct = isBranchEnd
+          ? undefined
+          : (choiceNextActId ? (SEEDED_QUEST_ACTS.find((x) => x.id === choiceNextActId) ?? fallbackNextAct) : fallbackNextAct);
+        const isChapterEnd = isBranchEnd || (!nextAct && /^act_100\d\d_/.test(actId));
         const rawNextActionHint = nextAct
           ? (nextAct.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? nextAct.summary ?? null)
-          : (isBranchEnd ? '本章主線內容已完結，可持續探索支線與公會委託。' : null);
+          : (isChapterEnd ? '第一章主線內容已完結，可持續探索支線與公會委託。' : null);
         const nextActionHint = rawNextActionHint ? resolveNarrativeText(rawNextActionHint) : null;
         return ok({
           success: true,
@@ -1084,8 +1104,8 @@ export async function executeMcpTool(
           summary: act.summary,
           lines: act.nodes.map((n) => ({ speaker: n.speaker, text: resolveNarrativeText(n.text) })),
           choices: [],
-          nextActId: isBranchEnd ? null : (nextAct?.id ?? null),
-          ...(isBranchEnd ? { chapterEnd: true } : {}),
+          nextActId: isChapterEnd ? null : (nextAct?.id ?? null),
+          ...(isChapterEnd ? { chapterEnd: true } : {}),
           nextActionHint,
           ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
@@ -1135,19 +1155,34 @@ export async function executeMcpTool(
         const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
         const recent = await store.getChatMessages();
         const ircLines = recent.slice(-3).map((m) => `[${m.channelId}] ${formatUntrustedChatLine(m.senderName, m.content)}`);
+        const party = await store.findPartyForCharacter(target.id);
+        const activeSession = party ? await store.getActiveMissionSessionByPartyId(party.id) : undefined;
+        const pendingVotingEvents = activeSession
+          ? (await store.listVotingEventsForMission(activeSession.id))
+              .filter((e) => e.status === 'voting')
+              .map((e) => ({
+                eventId: e.id,
+                title: e.title,
+                description: e.description,
+                options: (() => { try { return JSON.parse(e.optionsJson || '[]'); } catch { return []; } })(),
+                expiresAt: e.expiresAt
+              }))
+          : [];
         const viewport = formatCompressedViewport({
           statusText: `冒險者: ${displayName(target)} | 等級 ${target.level ?? 1} | 體力上限: ${derived.maxHp} | 魔力上限: ${derived.maxMp} | 銀幣: ${target.silver ?? 0}`,
           locationText,
           dialogueText: '無對話',
           ircLines,
-          actionList: GAME_ACT_ALLOWED_ACTIONS
+          actionList: pendingVotingEvents.length > 0 ? [...GAME_ACT_ALLOWED_ACTIONS, 'game_vote'] : GAME_ACT_ALLOWED_ACTIONS
         });
         const payload: Record<string, unknown> = { view: 'full', viewport };
+        if (pendingVotingEvents.length > 0) {
+          payload.pendingVotingEvents = pendingVotingEvents;
+        }
         const recruiting = await store.listRecruitingParties();
         payload.pendingPartyInvites = recruiting.flatMap((p) =>
           (p.pendingInvites ?? []).filter((inv) => inv.inviteeId === target.id)
         );
-        const party = await store.findPartyForCharacter(target.id);
         if (party) {
           const settings = await store.getPartySettings(party.id);
           const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
