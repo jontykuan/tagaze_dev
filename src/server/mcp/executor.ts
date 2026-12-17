@@ -290,7 +290,7 @@ export async function executeMcpTool(
         const blockedActions: Array<Record<string, unknown>> = [];
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
-          const inParty = Boolean(await store.findPartyForCharacter(char.id));
+          const inParty = Boolean(await store.findActivePartyForCharacter(char.id));
           const ctx = buildStoryGuardContext(char, inParty);
           const completed = await store.getCompletedActs(char.id);
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
@@ -612,8 +612,8 @@ export async function executeMcpTool(
         }
         const sanitizedPosts = posts.map((p: any) => ({
           ...p,
-          title: typeof p.title === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.title, 120)}` : p.title,
-          content: typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)}` : p.content
+          title: typeof p.title === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.title, 120)} [/UNTRUSTED_USER_TEXT]` : p.title,
+          content: typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)} [/UNTRUSTED_USER_TEXT]` : p.content
         }));
         return ok({ boardId, subBoardId: subBoardId ?? null, posts: sanitizedPosts });
       }
@@ -638,7 +638,7 @@ export async function executeMcpTool(
         if (leaderChar.userId !== caller.museId && leaderChar.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色擔任隊長。');
         }
-        if (await store.findPartyForCharacter(leaderId)) {
+        if (await store.findActivePartyForCharacter(leaderId)) {
           return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
         }
         const members = Array.isArray(a.members) ? (a.members as Array<{ characterId?: string; position?: string }>) : [];
@@ -1006,7 +1006,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedAfterChoice,
             undefined,
-            buildStoryGuardContext(target, Boolean(await store.findPartyForCharacter(target.id)))
+            buildStoryGuardContext(target, Boolean(await store.findActivePartyForCharacter(target.id)))
           );
           if (!vAfter.allowed) {
             const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
@@ -1028,7 +1028,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedBefore,
             a.choiceIndex as number | undefined,
-            buildStoryGuardContext(target, Boolean(await store.findPartyForCharacter(target.id)))
+            buildStoryGuardContext(target, Boolean(await store.findActivePartyForCharacter(target.id)))
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
@@ -1155,7 +1155,7 @@ export async function executeMcpTool(
         const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
         const recent = await store.getChatMessages();
         const ircLines = recent.slice(-3).map((m) => `[${m.channelId}] ${formatUntrustedChatLine(m.senderName, m.content)}`);
-        const party = await store.findPartyForCharacter(target.id);
+        const party = await store.findActivePartyForCharacter(target.id);
         const activeSession = party ? await store.getActiveMissionSessionByPartyId(party.id) : undefined;
         const pendingVotingEvents = activeSession
           ? (await store.listVotingEventsForMission(activeSession.id))
@@ -1474,7 +1474,7 @@ export async function executeMcpTool(
         if (!invite) return err('INVITE_NOT_FOUND', '找不到待處理的隊伍邀請。');
         if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
         if (a.decision === 'accept') {
-          if (await store.findPartyForCharacter(caller.characterId!)) {
+          if (await store.findActivePartyForCharacter(caller.characterId!)) {
             return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
           }
           if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
@@ -1499,7 +1499,7 @@ export async function executeMcpTool(
         if (museErr) return museErr;
         const charId = (a.characterId as string | undefined) ?? caller.characterId;
         if (!charId) return err('NO_CHARACTER', '尚未建角。');
-        const party = await store.findPartyForCharacter(charId);
+        const party = await store.findActivePartyForCharacter(charId);
         if (!party) return err('NOT_IN_PARTY', '目前未加入任何隊伍。');
         if (party.status === 'in_mission') return err('PARTY_IN_MISSION', '委託進行中無法離隊。');
         const remaining = party.members.filter((m) => m.characterId !== charId);

@@ -1279,6 +1279,15 @@ export class D1Store {
     return parties.find((p) => p.members.some((m) => m.characterId === characterId));
   }
 
+  /** 招募中或委託進行中且包含該角色的隊伍。 */
+  public async findActivePartyForCharacter(characterId: string): Promise<Party | undefined> {
+    const res = await this.db
+      .prepare('SELECT * FROM "Party" WHERE "status" IN (\'recruiting\', \'in_mission\') ORDER BY "createdAt" ASC')
+      .all<PartyRow>();
+    const parties = (res.results ?? []).map((row) => toParty(row));
+    return parties.find((p) => p.members.some((m) => m.characterId === characterId));
+  }
+
   // --- SSO Ticket Operations ---
 
   public async createSsoTicket(
