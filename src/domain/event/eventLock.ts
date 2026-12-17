@@ -253,11 +253,14 @@ export function evaluateEventLock(
 
   let cond = lock.condition;
   if (!cond && (lock as any).lockType) {
+    const l = lock as any;
     cond = {
-      type: (lock as any).lockType,
-      npcId: (lock as any).targetKey || (lock as any).npcId,
-      itemId: (lock as any).itemId,
-      minLevel: (lock as any).minLevel
+      type: l.lockType,
+      npcId: l.targetKey || l.npcId,
+      itemId: l.itemId,
+      minQty: l.minQty || l.requiredCount,
+      minLevel: l.minLevel,
+      commissionId: l.commissionId || (l.lockType === 'COMPLETE_STANDARD_MISSION' || l.lockType === 'COMPLETE_COMMISSION' ? l.targetKey : undefined)
     };
   }
   if (!cond) {

@@ -278,11 +278,12 @@ export async function executeMcpTool(
       case 'game_get_affordances': {
         const location = (a.location as string | undefined) || 'ankala_city';
         const availableActions: Array<Record<string, unknown>> = [
-          { action: 'visit_facility', target: 'blacksmith', label: '前往中央鍛造鋪', purpose: '由鍛造大師佛卡主持，提供裝備修理、重鑄強化與防具鍛造服事。' },
-          { action: 'visit_facility', target: 'tavern', label: '前往公會酒館', purpose: '多多羅會長常駐之地，冒險者聚集交流、組隊招募與接洽公會委託。' },
-          { action: 'visit_facility', target: 'training_ground', label: '前往衛隊訓練場', purpose: '城門衛兵與戰技導師駐守，可消耗經驗與銀幣研習各職業專屬戰技。' },
-          { action: 'visit_facility', target: 'infirmary', label: '前往醫務所', purpose: '軍醫希魯魯與護理長貝加照看病患，求取解酒藥劑與生命治癒泉源。' },
-          { action: 'visit_facility', target: 'FC00105', label: '前往道具店 (FC00105)', purpose: '購買藥水、補給與雜貨。' },
+          ...SEEDED_FACILITIES.map((f) => ({
+            action: 'visit_facility',
+            target: f.id,
+            label: `前往${f.name} (${f.id})`,
+            purpose: f.description || f.name
+          })),
           { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
           { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
         ];
@@ -415,6 +416,15 @@ export async function executeMcpTool(
             npcName: facility.npcName
           },
           npcs: (facility.npcs ?? []).map((n) => ({ id: n.id, name: n.name, role: n.role })),
+          ...(facility.id === 'FC00105'
+            ? {
+                shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
+                  itemId: i.id,
+                  name: i.name,
+                  priceSilver: i.priceSilver
+                }))
+              }
+            : {}),
           characterLocation: { currentRegion: regionName, currentFacilityId: facility.id }
         });
       }
@@ -468,7 +478,16 @@ export async function executeMcpTool(
           },
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
-          services: (npc.services ?? []).map((s) => ({ id: s.id, label: s.label, actionType: s.actionType }))
+          services: (npc.services ?? []).map((s) => ({ id: s.id, label: s.label, actionType: s.actionType })),
+          ...(npc.id === 'NP50070'
+            ? {
+                shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
+                  itemId: i.id,
+                  name: i.name,
+                  priceSilver: i.priceSilver
+                }))
+              }
+            : {})
         });
       }
 
@@ -578,6 +597,9 @@ export async function executeMcpTool(
         if (!leaderChar) return err('CHARACTER_NOT_FOUND', '隊長角色不存在。');
         if (leaderChar.userId !== caller.museId && leaderChar.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色擔任隊長。');
+        }
+        if (await store.findPartyForCharacter(leaderId)) {
+          return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
         }
         const members = Array.isArray(a.members) ? (a.members as Array<{ characterId?: string; position?: string }>) : [];
         const leaderEntry = members.find((m) => m.characterId === leaderId);
@@ -970,6 +992,29 @@ export async function executeMcpTool(
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
             return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
           }
+          if (!alreadyChosen && actChoices.some((c) => Boolean(c.actionValue))) {
+            return err('CHOICE_REQUIRED', '此章節包含必須選擇的劇情選項，請傳入 actionValue 或 choiceIndex。', { choices: actChoices });
+          }
+        }
+        for (const node of act.nodes) {
+          const cond = (node as any).eventLock?.condition;
+          if (cond?.type === 'HAVE_ITEM_QTY' && cond.itemId) {
+            let rem = cond.minQty || cond.itemQuantity || 1;
+            const nextInv: unknown[] = [];
+            for (const entry of target.inventory ?? []) {
+              const eid = typeof entry === 'string' ? entry : (entry as any)?.itemId;
+              if (rem > 0 && eid === cond.itemId) {
+                if (typeof entry === 'string') { rem -= 1; continue; }
+                const q = (entry as any).quantity ?? 1;
+                if (q <= rem) { rem -= q; continue; }
+                (entry as any).quantity = q - rem;
+                rem = 0;
+              }
+              nextInv.push(entry);
+            }
+            target.inventory = nextInv as any;
+            await store.saveCharacter(target);
+          }
         }
         const completedActs = await store.markActCompleted(target.id, actId);
         if (grantActItems(target, act)) await store.saveCharacter(target);
@@ -1159,12 +1204,18 @@ export async function executeMcpTool(
         }
         if (action === 'buy_item') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          if ((target as any).currentFacilityId !== 'FC00105') {
+            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105) 才能購買道具。');
+          }
           const itemId = a.itemId as string | undefined;
           const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
           if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
           const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
           if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
-          const unitPrice = (itemDef as { price?: number; value?: number }).price ?? (itemDef as { value?: number }).value ?? 50;
+          if (itemDef.itemType !== 'CONSUMABLE' || !(itemDef.priceSilver > 0)) {
+            return err('ITEM_NOT_FOR_SALE', `道具 "${itemId}" 非道具店販售商品。`);
+          }
+          const unitPrice = itemDef.priceSilver;
           const totalCost = unitPrice * qty;
           if ((target.silver ?? 0) < totalCost) {
             return err('INSUFFICIENT_SILVER', `銀幣不足：需要 ${totalCost}，目前僅有 ${target.silver ?? 0}。`);
@@ -1287,6 +1338,9 @@ export async function executeMcpTool(
         if (!invite) return err('INVITE_NOT_FOUND', '找不到待處理的隊伍邀請。');
         if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
         if (a.decision === 'accept') {
+          if (await store.findPartyForCharacter(caller.characterId!)) {
+            return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
+          }
           if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
           const leaderChar = await store.getCharacterById(party.leaderId);
           const ownerA = leaderChar ? (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId : undefined;
