@@ -1325,6 +1325,7 @@ async function routeMcp(
   const deps: McpExecutorDeps = {
     store,
     rateLimiter: mcpRateLimiter,
+    rateLimitConfig: { limit: 60, windowMs: 60_000 },
     authSalt: authSalt(env),
     authSecret: authSecret(env),
     boards: BOARDS,

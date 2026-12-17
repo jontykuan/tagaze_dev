@@ -112,17 +112,12 @@ describe('incidentTrigger (第 3 項後續：incidentEngine 接進 tick 路徑)'
     expect(await store.listVotingEventsForMission('mission_inc_1')).toHaveLength(0);
   });
 
-  it('evaluates at a transition tick with real seed data but finds no candidates (vocabulary gap)', async () => {
+  it('evaluates at a transition tick with real seed data (CM40201) and finds matching candidates', async () => {
     const store = await setupPartyAndMission();
-    const cm40001 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40001') as MasterCommission;
-    const info = await evaluateIncidentAfterTick(store, baseInput({ commission: cm40001, tick: 1 }));
-    // 接線有跑（evaluated），但種子委託的 regionId／type 與事件詞彙零重
-    // 疊，引擎 filter 候選為 0，故不觸發、不建 VotingEvent。
+    const cm40201 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40201') as MasterCommission;
+    const info = await evaluateIncidentAfterTick(store, baseInput({ commission: cm40201, tick: 1, roll: 0.0 }));
     expect(info.evaluated).toBe(true);
-    expect(info.triggered).toBe(false);
-    expect(info.candidates).toBe(0);
-    expect(info.reason).toBe('none');
-    expect(await store.listVotingEventsForMission('mission_inc_1')).toHaveLength(0);
+    expect(info.candidates).toBeGreaterThan(0);
   });
 
   it('creates a VotingEvent with stance-tagged options when the engine triggers', async () => {

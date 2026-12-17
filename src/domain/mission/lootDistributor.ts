@@ -24,11 +24,26 @@ export function distributeCommissionLoot(
   }
   const order = contract === 'sorted_contribution' && rankedMemberIds.length > 0 ? rankedMemberIds : memberIds;
   if (order.length > 0) {
-    lootItems.forEach((item, index) => {
-      const targetId = order[index % order.length];
-      if (!perMemberLoot[targetId]) perMemberLoot[targetId] = [];
-      perMemberLoot[targetId].push({ ...item });
-    });
+    if (contract === 'equal_split') {
+      lootItems.forEach((item, index) => {
+        const base = Math.floor(item.quantity / order.length);
+        const rem = item.quantity % order.length;
+        order.forEach((id, mIdx) => {
+          const offset = (mIdx - (index % order.length) + order.length) % order.length;
+          const qty = base + (offset < rem ? 1 : 0);
+          if (qty > 0) {
+            if (!perMemberLoot[id]) perMemberLoot[id] = [];
+            perMemberLoot[id].push({ itemId: item.itemId, quantity: qty });
+          }
+        });
+      });
+    } else {
+      lootItems.forEach((item, index) => {
+        const targetId = order[index % order.length];
+        if (!perMemberLoot[targetId]) perMemberLoot[targetId] = [];
+        perMemberLoot[targetId].push({ ...item });
+      });
+    }
   }
   return { perMemberLoot, pendingLeaderLoot: [] };
 }

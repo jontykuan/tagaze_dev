@@ -123,12 +123,22 @@ export interface IncidentEvaluationInput {
   roll?: number;
 }
 
+function inferCommissionType(c: MasterCommission): string {
+  if (c.type) return c.type;
+  if (Array.isArray(c.types) && c.types.length > 0) return c.types[0];
+  const cat = (c.category ?? '').toLowerCase();
+  if (cat.includes('subjugation') || cat.includes('討伐') || cat.includes('戰鬥')) return 'subjugation';
+  if (cat.includes('gather') || cat.includes('採集') || cat.includes('採礦')) return 'gathering';
+  if (cat.includes('transport') || cat.includes('護衛') || cat.includes('運送')) return 'transport';
+  if (cat.includes('rescue') || cat.includes('救援')) return 'rescue';
+  return 'exploration';
+}
+
 function buildIncidentContext(input: IncidentEvaluationInput, triggeredIncidentCount: number): IncidentEvaluationContext {
   const commission = input.commission as MasterCommission;
   return {
-    // 區域與類型皆原文傳入，不做詞彙對照（見模組頂部缺口 1、2）。
     regionId: commission.regionId ?? '',
-    commissionType: commission.type ?? '',
+    commissionType: inferCommissionType(commission),
     commissionTypes: commission.types,
     allowRandomIncidents: commission.allowRandomIncidents,
     currentTick: input.tick,

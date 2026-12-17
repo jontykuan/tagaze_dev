@@ -600,7 +600,12 @@ export async function executeMcpTool(
           }
           posts = posts.filter((p) => ownIds.includes(p.authorId));
         }
-        return ok({ boardId, subBoardId: subBoardId ?? null, posts });
+        const sanitizedPosts = posts.map((p: any) => ({
+          ...p,
+          title: typeof p.title === 'string' ? sanitizeUntrustedText(p.title, 120) : p.title,
+          content: typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)}` : p.content
+        }));
+        return ok({ boardId, subBoardId: subBoardId ?? null, posts: sanitizedPosts });
       }
 
       case 'game_form_party': {
@@ -955,6 +960,7 @@ export async function executeMcpTool(
           }
         }
 
+        let choiceNextActId: string | undefined;
         if (selectedActionValue) {
           const order = validateStoryOrderAndChoice(act, SEEDED_QUEST_ACTS, completedBefore, undefined);
           if (!order.allowed) {
@@ -971,6 +977,7 @@ export async function executeMcpTool(
           }
           chosenMap[actId] = selectedActionValue;
           if (choiceRes.nextActId) {
+            choiceNextActId = choiceRes.nextActId;
             (target as unknown as Record<string, unknown>).currentStoryActId = choiceRes.nextActId;
           }
           if (choiceRes.nextNodeIndex !== undefined) {
@@ -1059,12 +1066,16 @@ export async function executeMcpTool(
         }
         const actIdx = SEEDED_QUEST_ACTS.indexOf(act);
         const questPrefix = /^([a-z]+_\d+)_/.exec(actId)?.[1];
-        const nextAct = actIdx >= 0 && questPrefix
+        const fallbackNextAct = actIdx >= 0 && questPrefix
           ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => x.id.startsWith(`${questPrefix}_`))
           : undefined;
+        const nextAct = choiceNextActId
+          ? (SEEDED_QUEST_ACTS.find((x) => x.id === choiceNextActId) ?? fallbackNextAct)
+          : fallbackNextAct;
+        const isBranchEnd = actId === 'act_10030_03a' || actId === 'act_10030_03b' || (!nextAct && /^act_100\d\d_/.test(actId));
         const rawNextActionHint = nextAct
           ? (nextAct.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? nextAct.summary ?? null)
-          : null;
+          : (isBranchEnd ? '本章主線內容已完結，可持續探索支線與公會委託。' : null);
         const nextActionHint = rawNextActionHint ? resolveNarrativeText(rawNextActionHint) : null;
         return ok({
           success: true,
@@ -1073,6 +1084,8 @@ export async function executeMcpTool(
           summary: act.summary,
           lines: act.nodes.map((n) => ({ speaker: n.speaker, text: resolveNarrativeText(n.text) })),
           choices: [],
+          nextActId: isBranchEnd ? null : (nextAct?.id ?? null),
+          ...(isBranchEnd ? { chapterEnd: true } : {}),
           nextActionHint,
           ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),

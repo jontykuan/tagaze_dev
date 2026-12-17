@@ -13,12 +13,15 @@ describe('distributeCommissionLoot', () => {
     expect(result.perMemberLoot).toEqual({ c1: [], c2: [] });
   });
 
-  it('round-robins items across memberIds for equal_split', () => {
+  it('splits item quantities evenly across memberIds for equal_split', () => {
     const result = distributeCommissionLoot('equal_split', ['c1', 'c2'], lootItems, ['c2', 'c1']);
     expect(result.pendingLeaderLoot).toEqual([]);
     expect(result.perMemberLoot).toEqual({
-      c1: [{ itemId: 'MT21014', quantity: 2 }],
-      c2: [{ itemId: 'MT11002', quantity: 1 }],
+      c1: [{ itemId: 'MT21014', quantity: 1 }],
+      c2: [
+        { itemId: 'MT21014', quantity: 1 },
+        { itemId: 'MT11002', quantity: 1 },
+      ],
     });
   });
 
