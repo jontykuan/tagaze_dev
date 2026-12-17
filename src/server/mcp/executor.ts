@@ -1418,12 +1418,21 @@ export async function executeMcpTool(
         const reportBanner = lastMissionReport
           ? `最近委託結算: ${String(lastMissionReport.destination ?? '')} (${String(lastMissionReport.status ?? '')})，詳見 lastMissionReport`
           : '無對話';
+        const dynamicActions: string[] = [
+          'game_get_affordances',
+          'game_advance_story',
+          'game_act:equip_gear',
+          'game_act:equip_skill',
+          ...((target.exp ?? 0) >= nextLevelExpCost ? ['game_act:upgrade_stat'] : []),
+          ...(party ? ['game_leave_party'] : ['game_form_party']),
+          ...(pendingVotingEvents.length > 0 ? ['game_vote'] : [])
+        ];
         const viewportWithReport = formatCompressedViewport({
           statusText: `冒險者: ${displayName(target)} | 等級 ${target.level ?? 1} | 體力上限: ${derived.maxHp} | 魔力上限: ${derived.maxMp} | 銀幣: ${target.silver ?? 0}`,
           locationText,
           dialogueText: reportBanner,
           ircLines,
-          actionList: pendingVotingEvents.length > 0 ? [...GAME_ACT_ALLOWED_ACTIONS, 'game_vote'] : GAME_ACT_ALLOWED_ACTIONS
+          actionList: dynamicActions
         });
         const payload: Record<string, unknown> = {
           view: 'full',

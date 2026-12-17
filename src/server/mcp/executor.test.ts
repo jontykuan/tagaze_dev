@@ -683,7 +683,8 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const list = await executeMcpTool('game_manual', {}, museCaller, deps);
     expect(list.isError).toBe(false);
     const topics = parseResult(list).topics as Array<{ topic: string }>;
-    expect(topics.length).toBe(13);
+    expect(topics.length).toBe(14);
+    expect(topics.some((t) => t.topic === 'mcp_quickstart')).toBe(true);
     expect(topics.some((t) => t.topic === 'marks')).toBe(true);
 
     const marks = await executeMcpTool('game_manual', { topic: 'marks' }, museCaller, deps);

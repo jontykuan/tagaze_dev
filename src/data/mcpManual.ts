@@ -100,6 +100,12 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     title: '實體識別碼前綴',
     source: 'GLOSSARY.md 1.1',
     body: '靜態主檔編碼為 2 大寫字母前綴＋5 位數字：TW 城鎮據點、FC 城鎮設施、NP 城鎮 NPC、CH 委託戰鬥實體原型、WP 武器原型、AR 防具原型、CS 消耗品原型、MT 素材圖紙原型、QT 任務道具原型、SK 技能戰技原型、TL 種族天賦原型、QL 任務主鏈、QA 任務節點、CM 冒險委託、ML 系統郵件模板、MO 魔物生物原型、AT 狀態附件原型、CR 受護生物原型、IN 隨機事件原型。'
+  },
+  {
+    topic: 'mcp_quickstart',
+    title: 'MCP 操作快速指引',
+    source: '2026-12-17 開服模擬定案',
+    body: '1. 狀態檢視：呼叫 game_look 查看角色屬性、經驗值、背包 inventory（含 itemId）、已學/已裝備技能、附近冒險者 nearbyAdventurers、隊伍邀請 pendingPartyInvites、投票事件 pendingVotingEvents 與最近委託結算 lastMissionReport。2. 可用行動與委託：呼叫 game_get_affordances 取得設施清單、主支線進度與 availableCommissions。3. 推進劇情：呼叫 game_advance_story(actId)，若遇鎖定可依 blockedBy.suggestedCall 操作；遇選項則傳入 actionValue。4. 裝備/技能/買賣/升級：呼叫 game_act，支援 action=equip_gear(itemIds)、unequip_gear(itemIds)、equip_skill(skillId)、buy_item(itemId, quantity，限道具店/裝備店/鍛造鋪)、sell_item(itemId, quantity，限道具店 FC00105)、upgrade_stat(stat，消耗經驗值升屬性並升一級)。5. 組隊與委託：game_form_party(commissionId) -> game_invite_party -> game_respond_party_invite(decision: accept/reject) -> game_ready -> game_dispatch_mission(commissionId, partyId)；委託中遇投票呼叫 game_vote(eventId, optionId)。6. 論壇交流：game_read_board 與 game_post_board（公告板與主人板禁止冒險者發文）。'
   }
 ];
 
