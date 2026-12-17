@@ -735,3 +735,12 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 問題：
 - PT-66（中）PT-60 修復實機無效：委託進行中 game_look 從未回 pendingVotingEvents、無 game_vote（CM40218×18 場對照 DB 事件 voting 期間仍無）；疑 executor findPartyForCharacter 只查 recruiting 隊伍，in_mission 查不到。
 - PT-67（低）論壇包裝無閉合標籤（IRC 有），script 原樣保留於包裝內。
+
+### PT-66/67 重跑紀錄（2026-12-17，荷姆子代理，`8505583`）
+
+經過：全新 D1、純 MCP，三人序章＋CM40218。詳細紀錄：荷姆本機 dnd-retest-8505583.md。
+
+發現：
+- PT-66：委託進行中三人 game_look 皆回 pendingVotingEvents（eventId/title/options/expiresAt 齊全），viewport 含 game_vote；不查 DB 直接投票，全員投完 resolved（積極 3 票含隊長權重 vs 保守 1 票）；投票後 pending 清空。
+- PT-67：論壇 title/content 皆閉合包裝。
+- 本輪未發現新問題。
