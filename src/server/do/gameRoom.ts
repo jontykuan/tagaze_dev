@@ -6,6 +6,7 @@ import { dispatchParty, newMissionId } from '../engine/missionDispatch';
 import { evaluateIncidentAfterTick, isPhaseTransitionTick } from '../engine/incidentTrigger';
 import { spawnMatrixToPoolTokens } from '../engine/spawnMatrixPool';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { SEEDED_ITEMS } from '../../data/items';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import { processChatContent } from '../../domain/chat/chat';
@@ -358,6 +359,14 @@ export class GameRoom {
     }
 
     let pendingLeaderLoot: { itemId: string; quantity: number }[] = [];
+    const rewardsSummary: Array<{
+      characterId: string;
+      name: string;
+      silver: number;
+      exp: number;
+      reputation: number;
+      loot: Array<{ itemId: string; name: string; quantity: number }>;
+    }> = [];
     if (result.completed && session.status === 'completed' && commission) {
       const playerChars = [...characters.values()].filter((ch) => !(ch as { isNpc?: boolean }).isNpc);
       const partySize = Math.max(1, playerChars.length);
@@ -393,11 +402,24 @@ export class GameRoom {
           ch.completedMissionIds = [...prevIds, completedCommId];
         }
         const inv = Array.isArray(ch.inventory) ? ch.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
-        for (const drop of lootRes.perMemberLoot[ch.id] ?? []) {
+        const memberDrops = lootRes.perMemberLoot[ch.id] ?? [];
+        for (const drop of memberDrops) {
           const existing = inv.find((e: { itemId?: string }) => e.itemId === drop.itemId);
           if (existing) existing.quantity = (existing.quantity ?? 1) + drop.quantity;
           else inv.push({ itemId: drop.itemId, quantity: drop.quantity });
         }
+        rewardsSummary.push({
+          characterId: ch.id,
+          name: ch.name,
+          silver: silverShare,
+          exp: gainedExp,
+          reputation: commission.rewardReputation ?? 0,
+          loot: memberDrops.map((d) => ({
+            itemId: d.itemId,
+            name: SEEDED_ITEMS.find((it) => it.id === d.itemId)?.name ?? d.itemId,
+            quantity: d.quantity
+          }))
+        });
         ch.inventory = inv;
         await store.saveCharacter(ch);
       }
@@ -429,6 +451,7 @@ export class GameRoom {
       const votes = await store.listVotingEventsForMission(row.id);
       const report = buildCommissionReport(session, votes, result.settlementTokens);
       if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
+      if (rewardsSummary.length > 0) Object.assign(report, { rewardsSummary });
       await store.saveCommissionReport({
         id: `report_${row.id}`,
         missionSessionId: row.id,

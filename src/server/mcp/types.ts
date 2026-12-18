@@ -193,7 +193,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   {
     name: 'game_invite_party',
     description: '由隊長邀請指定角色加入招募中的隊伍（支援傳入 characterId 或 characterName），檢查冷卻時間與同主人分身限制。',
-    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, characterId: { type: 'string' }, characterName: { type: 'string' }, position: { type: 'string' } }, required: ['partyId'] }
+    inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, characterId: { type: 'string' }, characterName: { type: 'string' }, position: { type: 'string' }, commissionId: { type: 'string' } }, required: ['partyId'] }
   },
   {
     name: 'game_respond_party_invite',

@@ -134,8 +134,7 @@ export function validateStoryAdvance(
                 }
                 if (typeof ctx.activePartyMemberCount === 'number' && ctx.activePartyMemberCount < reqMin) {
                     return {
-                        call: { tool: 'game_invite_party', args: { partyId: ctx.activePartyId, characterName: '<隊友名稱>', position: 'guerrilla' } },
-                        hint: `（此委託至少需 ${reqMin} 人，目前隊伍 ${ctx.activePartyMemberCount} 人，請先邀請隊友再派遣）`
+                        hint: `（此委託至少需 ${reqMin} 人，目前隊伍 ${ctx.activePartyMemberCount} 人，請先從 game_look 的 nearbyAdventurers 挑選隊友，再以 game_invite_party 邀請入隊）`
                     };
                 }
                 return { call: { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }, hint: '' };

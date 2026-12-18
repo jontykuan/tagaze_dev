@@ -620,15 +620,23 @@ export async function executeMcpTool(
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
           services: [
-            ...(npc.services ?? [])
-              .filter((s) => s.actionType === 'catalog_items' || s.actionType === 'catalog_weapon' || s.actionType === 'catalog_armor')
-              .map((s) => ({
+            ...(npc.services ?? []).map((s) => {
+              const isShopService = s.actionType === 'catalog_items' || s.actionType === 'catalog_weapon' || s.actionType === 'catalog_armor';
+              const noteByType: Record<string, string> = {
+                train_skills: '技能學習請透過主線／支線劇情選項執行（game_advance_story）',
+                craft: '裝備購買請於鍛造鋪／裝備店使用 game_act(action: buy_item)',
+                custom_action: '專屬事件請透過對應主線／支線章節觸發（game_advance_story）'
+              };
+              return {
                 id: s.id,
                 label: s.label,
                 actionType: s.actionType,
-                callable: true,
-                suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: s.actionType === 'catalog_items' ? 'CS11001' : 'WP01001', quantity: 1 } }
-              })),
+                callable: isShopService,
+                ...(isShopService
+                  ? { suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: s.actionType === 'catalog_items' ? 'CS11001' : 'WP01001', quantity: 1 } } }
+                  : { note: noteByType[s.actionType] ?? '非直接呼叫項目，請依對應遊戲系統操作' })
+              };
+            }),
             ...(hasKnifeDeposit
               ? [{
                   id: 'foca_refund_knife_deposit',
@@ -1469,17 +1477,21 @@ export async function executeMcpTool(
         if (latestReportRow) {
           try {
             const parsed = JSON.parse(latestReportRow.reportJson || '{}') as Record<string, any>;
-            const rawLogs: string[] = Array.isArray(parsed.logs) ? parsed.logs : [];
-            const settlementLines = rawLogs.filter((l) => typeof l === 'string' && l.includes('[結算]')).slice(-6);
-            const tailLines = settlementLines.length > 0 ? settlementLines : rawLogs.slice(-4);
+            const tickEntries: string[] = Array.isArray(parsed.ticks)
+              ? parsed.ticks.flatMap((t: any) => (Array.isArray(t?.entries) ? t.entries : []))
+              : (Array.isArray(parsed.logs) ? parsed.logs : []);
+            const settlementLines = tickEntries.filter((l) => typeof l === 'string' && l.includes('[結算]')).slice(-6);
             lastMissionReport = {
               missionId: latestReportRow.missionSessionId,
               destination: latestReportRow.destination,
               status: latestReportRow.status,
               createdAt: latestReportRow.createdAt,
-              ...(typeof parsed.totalTicks === 'number' ? { totalTicks: parsed.totalTicks } : {}),
+              ...(typeof parsed.completedTick === 'number' ? { completedTick: parsed.completedTick } : {}),
+              ...(typeof parsed.maxTicks === 'number' ? { maxTicks: parsed.maxTicks } : {}),
+              ...(parsed.settlementMarkers && typeof parsed.settlementMarkers === 'object' ? { settlementMarkers: parsed.settlementMarkers } : {}),
+              ...(Array.isArray(parsed.rewardsSummary) && parsed.rewardsSummary.length > 0 ? { rewardsSummary: parsed.rewardsSummary } : {}),
+              ...(settlementLines.length > 0 ? { settlementLines } : {}),
               ...(Array.isArray(parsed.votes) && parsed.votes.length > 0 ? { votesCount: parsed.votes.length } : {}),
-              ...(tailLines.length > 0 ? { settlementLines: tailLines } : {}),
               ...(Array.isArray(parsed.pendingLeaderLoot) && parsed.pendingLeaderLoot.length > 0
                 ? { pendingLeaderLoot: parsed.pendingLeaderLoot }
                 : {})
@@ -1878,6 +1890,11 @@ export async function executeMcpTool(
         if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止邀請同主人分身。');
         const guard = canSendPartyInvite(party.pendingInvites ?? [], caller.characterId!, targetChar.id, Date.now());
         if (!guard.allowed) return err(guard.code ?? 'INVITE_COOLDOWN', '邀請冷卻中。');
+        const nextCommId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : (typeof a.destination === 'string' && a.destination ? a.destination : undefined);
+        if (nextCommId) {
+          party.commissionId = nextCommId;
+          party.destination = nextCommId;
+        }
         const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
         party.pendingInvites = [...(party.pendingInvites ?? []), invite];
         await store.saveParty(party);
