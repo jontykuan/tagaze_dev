@@ -120,6 +120,7 @@ export async function dispatchParty(
     party.destination = effectiveId;
     party.commissionId = effectiveId;
   }
+  party.pendingInvites = [];
   party.status = 'in_mission';
   await store.saveParty(party);
   const pool = new PhaseTokenPool();

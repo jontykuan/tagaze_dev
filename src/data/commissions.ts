@@ -759,7 +759,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 2, phaseName: '伐採採菇', ticksCount: 3, spawnMatrix: { revealedMonsters: ['token_forest_wasp_1'], revealedResources: ['res_hardwood', 'res_dawnstar_tears'], environmentHazards: ['env_fog'] } },
       { phaseIndex: 3, phaseName: '返回哨所', ticksCount: 1, spawnMatrix: { revealedResources: ['res_hardwood'] } }
     ],
-    lootTable: [{ itemId: 'MT21007', minQty: 3, maxQty: 5, weight: 100 }, { itemId: 'MT21006', minQty: 15, maxQty: 18, weight: 90 }]
+    lootTable: [{ itemId: 'MT21007', minQty: 3, maxQty: 5, weight: 100 }, { itemId: 'MT21006', minQty: 8, maxQty: 10, weight: 90 }]
   },
   {
     id: 'CM40218',

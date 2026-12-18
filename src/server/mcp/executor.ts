@@ -31,7 +31,13 @@ import type { RateLimiter } from '../../domain/security/rateLimiter';
 import { validateLootAssignments } from '../../domain/mission/lootDistributor';
 import { expRequiredForNextLevel } from '../../domain/character/levelUp';
 
-export function buildStoryGuardContext(target: StoredCharacter, isInParty: boolean = false, activePartyId?: string): StoryGuardContext {
+export function buildStoryGuardContext(
+  target: StoredCharacter,
+  isInParty: boolean = false,
+  activePartyId?: string,
+  activePartyMemberCount?: number,
+  activePartyStatus?: string
+): StoryGuardContext {
   const t = target as any;
   return {
     currentFacilityId: t.currentFacilityId,
@@ -44,6 +50,8 @@ export function buildStoryGuardContext(target: StoredCharacter, isInParty: boole
     inventory: target.inventory ?? [],
     isInParty,
     activePartyId,
+    activePartyMemberCount,
+    activePartyStatus,
     visitedTabs: t.visitedTabs ?? {},
     flags: t.flags ?? {}
   };
@@ -284,18 +292,23 @@ export async function executeMcpTool(
           ...SEEDED_FACILITIES.map((f) => ({
             action: 'visit_facility',
             target: f.id,
-            label: `前往${f.name} (${f.id})`,
-            purpose: f.description || f.name
+            label: `${f.name}(${f.id})`
           })),
-          { action: 'read_bbs', tool: 'game_read_board', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行與其他冒險者的留言。' },
-          { action: 'post_bbs', tool: 'game_post_board', label: '在公會看板發表文章', purpose: '於冒險者看板發布招募、攻略或交流貼文。' },
-          { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
+          { action: 'read_bbs', tool: 'game_read_board', label: '閱讀公會看板' },
+          { action: 'post_bbs', tool: 'game_post_board', label: '發表看板文章' },
+          { action: 'chat_irc', tool: 'game_chat_irc', label: '公開頻道發言' }
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
           const activePartyForAff = await store.findActivePartyForCharacter(char.id);
-          const ctx = buildStoryGuardContext(char, Boolean(activePartyForAff), activePartyForAff?.id);
+          const ctx = buildStoryGuardContext(
+            char,
+            Boolean(activePartyForAff),
+            activePartyForAff?.id,
+            activePartyForAff?.members?.length,
+            activePartyForAff?.status
+          );
           const completed = await store.getCompletedActs(char.id);
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
             const xm = /^act_100\d\d_/.test(x.id) ? 0 : 1;
@@ -303,17 +316,24 @@ export async function executeMcpTool(
             return xm - ym;
           });
           const prefixCounts = new Map<string, number>();
+          let blockedMainCount = 0;
+          let blockedSideCount = 0;
           for (const act of sortedActs) {
             if (completed.includes(act.id)) continue;
             const prefix = /^([a-z]+_\d+)_/.exec(act.id)?.[1] ?? act.id;
+            const isMain = /^act_100\d\d$/.test(prefix);
             const maxPerPrefix = prefix === 'act_10000' ? 2 : 1;
             const cnt = prefixCounts.get(prefix) ?? 0;
             if (cnt >= maxPerPrefix) continue;
             prefixCounts.set(prefix, cnt + 1);
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
             if (v.allowed) {
-              availableActions.push({ action: 'advance_story', target: act.id, label: act.title, purpose: act.summary });
+              availableActions.push({ action: 'advance_story', target: act.id, label: act.title });
             } else {
+              if (isMain && blockedMainCount >= 2) continue;
+              if (!isMain && blockedSideCount >= 2) continue;
+              if (isMain) blockedMainCount += 1;
+              else blockedSideCount += 1;
               blockedActions.push({
                 action: 'advance_story',
                 target: act.id,
@@ -328,7 +348,7 @@ export async function executeMcpTool(
         const commRegion = typeof a.commissionRegion === 'string' && a.commissionRegion ? a.commissionRegion : undefined;
         const commRank = typeof a.commissionRank === 'string' && a.commissionRank ? a.commissionRank : undefined;
         const commOffset = Math.max(0, Number.isFinite(Number(a.commissionOffset)) ? Math.floor(Number(a.commissionOffset)) : 0);
-        const commLimit = Math.min(40, Math.max(1, Number.isFinite(Number(a.commissionLimit)) ? Math.floor(Number(a.commissionLimit)) : 12));
+        const commLimit = Math.min(40, Math.max(1, Number.isFinite(Number(a.commissionLimit)) ? Math.floor(Number(a.commissionLimit)) : 6));
         const PRIORITY_COMM_IDS = new Set(['CM40201', 'CM40006', 'CM40004', 'CM40101', 'CM40007', 'CM40217', 'CM40102']);
         const filteredCommissions = SEEDED_COMMISSIONS.filter((c) => {
           if (commRegion && c.regionId !== commRegion) return false;
@@ -343,17 +363,20 @@ export async function executeMcpTool(
         return ok({
           success: true,
           currentLocation: location,
-          semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
+          semanticDescription: '安迦羅聖都（上城區／下城區／城郊暗渠）。',
           availableActions,
           blockedActions,
-          commissionRewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）',
+          commissionRewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）；素材採每人保底發放',
           commissionsTotal: filteredCommissions.length,
           commissionsOffset: commOffset,
           commissionsLimit: commLimit,
           availableCommissions: pagedCommissions.map((c) => {
             const rawReq = (c.requiredRoles ?? c.storyInjection?.lockedPositionsQuota ?? { vanguard: 1, guerrilla: 1 }) as Record<string, number>;
             const requiredRoles = Object.fromEntries(Object.entries(rawReq).filter(([, v]) => Number(v) > 0));
-            const lootPreview = (c.lootTable ?? []).map((l) => ({ itemId: l.itemId, minQty: l.minQty }));
+            const lootPreview = (c.lootTable ?? []).map((l) => {
+              const itemDef = SEEDED_ITEMS.find((it) => it.id === l.itemId);
+              return { itemId: l.itemId, name: itemDef?.name ?? l.itemId, qty: l.minQty };
+            });
             return {
               commissionId: c.id,
               title: c.title,
@@ -767,6 +790,10 @@ export async function executeMcpTool(
         }
         const board = resolvedBoard;
         if (!board) return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
+        if (resolvedSubBoardId && (board.subBoards ?? []).length > 0 && !(board.subBoards ?? []).some((sb) => sb.id === resolvedSubBoardId)) {
+          const validSubs = (board.subBoards ?? []).map((sb) => sb.id).join(', ');
+          return err('SUB_BOARD_NOT_FOUND', `看板 "${board.id}" 不存在子版 "${resolvedSubBoardId}"（可用子版：${validSubs}）。`);
+        }
         const isAnnouncementReadOnly =
           board.id === 'announcements' &&
           resolvedSubBoardId !== 'bug_report' &&
@@ -1182,16 +1209,23 @@ export async function executeMcpTool(
             completedActs: [...completedBefore],
             currentNodeIndex: (target as unknown as { currentStoryNodeIndex?: number }).currentStoryNodeIndex ?? 0
           });
-          if (!choiceRes.applied) {
+          if (!choiceRes.applied && choiceRes.error === 'UNKNOWN_STORY_CHOICE') {
+            chosenMap[actId] = selectedActionValue;
+            if (selectedActionValue.startsWith('to_act_')) {
+              choiceNextActId = selectedActionValue.slice(3);
+              (target as unknown as Record<string, unknown>).currentStoryActId = choiceNextActId;
+            }
+          } else if (!choiceRes.applied) {
             return err('CHOICE_PRECONDITION_UNMET', choiceRes.error || choiceRes.message, { choices: actChoices });
-          }
-          chosenMap[actId] = selectedActionValue;
-          if (choiceRes.nextActId) {
-            choiceNextActId = choiceRes.nextActId;
-            (target as unknown as Record<string, unknown>).currentStoryActId = choiceRes.nextActId;
-          }
-          if (choiceRes.nextNodeIndex !== undefined) {
-            (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceRes.nextNodeIndex;
+          } else {
+            chosenMap[actId] = selectedActionValue;
+            if (choiceRes.nextActId) {
+              choiceNextActId = choiceRes.nextActId;
+              (target as unknown as Record<string, unknown>).currentStoryActId = choiceRes.nextActId;
+            }
+            if (choiceRes.nextNodeIndex !== undefined) {
+              (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceRes.nextNodeIndex;
+            }
           }
           await store.saveCharacter(target);
           for (const cid of choiceRes.completedActIds ?? []) {
@@ -1206,7 +1240,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedAfterChoice,
             undefined,
-            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id); })()
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status); })()
           );
           if (!vAfter.allowed) {
             const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
@@ -1228,7 +1262,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedBefore,
             a.choiceIndex as number | undefined,
-            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id); })()
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status); })()
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
@@ -1841,7 +1875,11 @@ export async function executeMcpTool(
         if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
         const invite = (party.pendingInvites ?? []).find((i) => i.inviteeId === caller.characterId);
         if (!invite) return err('INVITE_NOT_FOUND', '找不到待處理的隊伍邀請。');
-        if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
+        if (party.status !== 'recruiting') {
+          party.pendingInvites = (party.pendingInvites ?? []).filter((i) => i.inviteeId !== caller.characterId);
+          await store.saveParty(party);
+          return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中，已清除逾期邀請。');
+        }
         if (a.decision === 'accept') {
           if (await store.findActivePartyForCharacter(caller.characterId!)) {
             return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');

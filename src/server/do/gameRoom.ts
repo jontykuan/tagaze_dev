@@ -360,14 +360,18 @@ export class GameRoom {
     let pendingLeaderLoot: { itemId: string; quantity: number }[] = [];
     if (result.completed && session.status === 'completed' && commission) {
       const playerChars = [...characters.values()].filter((ch) => !(ch as { isNpc?: boolean }).isNpc);
-      const lootItems = (commission.lootTable ?? []).map((l) => ({ itemId: l.itemId, quantity: l.minQty }));
+      const partySize = Math.max(1, playerChars.length);
+      const lootContract = party.rule?.lootContract ?? 'equal_split';
+      const lootItems = (commission.lootTable ?? []).map((l) => ({
+        itemId: l.itemId,
+        quantity: lootContract === 'equal_split' ? l.minQty * partySize : l.minQty
+      }));
       const lootRes = distributeCommissionLoot(
-        party.rule?.lootContract ?? 'equal_split',
+        lootContract,
         playerChars.map((c) => c.id),
         lootItems
       );
       pendingLeaderLoot = lootRes.pendingLeaderLoot;
-      const partySize = Math.max(1, playerChars.length);
       const coopFactor = 1 + (partySize - 1) * 0.25;
       const silverShare = Math.max(1, Math.floor(((commission.rewardSilver ?? 0) * coopFactor) / partySize));
       const baseExpShare = Math.max(1, Math.floor(((commission.rewardExp ?? 0) * coopFactor) / partySize));

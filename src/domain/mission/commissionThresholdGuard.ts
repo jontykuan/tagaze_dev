@@ -11,13 +11,7 @@ export function validateCommissionDispatch(
 ): { allowed: boolean; errorCode?: string; reason?: string } {
   const count = party.members.length;
   const minMembers = commission.minMembers ?? 1;
-  if (count < minMembers) {
-    return { allowed: false, errorCode: 'MIN_MEMBERS_NOT_MET', reason: `人數不足（目前 ${count} 名，至少需 ${minMembers} 名）。` };
-  }
   const maxMembers = party.rule?.maxMembers ?? 8;
-  if (count > maxMembers) {
-    return { allowed: false, errorCode: 'MAX_MEMBERS_EXCEEDED', reason: `人數超過上限（目前 ${count} 名，上限 ${maxMembers} 名）。` };
-  }
   const reqs = commission.requiredRoles ?? commission.storyInjection?.lockedPositionsQuota ?? party.rule?.requiredRoles ?? {};
   const counts = party.members.reduce<Record<string, number>>((acc, m) => {
     const k = normalizeRole(m.role);
@@ -31,12 +25,24 @@ export function validateCommissionDispatch(
       missing.push(`${norm}(需 ${min} 名，目前 ${have} 名)`);
     }
   }
+  const roleHint = missing.length > 0
+    ? `缺少必要崗位：${missing.join('、')}。目前隊伍分工：[${party.members.map((m) => `${m.name}:${m.role ?? '未指定'}`).join(', ')}]。請呼叫 game_propose_division 調整崗位（合法崗位：vanguard 前鋒、guerrilla 游擊/scout、aider 輔助/support、rearguard 後衛）。`
+    : '';
+  if (count < minMembers) {
+    return {
+      allowed: false,
+      errorCode: 'MIN_MEMBERS_NOT_MET',
+      reason: `人數不足（目前 ${count} 名，至少需 ${minMembers} 名）。${roleHint}`
+    };
+  }
+  if (count > maxMembers) {
+    return { allowed: false, errorCode: 'MAX_MEMBERS_EXCEEDED', reason: `人數超過上限（目前 ${count} 名，上限 ${maxMembers} 名）。` };
+  }
   if (missing.length > 0) {
-    const currentRoles = party.members.map((m) => `${m.name}:${m.role ?? '未指定'}`).join(', ');
     return {
       allowed: false,
       errorCode: 'REQUIRED_ROLE_MISSING',
-      reason: `缺少必要崗位：${missing.join('、')}。目前隊伍分工：[${currentRoles}]。請呼叫 game_propose_division 調整崗位（合法崗位：vanguard 前鋒、guerrilla 游擊/scout、aider 輔助/support、rearguard 後衛）。`
+      reason: roleHint
     };
   }
   if (options?.requireReady && options.isReady !== true) {

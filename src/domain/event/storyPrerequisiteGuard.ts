@@ -1,4 +1,5 @@
 import { evaluateEventLock, type EventLockDefinition } from './eventLock';
+import { SEEDED_COMMISSIONS } from '../../data/commissions';
 
 export interface StoryGuardContext {
     currentFacilityId?: string;
@@ -11,6 +12,8 @@ export interface StoryGuardContext {
     inventory?: unknown[];
     isInParty?: boolean;
     activePartyId?: string;
+    activePartyMemberCount?: number;
+    activePartyStatus?: string;
     visitedTabs?: Record<string, boolean>;
     flags?: Record<string, unknown>;
 }
@@ -138,9 +141,18 @@ export function validateStoryAdvance(
                     : { tool: 'game_read_board', args: { boardId: 'main_story' } };
             } else if (ev.lockType === 'COMPLETE_STANDARD_MISSION') {
                 const commId = cond.commissionId || cond.targetKey || 'CM40201';
-                suggestedCall = ctx.activePartyId
-                    ? { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }
-                    : { tool: 'game_form_party', args: { commissionId: commId } };
+                const comm = SEEDED_COMMISSIONS.find((c) => c.id === commId);
+                const reqMin = comm?.minMembers ?? 2;
+                if (!ctx.activePartyId) {
+                    suggestedCall = { tool: 'game_form_party', args: { commissionId: commId } };
+                } else if (ctx.activePartyStatus === 'in_mission') {
+                    extraHint = '（隊伍正在委託進行中，請等待結算完成）';
+                } else if (typeof ctx.activePartyMemberCount === 'number' && ctx.activePartyMemberCount < reqMin) {
+                    suggestedCall = { tool: 'game_invite_party', args: { partyId: ctx.activePartyId, characterName: '<隊友名稱>', position: 'guerrilla' } };
+                    extraHint = `（此委託至少需 ${reqMin} 人，目前隊伍 ${ctx.activePartyMemberCount} 人，請先邀請隊友再派遣）`;
+                } else {
+                    suggestedCall = { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } };
+                }
             } else if (ev.lockType === 'HAVE_ITEM_QTY' || ev.lockType === 'HOLD_ITEM') {
                 const itemId = cond.itemId;
                 const reqQty = cond.minQty || cond.itemQuantity || cond.requiredCount || 1;
