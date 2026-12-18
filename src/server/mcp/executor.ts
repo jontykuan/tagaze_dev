@@ -302,8 +302,14 @@ export async function executeMcpTool(
             const ym = /^act_100\d\d_/.test(y.id) ? 0 : 1;
             return xm - ym;
           });
+          const prefixCounts = new Map<string, number>();
           for (const act of sortedActs) {
             if (completed.includes(act.id)) continue;
+            const prefix = /^([a-z]+_\d+)_/.exec(act.id)?.[1] ?? act.id;
+            const maxPerPrefix = prefix === 'act_10000' ? 2 : 1;
+            const cnt = prefixCounts.get(prefix) ?? 0;
+            if (cnt >= maxPerPrefix) continue;
+            prefixCounts.set(prefix, cnt + 1);
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
             if (v.allowed) {
               availableActions.push({ action: 'advance_story', target: act.id, label: act.title, purpose: act.summary });
@@ -325,6 +331,7 @@ export async function executeMcpTool(
           semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
           availableActions,
           blockedActions,
+          commissionRewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）',
           availableCommissions: SEEDED_COMMISSIONS.map((c) => ({
             commissionId: c.id,
             title: c.title,
@@ -332,12 +339,9 @@ export async function executeMcpTool(
             regionId: c.regionId ?? '',
             minLevel: c.minLevel ?? 1,
             totalTicks: Array.isArray(c.phases) ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0) : (c.baseTicks ?? 4),
-            types: c.types ?? [],
             minMembers: c.minMembers ?? 2,
-            recommendedMembers: c.recommendedMembers ?? 2,
             rewardSilver: c.rewardSilver ?? 0,
             rewardExp: c.rewardExp ?? 0,
-            rewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）',
             lootPreview: (c.lootTable ?? []).map((l) => ({ itemId: l.itemId, minQty: l.minQty }))
           }))
         });
@@ -835,21 +839,22 @@ export async function executeMcpTool(
         const added: Array<{ characterId: string; name: string; role?: string; pending?: boolean }> = [];
         const failed: Array<{ characterId: string; reason: string }> = [];
         const ownerA = (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId;
-        for (const m of members) {
-          if (!m.characterId || m.characterId === leaderId) continue;
-          let char = await store.getCharacterById(m.characterId);
+        for (const m of members as Array<{ characterId?: string; characterName?: string; name?: string; position?: string }>) {
+          const rawTarget = m.characterId ?? m.characterName ?? m.name;
+          if (!rawTarget || rawTarget === leaderId) continue;
+          let char = await store.getCharacterById(rawTarget);
           if (!char) {
             const allChars = await store.getAllCharacters();
-            char = allChars.find((c) => displayName(c) === m.characterId || c.playerName === m.characterId);
+            char = allChars.find((c) => displayName(c) === rawTarget || c.playerName === rawTarget);
           }
           if (!char) {
-            failed.push({ characterId: m.characterId, reason: 'Character not found' });
+            failed.push({ characterId: rawTarget, reason: 'Character not found' });
             continue;
           }
           if (char.id === leaderId) continue;
           const ownerB = (await store.getMusePairingByMuseId(char.userId))?.ownerUserId;
           if (ownerA && ownerB && ownerA === ownerB) {
-            failed.push({ characterId: m.characterId, reason: 'SAME_OWNER_ALT_FORBIDDEN' });
+            failed.push({ characterId: char.id, reason: 'SAME_OWNER_ALT_FORBIDDEN' });
             continue;
           }
           const guard = canSendPartyInvite(current.pendingInvites ?? [], leaderId, char.id, Date.now());
@@ -866,7 +871,7 @@ export async function executeMcpTool(
           };
           current.pendingInvites = [...(current.pendingInvites ?? []), invite];
           await store.saveParty(current);
-          added.push({ characterId: m.characterId, name: displayName(char), role: m.position, pending: true });
+          added.push({ characterId: char.id, name: displayName(char), role: m.position, pending: true });
         }
         const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
         for (const mem of current.members) {
@@ -1784,7 +1789,7 @@ export async function executeMcpTool(
         const party = await store.getPartyById(String(a.partyId ?? ''));
         if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以邀請成員。');
         if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
-        const rawInvitee = String(a.characterId ?? '');
+        const rawInvitee = String(a.characterId ?? a.characterName ?? a.name ?? '');
         let targetChar = await store.getCharacterById(rawInvitee);
         if (!targetChar && rawInvitee) {
           const allChars = await store.getAllCharacters();

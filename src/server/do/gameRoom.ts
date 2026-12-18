@@ -384,8 +384,9 @@ export class GameRoom {
         ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
         ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
         const prevIds = Array.isArray(ch.completedMissionIds) ? ch.completedMissionIds : [];
-        if (session.destination && !prevIds.includes(session.destination)) {
-          ch.completedMissionIds = [...prevIds, session.destination];
+        const completedCommId = row.commissionId || session.destination;
+        if (completedCommId && !prevIds.includes(completedCommId)) {
+          ch.completedMissionIds = [...prevIds, completedCommId];
         }
         const inv = Array.isArray(ch.inventory) ? ch.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
         for (const drop of lootRes.perMemberLoot[ch.id] ?? []) {

@@ -115,6 +115,10 @@ export async function dispatchParty(
       throw new Error(check.errorCode ?? check.reason ?? 'COMMISSION_DISPATCH_REJECTED');
     }
   }
+  if (effectiveId) {
+    party.destination = effectiveId;
+    party.commissionId = effectiveId;
+  }
   party.status = 'in_mission';
   await store.saveParty(party);
   const pool = new PhaseTokenPool();
@@ -133,7 +137,7 @@ export async function dispatchParty(
   const sessionRow: MissionSessionRow = {
     id: missionId,
     partyId: party.id,
-    destination: party.destination,
+    destination: effectiveId ?? party.destination,
     commissionId: effectiveId ?? undefined,
     currentTick: 0,
     maxTicks,

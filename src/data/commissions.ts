@@ -749,7 +749,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
     regionId: 'mist_forest',
     rank: 'E',
     recommendedMembers: 3,
-    minMembers: 3,
+    minMembers: 2,
     rewardSilver: 600,
     rewardReputation: 1,
     rewardExp: 420,

@@ -571,7 +571,13 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         nodeOrder: 1,
         speaker: '哈奇',
         text: '感謝你們！如果不是你們及時趕到擊退黑蠍群，我和商隊的駱駝都要葬身沙海了！希歐司綠洲的商會集市隨時歡迎你們！',
-        grantedItems: ['AR11101']
+        grantedItems: ['AR11101'],
+        eventLock: {
+          id: 'lock_oasis06_desert_rescue',
+          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40004' },
+          target: { tabLink: 'party' },
+          promptText: '請前往 [{{tab:party}}] 完成沙漠委託 CM40004 救援哈奇商隊。'
+        }
       },
       {
         nodeOrder: 2,
