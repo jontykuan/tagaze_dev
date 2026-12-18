@@ -1,6 +1,7 @@
 import type { Party } from '../../domain/mission/types';
 import { POSITION_LABELS } from '../../domain/party/partyWizard';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { findCombatNpcPrototype } from '../../data/combatPrototypes';
 
 /**
  * 分工適配度（A 案第 6 步；K 2026-12-11 11:01 定案）
@@ -69,6 +70,7 @@ export interface CommissionFitInput {
   id: string;
   requiredRoles?: Record<string, number>;
   lockedPositionsQuota?: Record<string, number>;
+  requiredNpcIds?: string[];
   minLevel?: number;
   levelRequirement?: number;
   recommendedMembers?: number;
@@ -117,6 +119,7 @@ export function findCommissionForDestination(
     id: found.id,
     requiredRoles: found.requiredRoles as Record<string, number> | undefined,
     lockedPositionsQuota: (found as { storyInjection?: { lockedPositionsQuota?: Record<string, number> } }).storyInjection?.lockedPositionsQuota,
+    requiredNpcIds: found.storyInjection?.requiredNpcIds,
     minLevel: found.minLevel,
     levelRequirement: found.levelRequirement,
     recommendedMembers: found.recommendedMembers
@@ -161,6 +164,11 @@ export function computeFit(
     const norm = normalizeFitRole(a.role);
     if (!norm) continue;
     assignedCount.set(norm, (assignedCount.get(norm) ?? 0) + 1);
+  }
+  for (const npcId of commission?.requiredNpcIds ?? []) {
+    const proto = findCombatNpcPrototype(npcId);
+    const norm = normalizeFitRole(proto?.position);
+    if (norm) assignedCount.set(norm, (assignedCount.get(norm) ?? 0) + 1);
   }
   for (const [role, needed] of Object.entries(requiredRoles)) {
     if (needed <= 0) continue;
@@ -319,6 +327,11 @@ export function computeApplicantFit(
     const norm = normalizeFitRole(m.role);
     if (!norm) continue;
     currentCount.set(norm, (currentCount.get(norm) ?? 0) + 1);
+  }
+  for (const npcId of commission?.requiredNpcIds ?? []) {
+    const proto = findCombatNpcPrototype(npcId);
+    const norm = normalizeFitRole(proto?.position);
+    if (norm) currentCount.set(norm, (currentCount.get(norm) ?? 0) + 1);
   }
   const wouldFill: string[] = [];
   const notes: string[] = [];

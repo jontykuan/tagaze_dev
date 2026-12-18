@@ -140,7 +140,8 @@ export function validateStoryAdvance(
             let extraHint = '';
             const suggestCommissionAction = (commId: string): { call?: { tool: string; args: Record<string, unknown> }; hint: string } => {
                 const comm = SEEDED_COMMISSIONS.find((c) => c.id === commId);
-                const reqMin = comm?.minMembers ?? 2;
+                const injectedCount = (comm?.storyInjection?.requiredNpcIds ?? []).length;
+                const reqMin = Math.max(1, (comm?.minMembers ?? 2) - injectedCount);
                 if (!ctx.activePartyId) {
                     return { call: { tool: 'game_form_party', args: { commissionId: commId } }, hint: '' };
                 }
@@ -151,8 +152,9 @@ export function validateStoryAdvance(
                     return { hint: '（目前為隊員身分，請先呼叫 game_ready 並等待隊長邀請／派遣）' };
                 }
                 if (typeof ctx.activePartyMemberCount === 'number' && ctx.activePartyMemberCount < reqMin) {
+                    const npcNote = injectedCount > 0 ? `（含隨隊 NPC ${injectedCount} 名，玩家至少需 ${reqMin} 名）` : '';
                     return {
-                        hint: `（此委託至少需 ${reqMin} 人，目前隊伍 ${ctx.activePartyMemberCount} 人，請先從 game_look 的 nearbyAdventurers 挑選隊友，再以 game_invite_party 邀請入隊）`
+                        hint: `（此委託至少需 ${comm?.minMembers ?? reqMin} 人${npcNote}，目前隊伍玩家 ${ctx.activePartyMemberCount} 人，請先從 game_look 的 nearbyAdventurers 挑選隊友，再以 game_invite_party 邀請入隊）`
                     };
                 }
                 return { call: { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }, hint: '' };

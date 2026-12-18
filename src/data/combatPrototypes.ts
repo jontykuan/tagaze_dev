@@ -134,6 +134,38 @@ export const SEEDED_COMBAT_PROTOTYPES: CombatNpcPrototype[] = [
     maxMp: 45,
     attributes: { STR: 18, AGI: 14, VIT: 18, INT: 10, DEX: 16, LUK: 10, SPR: 10 },
     equippedSkills: ['SK10101', 'SK10102']
+  },
+  // 8. 泰納 (Teyna) - 變體 1: 沙漠大搜救隨行藥劑師原型
+  {
+    id: 'CH50071',
+    baseCharId: 5007,
+    variantIndex: 1,
+    name: '泰納',
+    role: '隨行藥劑師',
+    position: 'rearguard',
+    level: 6,
+    hp: 95,
+    maxHp: 95,
+    mp: 65,
+    maxMp: 65,
+    attributes: { STR: 8, AGI: 10, VIT: 10, INT: 16, DEX: 12, LUK: 10, SPR: 16 },
+    equippedSkills: ['SK10401', 'SK30104']
+  },
+  // 9. 佐咪 (Zomi) - 變體 1: 森林追蹤隨行前鋒原型
+  {
+    id: 'CH50091',
+    baseCharId: 5009,
+    variantIndex: 1,
+    name: '佐咪',
+    role: '憤怒前鋒',
+    position: 'vanguard',
+    level: 6,
+    hp: 145,
+    maxHp: 145,
+    mp: 30,
+    maxMp: 30,
+    attributes: { STR: 16, AGI: 12, VIT: 15, INT: 8, DEX: 12, LUK: 10, SPR: 8 },
+    equippedSkills: ['SK10101', 'SK20101']
   }
 ];
 
@@ -150,6 +182,12 @@ export function findCombatNpcPrototype(idOrKey: string | number): CombatNpcProto
   }
   if (clean === 'foca' || clean === 'np05005' || clean === 'np50050' || clean === 'ch50051') {
     return SEEDED_COMBAT_PROTOTYPES.find(p => p.id === 'CH50051');
+  }
+  if (clean === 'teyna' || clean === 'np05007' || clean === 'np50070' || clean === 'ch50071') {
+    return SEEDED_COMBAT_PROTOTYPES.find(p => p.id === 'CH50071');
+  }
+  if (clean === 'zomi' || clean === 'np05009' || clean === 'np50090' || clean === 'ch50091') {
+    return SEEDED_COMBAT_PROTOTYPES.find(p => p.id === 'CH50091');
   }
   const direct = SEEDED_COMBAT_PROTOTYPES.find(p =>
     p.id.toLowerCase() === clean ||

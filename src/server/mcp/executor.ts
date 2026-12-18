@@ -383,6 +383,8 @@ export async function executeMcpTool(
             const totalTicks = Array.isArray(c.phases) && c.phases.length > 0
               ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0)
               : 8;
+            const injectedNpcIds = c.storyInjection?.requiredNpcIds ?? [];
+            const minMembers = c.minMembers ?? 2;
             return {
               commissionId: c.id,
               title: c.title,
@@ -391,7 +393,10 @@ export async function executeMcpTool(
               minLevel: c.minLevel ?? 1,
               totalTicks,
               estimatedMinutes: totalTicks * 15,
-              minMembers: c.minMembers ?? 2,
+              minMembers,
+              ...(injectedNpcIds.length > 0
+                ? { minPlayers: Math.max(1, minMembers - injectedNpcIds.length), injectedNpcCount: injectedNpcIds.length }
+                : {}),
               requiredRoles,
               rewardSilver: c.rewardSilver ?? 0,
               rewardExp: c.rewardExp ?? 0,

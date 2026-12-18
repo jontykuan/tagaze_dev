@@ -44,12 +44,22 @@ describe('validateCommissionDispatch', () => {
     expect(result.errorCode).toBe('MAX_MEMBERS_EXCEEDED');
   });
 
-  it('rejects when required role is missing', () => {
+  it('rejects when required role is missing (accounting for injected story NPCs)', () => {
     const cm40001 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40001') as MasterCommission;
-    const party = makeParty(['vanguard', 'vanguard']);
+    // Hiruru (NP05001) covers aider, so two guerrillas still miss vanguard
+    const party = makeParty(['guerrilla', 'guerrilla']);
     const result = validateCommissionDispatch(party, cm40001);
     expect(result.allowed).toBe(false);
     expect(result.errorCode).toBe('REQUIRED_ROLE_MISSING');
+  });
+
+  it('counts injected story NPCs for CM40101 (2 players + 1 NPC = 3) and CM40102 (2 players + 2 NPCs = 4)', () => {
+    const cm40101 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40101') as MasterCommission;
+    const cm40102 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40102') as MasterCommission;
+    expect(validateCommissionDispatch(makeParty(['vanguard']), cm40101).errorCode).toBe('MIN_MEMBERS_NOT_MET');
+    expect(validateCommissionDispatch(makeParty(['vanguard', 'guerrilla']), cm40101).allowed).toBe(true);
+    expect(validateCommissionDispatch(makeParty(['vanguard']), cm40102).errorCode).toBe('MIN_MEMBERS_NOT_MET');
+    expect(validateCommissionDispatch(makeParty(['vanguard', 'guerrilla']), cm40102).allowed).toBe(true);
   });
 
   it('rejects when requireReady is true and isReady is not true', () => {
