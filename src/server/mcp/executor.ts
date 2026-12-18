@@ -30,6 +30,7 @@ import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/sec
 import type { RateLimiter } from '../../domain/security/rateLimiter';
 import { validateLootAssignments } from '../../domain/mission/lootDistributor';
 import { expRequiredForNextLevel } from '../../domain/character/levelUp';
+import { findCombatNpcPrototype } from '../../data/combatPrototypes';
 
 export function buildStoryGuardContext(
   target: StoredCharacter,
@@ -121,6 +122,16 @@ function displayName(char: StoredCharacter): string {
 
 function charFlags(char: StoredCharacter): Record<string, unknown> {
   return ((char as unknown as { flags?: Record<string, unknown> }).flags ?? {}) as Record<string, unknown>;
+}
+
+function hasStirBoardAccess(char: StoredCharacter): boolean {
+  const flags = charFlags(char);
+  return Boolean(
+    flags.stir_secret_unlocked ||
+    flags.stir_awakened_key ||
+    flags.pigeon_hideout_unlocked ||
+    (char as unknown as { stirSecretKey?: boolean }).stirSecretKey
+  );
 }
 
 function agentNotesOf(char: StoredCharacter): string {
@@ -384,6 +395,10 @@ export async function executeMcpTool(
               ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0)
               : 8;
             const injectedNpcIds = c.storyInjection?.requiredNpcIds ?? [];
+            const injectedNpcs = injectedNpcIds
+              .map((id) => findCombatNpcPrototype(id))
+              .filter((p): p is NonNullable<typeof p> => Boolean(p))
+              .map((p) => ({ id: p.id, name: p.name, role: p.role, position: p.position }));
             const minMembers = c.minMembers ?? 2;
             return {
               commissionId: c.id,
@@ -395,7 +410,7 @@ export async function executeMcpTool(
               estimatedMinutes: totalTicks * 15,
               minMembers,
               ...(injectedNpcIds.length > 0
-                ? { minPlayers: Math.max(1, minMembers - injectedNpcIds.length), injectedNpcCount: injectedNpcIds.length }
+                ? { minPlayers: Math.max(1, minMembers - injectedNpcIds.length), injectedNpcs }
                 : {}),
               requiredRoles,
               rewardSilver: c.rewardSilver ?? 0,
@@ -718,8 +733,7 @@ export async function executeMcpTool(
           if (caller.role !== 'anonymous') {
             try {
               const { char } = await resolveTargetCharacter(store, caller, a.characterId);
-              const flags = charFlags(char);
-              hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+              hasStirKey = hasStirBoardAccess(char);
               (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
               await store.saveCharacter(char);
             } catch {
@@ -751,8 +765,7 @@ export async function executeMcpTool(
           let hasStirKey = false;
           try {
             const { char } = await resolveTargetCharacter(store, caller, a.characterId);
-            const flags = charFlags(char);
-            hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+            hasStirKey = hasStirBoardAccess(char);
           } catch {
             hasStirKey = false;
           }
@@ -828,8 +841,7 @@ export async function executeMcpTool(
           return err('PERMISSION_DENIED', '只能以自己的角色發表文章。');
         }
         if (board.isUnderground) {
-          const flags = charFlags(target);
-          if (!flags.stir_secret_unlocked && !flags.pigeon_hideout_unlocked) {
+          if (!hasStirBoardAccess(target)) {
             return err('BOARD_NOT_FOUND', 'Board not found');
           }
         }
@@ -1356,9 +1368,33 @@ export async function executeMcpTool(
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
         }
-        if (actId === 'act_10030_03b') {
+        if (actId === 'act_10030_03a') {
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, unknown>;
+          flagsObj.stir_secret_unlocked = true;
+          flagsObj.stir_awakened_key = true;
+          (target as any).stirSecretKey = true;
+          await store.saveCharacter(target);
+        }
+        if (actId === 'act_10030_03b' && !completedBefore.includes('act_10030_03b')) {
           target.silver = (target.silver ?? 0) + 50000;
           target.reputation = (target.reputation ?? 0) + 10;
+          rewardsGranted = {
+            silver: (rewardsGranted?.silver ?? 0) + 50000,
+            exp: rewardsGranted?.exp ?? 0,
+            reputation: (rewardsGranted?.reputation ?? 0) + 10,
+            message: '通報公會長多多羅獎勵：銀幣 50,000、聲望 +10。'
+          };
+          await store.saveCharacter(target);
+        }
+        if (actId === 'act_10105_04' && !completedBefore.includes('act_10105_04')) {
+          target.silver = (target.silver ?? 0) + 1000;
+          target.exp = (target.exp ?? 0) + 600;
+          rewardsGranted = {
+            silver: (rewardsGranted?.silver ?? 0) + 1000,
+            exp: (rewardsGranted?.exp ?? 0) + 600,
+            reputation: rewardsGranted?.reputation ?? 0,
+            message: '完成凱德拉委託獎勵：銀幣 1,000、經驗 600 EXP。'
+          };
           await store.saveCharacter(target);
         }
         let choiceIndex: number | undefined;
@@ -1401,6 +1437,7 @@ export async function executeMcpTool(
           ...(isChapterEnd ? { chapterEnd: true } : {}),
           ...(grantedActItems.length > 0 ? { grantedItems: grantedActItems } : {}),
           ...(rewardsGranted ? { rewardsGranted } : {}),
+          ...(actId === 'act_10030_03a' ? { unlockedBoards: ['stir_underground'] } : {}),
           nextActionHint,
           ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
@@ -1606,18 +1643,24 @@ export async function executeMcpTool(
               level: memChar?.level ?? (mem as { level?: number }).level ?? 1
             });
           }
+          const partyComm = findCommissionForDestination(party.destination, party.commissionId);
           const fit = computeFit(
             party,
             party.members.map((mem) => ({ characterId: mem.characterId, role: mem.role })),
             fitMembers,
-            findCommissionForDestination(party.destination, party.commissionId)
+            partyComm
           );
+          const partyInjectedNpcs = (partyComm?.requiredNpcIds ?? [])
+            .map((id) => findCombatNpcPrototype(id))
+            .filter((p): p is NonNullable<typeof p> => Boolean(p))
+            .map((p) => ({ id: p.id, name: p.name, role: p.role, position: p.position }));
           payload.party = {
             partyId: party.id,
             status: party.status,
             destination: party.destination,
             divisionVersion: settings.divisionVersion,
             isReady: settings.isReady,
+            ...(partyInjectedNpcs.length > 0 ? { injectedNpcs: partyInjectedNpcs } : {}),
             members: party.members.map((mem) => ({
               characterId: mem.characterId,
               name: mem.name,

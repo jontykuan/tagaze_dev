@@ -208,7 +208,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
     regionId: 'timeyara_desert',
     rank: 'C',
     recommendedMembers: 4,
-    minMembers: 4,
+    minMembers: 2,
     rewardSilver: 600,
     rewardReputation: 5,
     rewardExp: 650,

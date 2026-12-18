@@ -415,9 +415,10 @@ export function executeStoryChoice(
   if (actionValue === 'stir_answer_call') {
     character.stirSecretKey = true;
     character.flags.stir_awakened_key = true;
+    character.flags.stir_secret_unlocked = true;
     return {
       applied: true,
-      message: '解鎖斯提爾秘鑰與專屬論壇板塊。',
+      message: '解鎖斯提爾秘鑰與專屬論壇板塊（stir_underground）。',
       nextActId: 'act_10030_03a',
       nextNodeIndex: 0,
       sendMailId: 'mail_stir_awakening',
