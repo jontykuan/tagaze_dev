@@ -27,8 +27,17 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_get_affordances',
-    description: '作用：感知當前所在城鎮／設施、周遭環境語義說明，以及當前可執行的合法動作（含目的說明）。前置條件：無（唯讀）。後果：回傳所在位置說明與可用動作清單；只讀取，不改變任何狀態。',
-    inputSchema: { type: 'object', properties: { location: { type: 'string' } } }
+    description: '作用：感知當前所在城鎮／設施、周遭環境語義說明，以及當前可執行的合法動作（含目的說明與委託分頁清單）。前置條件：無（唯讀）。後果：回傳所在位置說明與可用動作清單；只讀取，不改變任何狀態。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        location: { type: 'string' },
+        commissionRegion: { type: 'string' },
+        commissionRank: { type: 'string' },
+        commissionOffset: { type: 'number' },
+        commissionLimit: { type: 'number' }
+      }
+    }
   },
   {
     name: 'game_create_character',

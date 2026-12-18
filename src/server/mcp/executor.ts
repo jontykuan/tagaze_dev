@@ -325,6 +325,21 @@ export async function executeMcpTool(
         } catch {
           // Anonymous or uncreated callers receive default town actions and blockedActions: []
         }
+        const commRegion = typeof a.commissionRegion === 'string' && a.commissionRegion ? a.commissionRegion : undefined;
+        const commRank = typeof a.commissionRank === 'string' && a.commissionRank ? a.commissionRank : undefined;
+        const commOffset = Math.max(0, Number.isFinite(Number(a.commissionOffset)) ? Math.floor(Number(a.commissionOffset)) : 0);
+        const commLimit = Math.min(40, Math.max(1, Number.isFinite(Number(a.commissionLimit)) ? Math.floor(Number(a.commissionLimit)) : 12));
+        const PRIORITY_COMM_IDS = new Set(['CM40201', 'CM40006', 'CM40004', 'CM40101', 'CM40007', 'CM40217', 'CM40102']);
+        const filteredCommissions = SEEDED_COMMISSIONS.filter((c) => {
+          if (commRegion && c.regionId !== commRegion) return false;
+          if (commRank && (c.rank ?? 'E') !== commRank) return false;
+          return true;
+        }).sort((x, y) => {
+          const xp = PRIORITY_COMM_IDS.has(x.id) ? 0 : 1;
+          const yp = PRIORITY_COMM_IDS.has(y.id) ? 0 : 1;
+          return xp - yp;
+        });
+        const pagedCommissions = filteredCommissions.slice(commOffset, commOffset + commLimit);
         return ok({
           success: true,
           currentLocation: location,
@@ -332,18 +347,27 @@ export async function executeMcpTool(
           availableActions,
           blockedActions,
           commissionRewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）',
-          availableCommissions: SEEDED_COMMISSIONS.map((c) => ({
-            commissionId: c.id,
-            title: c.title,
-            rank: c.rank ?? 'E',
-            regionId: c.regionId ?? '',
-            minLevel: c.minLevel ?? 1,
-            totalTicks: Array.isArray(c.phases) ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0) : (c.baseTicks ?? 4),
-            minMembers: c.minMembers ?? 2,
-            rewardSilver: c.rewardSilver ?? 0,
-            rewardExp: c.rewardExp ?? 0,
-            lootPreview: (c.lootTable ?? []).map((l) => ({ itemId: l.itemId, minQty: l.minQty }))
-          }))
+          commissionsTotal: filteredCommissions.length,
+          commissionsOffset: commOffset,
+          commissionsLimit: commLimit,
+          availableCommissions: pagedCommissions.map((c) => {
+            const rawReq = (c.requiredRoles ?? c.storyInjection?.lockedPositionsQuota ?? { vanguard: 1, guerrilla: 1 }) as Record<string, number>;
+            const requiredRoles = Object.fromEntries(Object.entries(rawReq).filter(([, v]) => Number(v) > 0));
+            const lootPreview = (c.lootTable ?? []).map((l) => ({ itemId: l.itemId, minQty: l.minQty }));
+            return {
+              commissionId: c.id,
+              title: c.title,
+              rank: c.rank ?? 'E',
+              regionId: c.regionId ?? '',
+              minLevel: c.minLevel ?? 1,
+              totalTicks: Array.isArray(c.phases) ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0) : (c.baseTicks ?? 4),
+              minMembers: c.minMembers ?? 2,
+              requiredRoles,
+              rewardSilver: c.rewardSilver ?? 0,
+              rewardExp: c.rewardExp ?? 0,
+              ...(lootPreview.length > 0 ? { lootPreview } : {})
+            };
+          })
         });
       }
 

@@ -112,7 +112,8 @@ export async function dispatchParty(
       requireReady: options?.requireReady ?? false
     });
     if (!check.allowed) {
-      throw new Error(check.errorCode ?? check.reason ?? 'COMMISSION_DISPATCH_REJECTED');
+      const msg = check.reason && check.errorCode ? `${check.errorCode}: ${check.reason}` : (check.errorCode ?? check.reason ?? 'COMMISSION_DISPATCH_REJECTED');
+      throw new Error(msg);
     }
   }
   if (effectiveId) {

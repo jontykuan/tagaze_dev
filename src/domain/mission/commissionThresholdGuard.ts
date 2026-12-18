@@ -10,16 +10,37 @@ export function validateCommissionDispatch(
   options?: { isReady?: boolean; requireReady?: boolean },
 ): { allowed: boolean; errorCode?: string; reason?: string } {
   const count = party.members.length;
-  if (count < (commission.minMembers ?? 1)) return { allowed: false, errorCode: 'MIN_MEMBERS_NOT_MET' };
-  if (count > (party.rule?.maxMembers ?? 8)) return { allowed: false, errorCode: 'MAX_MEMBERS_EXCEEDED' };
+  const minMembers = commission.minMembers ?? 1;
+  if (count < minMembers) {
+    return { allowed: false, errorCode: 'MIN_MEMBERS_NOT_MET', reason: `人數不足（目前 ${count} 名，至少需 ${minMembers} 名）。` };
+  }
+  const maxMembers = party.rule?.maxMembers ?? 8;
+  if (count > maxMembers) {
+    return { allowed: false, errorCode: 'MAX_MEMBERS_EXCEEDED', reason: `人數超過上限（目前 ${count} 名，上限 ${maxMembers} 名）。` };
+  }
   const reqs = commission.requiredRoles ?? commission.storyInjection?.lockedPositionsQuota ?? party.rule?.requiredRoles ?? {};
   const counts = party.members.reduce<Record<string, number>>((acc, m) => {
     const k = normalizeRole(m.role);
     return k ? { ...acc, [k]: (acc[k] ?? 0) + 1 } : acc;
   }, {});
+  const missing: string[] = [];
   for (const [role, min] of Object.entries(reqs)) {
-    if (Number(min) > 0 && (counts[normalizeRole(role)] ?? 0) < Number(min)) return { allowed: false, errorCode: 'REQUIRED_ROLE_MISSING' };
+    const norm = normalizeRole(role);
+    const have = counts[norm] ?? 0;
+    if (Number(min) > 0 && have < Number(min)) {
+      missing.push(`${norm}(需 ${min} 名，目前 ${have} 名)`);
+    }
   }
-  if (options?.requireReady && options.isReady !== true) return { allowed: false, errorCode: 'PARTY_NOT_READY' };
+  if (missing.length > 0) {
+    const currentRoles = party.members.map((m) => `${m.name}:${m.role ?? '未指定'}`).join(', ');
+    return {
+      allowed: false,
+      errorCode: 'REQUIRED_ROLE_MISSING',
+      reason: `缺少必要崗位：${missing.join('、')}。目前隊伍分工：[${currentRoles}]。請呼叫 game_propose_division 調整崗位（合法崗位：vanguard 前鋒、guerrilla 游擊/scout、aider 輔助/support、rearguard 後衛）。`
+    };
+  }
+  if (options?.requireReady && options.isReady !== true) {
+    return { allowed: false, errorCode: 'PARTY_NOT_READY', reason: '尚有隊員未完成準備（請全員呼叫 game_ready）。' };
+  }
   return { allowed: true };
 }

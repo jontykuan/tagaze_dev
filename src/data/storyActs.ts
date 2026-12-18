@@ -444,9 +444,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '請前往 [{{tab:party}}] 看板承接並完成 1 次沙漠委託，回來跟我回報搜索情況吧！',
         eventLock: {
           id: 'lock_oasis01_desert_comm_1',
-          condition: { type: 'COMPLETE_STANDARD_MISSION' },
+          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40006' },
           target: { tabLink: 'party' },
-          promptText: '請前往 [{{tab:party}}] 完成 1 次沙漠委託後向 泰納 回報。'
+          promptText: '請前往 [{{tab:party}}] 完成沙漠委託 CM40006 後向 泰納 回報。'
         }
       }
     ]
@@ -555,7 +555,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '老婆子我雖然年紀大了，但一手急救與火球術可不會輸給年輕人！出發吧！',
         eventLock: {
           id: 'lock_oasis05_complete_rescue',
-          condition: { type: 'COMPLETE_STANDARD_MISSION' },
+          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40101' },
           target: { tabLink: 'party' },
           promptText: '請前往 [{{tab:party}}] 看板承接並完成 [{{commission:CM40101}}] 委託。'
         }
@@ -574,9 +574,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         grantedItems: ['AR11101'],
         eventLock: {
           id: 'lock_oasis06_desert_rescue',
-          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40004' },
+          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40101' },
           target: { tabLink: 'party' },
-          promptText: '請前往 [{{tab:party}}] 完成沙漠委託 CM40004 救援哈奇商隊。'
+          promptText: '請前往 [{{tab:party}}] 完成沙漠大搜救委託 [{{commission:CM40101}}] 救援哈奇商隊。'
         }
       },
       {
@@ -611,9 +611,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '去完成 1 次森林委託，回來跟我回報他在森林裡搞什麼鬼！',
         eventLock: {
           id: 'lock_forest01_forest_comm',
-          condition: { type: 'COMPLETE_STANDARD_MISSION' },
+          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40007' },
           target: { tabLink: 'party' },
-          promptText: '請前往 [{{tab:party}}] 完成 1 次森林委託後向 佐咪 回報。'
+          promptText: '請前往 [{{tab:party}}] 完成森林委託 CM40007 後向 佐咪 回報。'
         }
       }
     ]
@@ -698,7 +698,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '(砰——！醫護所的大門被一腳踢開！) 我都聽到了！加加萊！你死定了！立刻組隊帶我去森林抓人！',
         eventLock: {
           id: 'lock_forest05_complete_tracking',
-          condition: { type: 'COMPLETE_STANDARD_MISSION' },
+          condition: { type: 'COMPLETE_STANDARD_MISSION', commissionId: 'CM40102' },
           target: { tabLink: 'party' },
           promptText: '請前往 [{{tab:party}}] 看板承接並完成 [{{commission:CM40102}}] 委託。'
         }
