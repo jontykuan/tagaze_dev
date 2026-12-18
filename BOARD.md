@@ -836,3 +836,11 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 發現：分頁參數有效但預設 limit12 仍截斷壞 JSON；fitSummary 寫缺口但 dispatch 錯誤只報人數不報缺崗位；主線鎖須真跑對應委託、指引清楚。
 
 問題：PT-125 輸出仍過大；PT-126 suggestedCall 人數不足死循環建議 dispatch 觸發 rate limit；PT-127 邀請不透明延續；PT-128 遲加入已出發隊伍卡死無法離隊；PT-129 支線選項 UNKNOWN_STORY_CHOICE 壞死；PT-130 NPC services 大面積失效；PT-131 totalTicks 不實/minMembers 最賺可無限刷；PT-132 不存在 subBoardId 可發文/無回覆串；PT-133 ready/建角列舉/遠端對話細節。
+
+### 開服模擬第八輪紀錄（2026-12-18，荷姆協調者＋6 玩家，`31b7b0e`）
+
+經過：同六種玩家。詳細：荷姆本機 open8-summary.md、open8-player-1~6.md。模擬事故：server 中途 connection refused 數分鐘，同 D1 重啟進度保留。
+結果：序章 6/6 連續六輪；菌菇每人保底 8 成立、四人全額不稀釋；affordances 預設完整；dispatch 缺崗位明確點名；晨星淚中文名可查。
+發現：game_look 含 lastMissionReport 仍超 8KB 壞 JSON；suggestedCall 狀態不感知四型態；支線「晨星淚的花」100 朵名稱/量級對不上。
+
+問題：PT-134 look 輸出過大；PT-135 suggestedCall 狀態不感知；PT-136 邀請不透明；PT-137 ready 語意；PT-138 NPC services 脫節；PT-139 數值/文案不一致（多為延續項部分改善未解）。
