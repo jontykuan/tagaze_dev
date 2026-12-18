@@ -844,3 +844,11 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 發現：game_look 含 lastMissionReport 仍超 8KB 壞 JSON；suggestedCall 狀態不感知四型態；支線「晨星淚的花」100 朵名稱/量級對不上。
 
 問題：PT-134 look 輸出過大；PT-135 suggestedCall 狀態不感知；PT-136 邀請不透明；PT-137 ready 語意；PT-138 NPC services 脫節；PT-139 數值/文案不一致（多為延續項部分改善未解）。
+
+### 開服模擬第九輪紀錄（2026-12-18，荷姆協調者＋6 玩家，`983ac0a`）
+
+經過：同六種玩家。詳細：荷姆本機 open9-summary.md、open9-player-1~6.md。
+結果：序章 6/6 連續七輪；主線至 act_10020_04/05 卡 CM40102 四人招募，未達 act_10030；支線晨星淚交付 10 份成功。
+發現：look 未截斷但 lastMissionReport 精簡過頭無獎勵明細；suggestedCall 多數可盲從但 invite 佔位符必錯觸發 rate limit；services 只列可呼叫後近乎空集（21 NPC 僅 2 人有 service）。
+
+問題：PT-140 suggestedCall 佔位符延續；PT-141 結算明細不可見/投票未出現；PT-142 邀請 destination 過期；PT-143 ready 非出發門檻；PT-144 services 空集化；PT-145 數值/文案不一致（totalTicks/exp 公式/獎勵靜默入帳/效率倒掛/無限重刷）。
