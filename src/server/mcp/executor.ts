@@ -36,7 +36,8 @@ export function buildStoryGuardContext(
   isInParty: boolean = false,
   activePartyId?: string,
   activePartyMemberCount?: number,
-  activePartyStatus?: string
+  activePartyStatus?: string,
+  activePartyIsLeader?: boolean
 ): StoryGuardContext {
   const t = target as any;
   return {
@@ -52,6 +53,7 @@ export function buildStoryGuardContext(
     activePartyId,
     activePartyMemberCount,
     activePartyStatus,
+    activePartyIsLeader,
     visitedTabs: t.visitedTabs ?? {},
     flags: t.flags ?? {}
   };
@@ -307,7 +309,8 @@ export async function executeMcpTool(
             Boolean(activePartyForAff),
             activePartyForAff?.id,
             activePartyForAff?.members?.length,
-            activePartyForAff?.status
+            activePartyForAff?.status,
+            activePartyForAff ? activePartyForAff.leaderId === char.id : undefined
           );
           const completed = await store.getCompletedActs(char.id);
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
@@ -617,18 +620,15 @@ export async function executeMcpTool(
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
           services: [
-            ...(npc.services ?? []).map((s) => {
-              const isShopService = s.actionType === 'catalog_items' || s.actionType === 'catalog_weapon' || s.actionType === 'catalog_armor';
-              return {
+            ...(npc.services ?? [])
+              .filter((s) => s.actionType === 'catalog_items' || s.actionType === 'catalog_weapon' || s.actionType === 'catalog_armor')
+              .map((s) => ({
                 id: s.id,
                 label: s.label,
                 actionType: s.actionType,
-                callable: isShopService,
-                ...(isShopService
-                  ? { suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: s.actionType === 'catalog_items' ? 'CS11001' : 'WP01001', quantity: 1 } } }
-                  : {})
-              };
-            }),
+                callable: true,
+                suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: s.actionType === 'catalog_items' ? 'CS11001' : 'WP01001', quantity: 1 } }
+              })),
             ...(hasKnifeDeposit
               ? [{
                   id: 'foca_refund_knife_deposit',
@@ -1240,7 +1240,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedAfterChoice,
             undefined,
-            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status); })()
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined); })()
           );
           if (!vAfter.allowed) {
             const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
@@ -1262,7 +1262,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedBefore,
             a.choiceIndex as number | undefined,
-            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status); })()
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined); })()
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
@@ -1468,13 +1468,21 @@ export async function executeMcpTool(
         let lastMissionReport: Record<string, unknown> | undefined;
         if (latestReportRow) {
           try {
-            const parsed = JSON.parse(latestReportRow.reportJson || '{}');
+            const parsed = JSON.parse(latestReportRow.reportJson || '{}') as Record<string, any>;
+            const rawLogs: string[] = Array.isArray(parsed.logs) ? parsed.logs : [];
+            const settlementLines = rawLogs.filter((l) => typeof l === 'string' && l.includes('[結算]')).slice(-6);
+            const tailLines = settlementLines.length > 0 ? settlementLines : rawLogs.slice(-4);
             lastMissionReport = {
               missionId: latestReportRow.missionSessionId,
               destination: latestReportRow.destination,
               status: latestReportRow.status,
               createdAt: latestReportRow.createdAt,
-              ...parsed
+              ...(typeof parsed.totalTicks === 'number' ? { totalTicks: parsed.totalTicks } : {}),
+              ...(Array.isArray(parsed.votes) && parsed.votes.length > 0 ? { votesCount: parsed.votes.length } : {}),
+              ...(tailLines.length > 0 ? { settlementLines: tailLines } : {}),
+              ...(Array.isArray(parsed.pendingLeaderLoot) && parsed.pendingLeaderLoot.length > 0
+                ? { pendingLeaderLoot: parsed.pendingLeaderLoot }
+                : {})
             };
           } catch {
             lastMissionReport = {
@@ -1486,9 +1494,10 @@ export async function executeMcpTool(
           }
         }
         const allCharsForLook = await store.getAllCharacters();
+        const charNameMap = new Map(allCharsForLook.map((c) => [c.id, displayName(c)]));
         const nearbyAdventurers = allCharsForLook
           .filter((c) => c.id !== target.id)
-          .slice(0, 20)
+          .slice(0, 12)
           .map((c) => ({
             characterId: c.id,
             name: displayName(c),
@@ -1541,7 +1550,17 @@ export async function executeMcpTool(
         }
         const recruiting = await store.listRecruitingParties();
         payload.pendingPartyInvites = recruiting.flatMap((p) =>
-          (p.pendingInvites ?? []).filter((inv) => inv.inviteeId === target.id)
+          (p.pendingInvites ?? [])
+            .filter((inv) => inv.inviteeId === target.id)
+            .map((inv) => ({
+              ...inv,
+              inviterName: charNameMap.get(inv.inviterId) ?? inv.inviterId,
+              destination: p.destination,
+              commissionId: p.commissionId ?? p.destination,
+              memberCount: p.members.length,
+              maxMembers: p.rule?.maxMembers ?? 8,
+              howToRespond: 'game_respond_party_invite({ partyId, decision: "accept" | "reject" })'
+            }))
         );
         if (party) {
           const settings = await store.getPartySettings(party.id);

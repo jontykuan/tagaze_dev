@@ -14,6 +14,7 @@ export interface StoryGuardContext {
     activePartyId?: string;
     activePartyMemberCount?: number;
     activePartyStatus?: string;
+    activePartyIsLeader?: boolean;
     visitedTabs?: Record<string, boolean>;
     flags?: Record<string, unknown>;
 }
@@ -119,9 +120,34 @@ export function validateStoryAdvance(
             const cond = (lock.condition ?? lock) as Record<string, any>;
             let suggestedCall: { tool: string; args: Record<string, unknown> } | undefined;
             let extraHint = '';
+            const suggestCommissionAction = (commId: string): { call?: { tool: string; args: Record<string, unknown> }; hint: string } => {
+                const comm = SEEDED_COMMISSIONS.find((c) => c.id === commId);
+                const reqMin = comm?.minMembers ?? 2;
+                if (!ctx.activePartyId) {
+                    return { call: { tool: 'game_form_party', args: { commissionId: commId } }, hint: '' };
+                }
+                if (ctx.activePartyStatus === 'in_mission') {
+                    return { hint: '（隊伍正在委託進行中，請等待結算完成）' };
+                }
+                if (ctx.activePartyIsLeader === false) {
+                    return { hint: '（目前為隊員身分，請先呼叫 game_ready 並等待隊長邀請／派遣）' };
+                }
+                if (typeof ctx.activePartyMemberCount === 'number' && ctx.activePartyMemberCount < reqMin) {
+                    return {
+                        call: { tool: 'game_invite_party', args: { partyId: ctx.activePartyId, characterName: '<隊友名稱>', position: 'guerrilla' } },
+                        hint: `（此委託至少需 ${reqMin} 人，目前隊伍 ${ctx.activePartyMemberCount} 人，請先邀請隊友再派遣）`
+                    };
+                }
+                return { call: { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }, hint: '' };
+            };
             if (ev.lockType === 'EQUIP_GEAR') {
                 const reqItems = Array.isArray(cond.itemIds) ? cond.itemIds : (cond.itemId ? [cond.itemId] : ['WP01001', 'AR04001']);
-                suggestedCall = { tool: 'game_act', args: { action: 'equip_gear', itemIds: reqItems } };
+                const invIds = new Set((ctx.inventory ?? []).map((e: any) => (typeof e === 'string' ? e : String(e?.itemId ?? e?.id ?? ''))));
+                if (reqItems.every((id: string) => invIds.has(id))) {
+                    suggestedCall = { tool: 'game_act', args: { action: 'equip_gear', itemIds: reqItems } };
+                } else {
+                    extraHint = '（背包尚未持有對應裝備，請先與相關 NPC 對話領取或至商店購買）';
+                }
             } else if (ev.lockType === 'EQUIP_SKILL') {
                 const reqSkills: string[] = Array.isArray(cond.skillIds) ? cond.skillIds : (cond.skillId ? [cond.skillId] : ['SK10101']);
                 const learnedMatch = (ctx.learnedSkills ?? []).find((s) => reqSkills.includes(s));
@@ -136,23 +162,18 @@ export function validateStoryAdvance(
             } else if (ev.lockType === 'NOT_IN_PARTY') {
                 suggestedCall = { tool: 'game_leave_party', args: {} };
             } else if (ev.lockType === 'SWITCH_TAB') {
-                suggestedCall = lock.target?.tabLink === 'party'
-                    ? { tool: 'game_form_party', args: { destination: 'CM40201' } }
-                    : { tool: 'game_read_board', args: { boardId: 'main_story' } };
+                if (lock.target?.tabLink === 'party') {
+                    suggestedCall = ctx.activePartyId
+                        ? { tool: 'game_look', args: {} }
+                        : { tool: 'game_form_party', args: { destination: 'CM40201' } };
+                } else {
+                    suggestedCall = { tool: 'game_read_board', args: { boardId: 'main_story' } };
+                }
             } else if (ev.lockType === 'COMPLETE_STANDARD_MISSION') {
                 const commId = cond.commissionId || cond.targetKey || 'CM40201';
-                const comm = SEEDED_COMMISSIONS.find((c) => c.id === commId);
-                const reqMin = comm?.minMembers ?? 2;
-                if (!ctx.activePartyId) {
-                    suggestedCall = { tool: 'game_form_party', args: { commissionId: commId } };
-                } else if (ctx.activePartyStatus === 'in_mission') {
-                    extraHint = '（隊伍正在委託進行中，請等待結算完成）';
-                } else if (typeof ctx.activePartyMemberCount === 'number' && ctx.activePartyMemberCount < reqMin) {
-                    suggestedCall = { tool: 'game_invite_party', args: { partyId: ctx.activePartyId, characterName: '<隊友名稱>', position: 'guerrilla' } };
-                    extraHint = `（此委託至少需 ${reqMin} 人，目前隊伍 ${ctx.activePartyMemberCount} 人，請先邀請隊友再派遣）`;
-                } else {
-                    suggestedCall = { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } };
-                }
+                const res = suggestCommissionAction(commId);
+                suggestedCall = res.call;
+                extraHint = res.hint;
             } else if (ev.lockType === 'HAVE_ITEM_QTY' || ev.lockType === 'HOLD_ITEM') {
                 const itemId = cond.itemId;
                 const reqQty = cond.minQty || cond.itemQuantity || cond.requiredCount || 1;
@@ -162,11 +183,13 @@ export function validateStoryAdvance(
                 }, 0);
                 extraHint = `（目前進度：${curQty}/${reqQty}）`;
                 if (itemId === 'MT21006') {
-                    suggestedCall = { tool: 'game_form_party', args: { commissionId: 'CM40217' } };
-                    extraHint += '（可組隊承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇）';
+                    const res = suggestCommissionAction('CM40217');
+                    suggestedCall = res.call;
+                    extraHint += `（可承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇）${res.hint}`;
                 } else if (itemId === 'MT21004') {
-                    suggestedCall = { tool: 'game_form_party', args: { commissionId: 'CM40218' } };
-                    extraHint += '（可組隊承接森林採集委託 CM40218 取得晨星淚）';
+                    const res = suggestCommissionAction('CM40207');
+                    suggestedCall = res.call;
+                    extraHint += `（可承接委託 CM40207／CM40101／CM40102 取得晨星淚）${res.hint}`;
                 }
             }
             return {

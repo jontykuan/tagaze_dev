@@ -437,9 +437,11 @@ export function executeStoryChoice(
   }
 
   if (actionValue === 'teyna_herb_repeat_handin') {
-    const flowerCount = getItemQty(character, 'MT21001');
-    if (flowerCount >= 100) {
-      removeItemQty(character, 'MT21001', 100);
+    const tearCount = getItemQty(character, 'MT21004');
+    const legacyCount = getItemQty(character, 'MT21001');
+    if (tearCount >= 10 || legacyCount >= 100) {
+      if (tearCount >= 10) removeItemQty(character, 'MT21004', 10);
+      else removeItemQty(character, 'MT21001', 100);
       const repeatCount = character.flags.teyna_herb_repeat_count || 0;
       const reward = evaluateTeynaHerbReward(repeatCount);
       character.silver = (character.silver || 0) + reward.silver;
@@ -454,7 +456,7 @@ export function executeStoryChoice(
         logCategory: 'action'
       };
     }
-    const msg = `[任務] 素材不足：[晨星淚的花] 尚缺 ${100 - flowerCount}`;
+    const msg = `[任務] 素材不足：[晨星淚](MT21004) 尚缺 ${10 - tearCount}（可承接委託 CM40207／CM40101／CM40102 取得）`;
     return { applied: false, message: msg, error: msg, logCategory: 'action' };
   }
 

@@ -1503,7 +1503,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10106_01',
     title: '支線：泰納婆婆的草藥蒐集 [S1: 晨星之淚]',
-    summary: '泰納婆婆收購100朵晨星淚的花以調配秘藥，可重複繳交。',
+    summary: '泰納婆婆收購 10 份晨星淚（MT21004）以調配秘藥，可重複繳交。',
     nodes: [
       {
         nodeOrder: 1,
@@ -1520,7 +1520,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         speaker: '泰納',
         text: '普通人常把那點嫩芽當雜草拔了，真是暴殄天物。你若是在草叢裡摘著了 [晨星淚的花]，儘管拿來找老身換點熱食和銀幣。老身這鍋藥膏，就指望你們這些俐落的年輕人了。',
         choices: [
-          { label: '繳交 100 朵 [晨星淚的花]', actionValue: 'teyna_herb_repeat_handin' }
+          { label: '繳交 10 份 [晨星淚]（MT21004）', actionValue: 'teyna_herb_repeat_handin' }
         ]
       }
     ]
