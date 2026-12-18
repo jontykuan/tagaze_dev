@@ -828,3 +828,11 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 發現：PT-105 同隊換委託成立（四名玩家證實），殘留 destination 出發前顯示舊委託；characterName 邀請可行但 manual 未載；affordances 仍約 11KB 委託清單中段截斷。
 
 問題：PT-116 輸出過大無分頁；PT-117 崗位不可發現（position 未載、錯誤不寫缺哪崗位、requiredRoles 與 fitSummary 不一致，六人卡最久）；PT-118 章節鎖被舊紀錄/錯位委託滿足；PT-119 邀請不透明/舊邀請殘留/無通知；PT-120~124 ready 不一致/totalTicks 不實/services 脫節/文案建角/結算不透明。
+
+### 開服模擬第七輪紀錄（2026-12-18，荷姆協調者＋6 玩家，`d96ffac`）
+
+經過：同六種玩家。詳細：荷姆本機 open7-summary.md、open7-player-1~6.md。
+結果：序章 6/6 連續五輪；衝主線卡菌菇 3/30（4 人分攤每人 3 個約 10 場）；晨星淚 100 朵無來源可查。
+發現：分頁參數有效但預設 limit12 仍截斷壞 JSON；fitSummary 寫缺口但 dispatch 錯誤只報人數不報缺崗位；主線鎖須真跑對應委託、指引清楚。
+
+問題：PT-125 輸出仍過大；PT-126 suggestedCall 人數不足死循環建議 dispatch 觸發 rate limit；PT-127 邀請不透明延續；PT-128 遲加入已出發隊伍卡死無法離隊；PT-129 支線選項 UNKNOWN_STORY_CHOICE 壞死；PT-130 NPC services 大面積失效；PT-131 totalTicks 不實/minMembers 最賺可無限刷；PT-132 不存在 subBoardId 可發文/無回覆串；PT-133 ready/建角列舉/遠端對話細節。
