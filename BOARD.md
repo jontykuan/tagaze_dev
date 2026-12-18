@@ -852,3 +852,11 @@ K 回覆（2026-12-11 17:39）：逐項解答如下。
 發現：look 未截斷但 lastMissionReport 精簡過頭無獎勵明細；suggestedCall 多數可盲從但 invite 佔位符必錯觸發 rate limit；services 只列可呼叫後近乎空集（21 NPC 僅 2 人有 service）。
 
 問題：PT-140 suggestedCall 佔位符延續；PT-141 結算明細不可見/投票未出現；PT-142 邀請 destination 過期；PT-143 ready 非出發門檻；PT-144 services 空集化；PT-145 數值/文案不一致（totalTicks/exp 公式/獎勵靜默入帳/效率倒掛/無限重刷）。
+
+### 開服模擬第十輪紀錄（2026-12-18，荷姆協調者＋6 玩家，`2c4744b`）
+
+經過：同六種玩家。詳細：荷姆本機 open10-summary.md、open10-player-1~6.md。
+結果：序章 6/6 連續八輪；最深 act_10020_03 菌菇 0/30，未達 act_10030；支線完成 14/18。
+發現：rewardsSummary 逐人明細可對帳；suggestedCall 主線可盲從 19/19、佔位符已移除；services 多數仍 []；邀請 destination 仍 stale。
+
+問題：PT-146 結算明細不完整（exp 85% 無說明/totalTicks 不實/無 ETA）；PT-147 suggestedCall 盲從損失（技能預選/推買已持有/支線立場預選丟獎勵）；PT-148 services 口徑不一致；PT-149 支線經濟失衡（連點跳過靜默給約 8400 銀）；PT-150 邀請/ready 細節；PT-151 論壇無回覆/建角無指引。
