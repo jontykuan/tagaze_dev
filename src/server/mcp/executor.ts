@@ -380,13 +380,17 @@ export async function executeMcpTool(
               const itemDef = SEEDED_ITEMS.find((it) => it.id === l.itemId);
               return { itemId: l.itemId, name: itemDef?.name ?? l.itemId, qty: l.minQty };
             });
+            const totalTicks = Array.isArray(c.phases) && c.phases.length > 0
+              ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0)
+              : 8;
             return {
               commissionId: c.id,
               title: c.title,
               rank: c.rank ?? 'E',
               regionId: c.regionId ?? '',
               minLevel: c.minLevel ?? 1,
-              totalTicks: Array.isArray(c.phases) ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0) : (c.baseTicks ?? 4),
+              totalTicks,
+              estimatedMinutes: totalTicks * 15,
               minMembers: c.minMembers ?? 2,
               requiredRoles,
               rewardSilver: c.rewardSilver ?? 0,
@@ -633,7 +637,7 @@ export async function executeMcpTool(
                 actionType: s.actionType,
                 callable: isShopService,
                 ...(isShopService
-                  ? { suggestedCall: { tool: 'game_act', args: { action: 'buy_item', itemId: s.actionType === 'catalog_items' ? 'CS11001' : 'WP01001', quantity: 1 } } }
+                  ? { howToUse: '檢視下方 shopCatalog 挑選欲購品項，再呼叫 game_act({ action: "buy_item", itemId, quantity })' }
                   : { note: noteByType[s.actionType] ?? '非直接呼叫項目，請依對應遊戲系統操作' })
               };
             }),
@@ -1206,17 +1210,27 @@ export async function executeMcpTool(
         }
 
         let choiceNextActId: string | undefined;
+        let rewardsGranted: { silver: number; exp: number; reputation: number; message?: string } | undefined;
         if (selectedActionValue) {
           const order = validateStoryOrderAndChoice(act, SEEDED_QUEST_ACTS, completedBefore, undefined);
           if (!order.allowed) {
             const blockedBy = { ...order.blockedBy, reason: resolveNarrativeText(order.blockedBy.reason) };
             return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
           }
+          const silverBefore = target.silver ?? 0;
+          const expBefore = target.exp ?? 0;
+          const repBefore = target.reputation ?? 0;
           const choiceRes = executeStoryChoice(selectedActionValue, target, {
             currentActId: actId,
             completedActs: [...completedBefore],
             currentNodeIndex: (target as unknown as { currentStoryNodeIndex?: number }).currentStoryNodeIndex ?? 0
           });
+          const dSilver = (target.silver ?? 0) - silverBefore;
+          const dExp = (target.exp ?? 0) - expBefore;
+          const dRep = (target.reputation ?? 0) - repBefore;
+          if (dSilver !== 0 || dExp !== 0 || dRep !== 0) {
+            rewardsGranted = { silver: dSilver, exp: dExp, reputation: dRep, message: choiceRes.message };
+          }
           if (!choiceRes.applied && choiceRes.error === 'UNKNOWN_STORY_CHOICE') {
             chosenMap[actId] = selectedActionValue;
             if (selectedActionValue.startsWith('to_act_')) {
@@ -1381,6 +1395,7 @@ export async function executeMcpTool(
           nextActId: isChapterEnd ? null : (nextAct?.id ?? null),
           ...(isChapterEnd ? { chapterEnd: true } : {}),
           ...(grantedActItems.length > 0 ? { grantedItems: grantedActItems } : {}),
+          ...(rewardsGranted ? { rewardsGranted } : {}),
           nextActionHint,
           ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),

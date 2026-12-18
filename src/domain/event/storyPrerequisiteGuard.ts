@@ -41,6 +41,24 @@ export function validateStoryOrderAndChoice(
         act_10010_01: 'act_10000_06',
         act_10020_01: 'act_10010_06',
         act_10030_01: 'act_10020_07',
+        act_10101_01: 'act_10000_06',
+        act_10102_01: 'act_10000_06',
+        act_10103_01: 'act_10000_06',
+        act_10104_01: 'act_10000_06',
+        act_10105_01: 'act_10000_06',
+        act_10106_01: 'act_10000_06',
+        act_10107_01: 'act_10000_06',
+        act_10108_01: 'act_10010_06',
+        act_10109_01: 'act_10010_06',
+        act_10110_01: 'act_10010_06',
+        act_10111_01: 'act_10010_06',
+        act_10112_01: 'act_10010_06',
+        act_10113_01: 'act_10020_07',
+        act_10114_01: 'act_10020_07',
+        act_10115_01: 'act_10020_07',
+        act_10116_01: 'act_10020_07',
+        act_10117_01: 'act_10020_07',
+        act_10118_01: 'act_10020_07',
     };
     const chapterReq = CHAPTER_PREREQ[act.id];
     if (chapterReq && acts.some((a) => a.id === chapterReq) && !completedActs.includes(chapterReq)) {
@@ -152,8 +170,10 @@ export function validateStoryAdvance(
                 const learnedMatch = (ctx.learnedSkills ?? []).find((s) => reqSkills.includes(s));
                 if (learnedMatch) {
                     suggestedCall = { tool: 'game_act', args: { action: 'equip_skill', skillId: learnedMatch } };
-                } else {
+                } else if (reqSkills.length === 1) {
                     suggestedCall = { tool: 'game_advance_story', args: { actId: act.id, actionValue: reqSkills[0] } };
+                } else {
+                    extraHint = `（請從章節選項挑選欲學習之技能：${reqSkills.join(' / ')}，傳入 game_advance_story 的 actionValue）`;
                 }
             } else if (ev.lockType === 'TALK_NPC') {
                 const npcId = cond.npcId || cond.targetKey || lock.target?.npcId;

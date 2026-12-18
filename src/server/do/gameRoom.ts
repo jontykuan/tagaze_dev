@@ -364,6 +364,8 @@ export class GameRoom {
       name: string;
       silver: number;
       exp: number;
+      expFactor?: number;
+      expNote?: string;
       reputation: number;
       loot: Array<{ itemId: string; name: string; quantity: number }>;
     }> = [];
@@ -413,6 +415,9 @@ export class GameRoom {
           name: ch.name,
           silver: silverShare,
           exp: gainedExp,
+          ...(expFactor < 1
+            ? { expFactor, expNote: `高於建議等級 Lv.${recLevel}，經驗衰減至 ${Math.round(expFactor * 100)}%` }
+            : {}),
           reputation: commission.rewardReputation ?? 0,
           loot: memberDrops.map((d) => ({
             itemId: d.itemId,
