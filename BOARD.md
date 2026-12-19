@@ -918,3 +918,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 複測：PT-190 發言面、PT-184 皆未重現。
 發現：分贓 pendingLeaderLoot 已產生、越權全擋；投票觸發成立但稀疏（15 ticks 觸發 1 次）。
 問題：PT-194（中）部分分配使剩餘掉落消失；PT-195 IRC 讀取面洩漏非成員 party 訊息、channel 空值靜默改投 all；PT-196 消耗品可 equip；PT-197 dispatch destination 不符可出發；PT-198 非隊長 propose_division 立即套用清 ready；PT-199 投票窗口/結局不可見；PT-200 form_party/invite 驗證延續；PT-201 並發買賣假成功；PT-202 lootContract 不可見；PT-203 未解鎖據點子板可寫/冒充系統標題。
+
+### 爆破測試第四輪紀錄（2026-12-19，荷姆協調者＋6 惡意玩家，`0c8c589`，純 MCP）
+
+經過：複測 PT-194/195/198，攻並發分贓/投票/超員。詳細：荷姆本機 blast4-summary.md、blast4-player-1~6.md。
+複測：PT-194/195/198 皆未重現；並發 distribute 無複製。
+問題：PT-204 隊長全拿無提示/leader_assign 總量經濟吃虧待裁決；PT-205（中）投票一票計2權重未說明；PT-206（中）改票靜默失敗回 success；PT-208 upgrade_stat amount 被忽略；PT-209 leave_party 忽略 partyId；PT-210 型別錯誤洩漏；PT-211 act_10000_04 疑似任意委託解鎖；PT-212 [系統]前綴/零寬標籤殘留。延續 PT-185/186/188/189/196/197/200/201/203。
