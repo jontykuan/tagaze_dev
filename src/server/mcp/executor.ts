@@ -1100,6 +1100,7 @@ export async function executeMcpTool(
           const rawErr = outcome.body.error as string | undefined;
           const rawMsg = outcome.body.message as string | undefined;
           if (rawErr === 'VOTE_NOT_ALLOWED') return err('VOTE_NOT_ALLOWED', rawMsg ?? '隊長獨斷制：只有隊長可以投票。');
+          if (rawErr === 'ALREADY_VOTED') return err('ALREADY_VOTED', rawMsg ?? '你已對此事件投過票，每人限投一次且不可改票。');
           if (rawErr === 'Event not found') return err('EVENT_NOT_FOUND', 'Event not found');
           if (rawErr === 'Voting event has already resolved.') return err('VOTE_CLOSED', rawErr);
           if (rawErr === 'Unknown option') return err('UNKNOWN_OPTION', rawErr);
@@ -1565,6 +1566,7 @@ export async function executeMcpTool(
                 title: e.title,
                 description: e.description,
                 options: (() => { try { return JSON.parse(e.optionsJson || '[]'); } catch { return []; } })(),
+                votingRule: '隊長票權重 2 票、隊員 1 票，每人限投一次不可改票',
                 expiresAt: e.expiresAt
               }))
           : [];
@@ -1906,16 +1908,24 @@ export async function executeMcpTool(
           if (!stat || !(validStats as readonly string[]).includes(stat)) {
             return err('INVALID_ARGS', 'stat 必須為 STR, AGI, VIT, INT, DEX, LUK, SPR 之一。');
           }
-          const currentLevel = target.level ?? 1;
-          const cost = expRequiredForNextLevel(currentLevel);
-          const currentExp = target.exp ?? 0;
-          if (currentExp < cost) {
-            return err('INSUFFICIENT_EXP', `經驗值不足：升至 Lv.${currentLevel + 1} 需要 ${cost} EXP，目前僅有 ${currentExp} EXP。`);
+          const rawAmount = a.amount === undefined ? 1 : a.amount;
+          if (typeof rawAmount !== 'number' || !Number.isInteger(rawAmount) || rawAmount < 1 || rawAmount > 20) {
+            return err('INVALID_ARGS', 'amount 必須為 1 至 20 的正整數。');
           }
-          target.exp = currentExp - cost;
-          target.level = currentLevel + 1;
+          const amount = rawAmount;
+          const currentLevel = target.level ?? 1;
+          let totalCost = 0;
+          for (let i = 0; i < amount; i++) {
+            totalCost += expRequiredForNextLevel(currentLevel + i);
+          }
+          const currentExp = target.exp ?? 0;
+          if (currentExp < totalCost) {
+            return err('INSUFFICIENT_EXP', `經驗值不足：升 ${amount} 級至 Lv.${currentLevel + amount} 需要 ${totalCost} EXP，目前僅有 ${currentExp} EXP。`);
+          }
+          target.exp = currentExp - totalCost;
+          target.level = currentLevel + amount;
           const attrs = { ...(target.attributes ?? { STR: 5, AGI: 5, VIT: 5, INT: 5, DEX: 5, LUK: 5, SPR: 5 }) };
-          attrs[stat as keyof typeof attrs] = (attrs[stat as keyof typeof attrs] ?? 5) + 1;
+          attrs[stat as keyof typeof attrs] = (attrs[stat as keyof typeof attrs] ?? 5) + amount;
           target.attributes = attrs;
           const newDerived = calculateDerivedStats(target as any);
           (target as any).combatStats = newDerived;
@@ -1924,6 +1934,8 @@ export async function executeMcpTool(
             success: true,
             action,
             stat,
+            amount,
+            expSpent: totalCost,
             newValue: attrs[stat as keyof typeof attrs],
             level: target.level,
             exp: target.exp,

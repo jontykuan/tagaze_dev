@@ -61,6 +61,14 @@ export async function handleVote(store: D1Store, eventId: string, body: unknown)
   if (!event.options.some((o) => o.id === optionId)) {
     return { status: 400, body: { error: 'Unknown option' }, resolved: false };
   }
+  if (event.votedCharacterIds.includes(characterId)) {
+    return {
+      status: 409,
+      body: { error: 'ALREADY_VOTED', message: '你已對此事件投過票，每人限投一次且不可改票。' },
+      resolved: false,
+      missionSessionId: row.missionSessionId
+    };
+  }
 
   // 隊長身分與治理設定：委託事件以 Party 為準；非委託事件沿用請求帶的 isLeader。
   let isLeader = parsed.isLeader === true;
@@ -110,10 +118,13 @@ export async function handleVote(store: D1Store, eventId: string, body: unknown)
   };
   await store.saveVotingEvent(nextRow);
 
+  const voteWeight = isLeader ? 2 : 1;
   return {
     status: 200,
     body: {
       success: true,
+      voteWeight,
+      note: isLeader ? '隊長票權重為 2 票（每人限投一次，不可改票）' : '隊員票權重為 1 票（每人限投一次，不可改票）',
       event: { ...updated, status: resolved ? 'resolved' : 'voting' },
       currentWinning: resolution,
       resolved

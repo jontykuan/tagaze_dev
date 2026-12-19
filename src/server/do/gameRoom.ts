@@ -375,7 +375,7 @@ export class GameRoom {
       const lootContract = party.rule?.lootContract ?? 'equal_split';
       const lootItems = (commission.lootTable ?? []).map((l) => ({
         itemId: l.itemId,
-        quantity: lootContract === 'equal_split' ? l.minQty * partySize : l.minQty
+        quantity: l.minQty * partySize
       }));
       const lootRes = distributeCommissionLoot(
         lootContract,
