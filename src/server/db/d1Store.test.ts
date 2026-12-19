@@ -426,7 +426,7 @@ describe('D1Store', () => {
     expect(all).toHaveLength(7);
     expect(all.some((p) => p.id === 'post_stir_1')).toBe(false);
     const stir = await store.getPostsByBoard('stir_underground');
-    expect(stir.map((p) => p.id)).toEqual(['post_stir_1']);
+    expect(stir.map((p) => p.id)).toEqual(['post_stir_0', 'post_stir_1']);
     const auction = await store.getPostById('post_auction_1');
     expect(auction?.postType).toBe('auction');
     expect(auction?.currentHighestBid).toBe(300);

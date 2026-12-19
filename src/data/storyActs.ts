@@ -840,7 +840,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         text: '信箋展開，唯有一行冰冷而筆直的剛勁字跡：「為了斯提爾的榮光。」面對這封喚醒沉睡命運的信件，你的選擇是——',
         choices: [
           { label: '響應召喚', actionValue: 'stir_answer_call' },
-          { label: '將信件交給多多羅', actionValue: 'stir_report_totoro' }
+          { label: '這封信感覺是騙人的，將信件交給多多羅', actionValue: 'stir_report_totoro' }
         ]
       }
     ]

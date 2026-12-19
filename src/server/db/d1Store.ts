@@ -1919,6 +1919,20 @@ const FORUM_SEED_POSTS: StoredPost[] = (() => {
       createdAt: iso(now - 1800000)
     },
     {
+      id: 'post_stir_0',
+      boardId: 'stir_underground',
+      authorId: 'char_stir_messenger',
+      authorName: '影之信使',
+      title: '[置頂] 告祖國同胞書',
+      content: '致所有甦醒的斯提爾子民：我們未曾遺忘故土的榮光。請於此秘密集會所交換情報、靜待時機，切勿向公會高層洩漏本板塊的存在。',
+      postType: 'general',
+      pushCount: 15,
+      booCount: 0,
+      reputationRequired: 0,
+      isLocked: false,
+      createdAt: iso(now + 1000)
+    },
+    {
       id: 'post_stir_1',
       boardId: 'stir_underground',
       authorId: 'char_stir_messenger',

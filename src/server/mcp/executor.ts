@@ -312,8 +312,10 @@ export async function executeMcpTool(
           { action: 'chat_irc', tool: 'game_chat_irc', label: '公開頻道發言' }
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
+        let completedMissionIdsForAff: string[] = [];
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
+          completedMissionIdsForAff = Array.isArray((char as any).completedMissionIds) ? (char as any).completedMissionIds : [];
           const activePartyForAff = await store.findActivePartyForCharacter(char.id);
           const ctx = buildStoryGuardContext(
             char,
@@ -365,6 +367,7 @@ export async function executeMcpTool(
         const commLimit = Math.min(40, Math.max(1, Number.isFinite(Number(a.commissionLimit)) ? Math.floor(Number(a.commissionLimit)) : 6));
         const PRIORITY_COMM_IDS = new Set(['CM40201', 'CM40006', 'CM40004', 'CM40101', 'CM40007', 'CM40217', 'CM40102']);
         const filteredCommissions = SEEDED_COMMISSIONS.filter((c) => {
+          if (c.isOneTimeStory && completedMissionIdsForAff.includes(c.id)) return false;
           if (commRegion && c.regionId !== commRegion) return false;
           if (commRank && (c.rank ?? 'E') !== commRank) return false;
           return true;
@@ -773,9 +776,11 @@ export async function executeMcpTool(
             return err('BOARD_NOT_FOUND', 'Board not found');
           }
         }
+        let viewerRep = 0;
         if (caller.role !== 'anonymous') {
           try {
             const { char } = await resolveTargetCharacter(store, caller, a.characterId);
+            viewerRep = char.reputation ?? 0;
             (char as any).visitedTabs = {
               ...((char as any).visitedTabs ?? {}),
               [board.id === 'party' ? 'party' : 'forum']: true
@@ -791,11 +796,18 @@ export async function executeMcpTool(
           }
           posts = posts.filter((p) => ownIds.includes(p.authorId));
         }
-        const sanitizedPosts = posts.map((p: any) => ({
-          ...p,
-          title: typeof p.title === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.title, 120)} [/UNTRUSTED_USER_TEXT]` : p.title,
-          content: typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)} [/UNTRUSTED_USER_TEXT]` : p.content
-        }));
+        const sanitizedPosts = posts.map((p: any) => {
+          const repReq = Number(p.reputationRequired ?? 0);
+          const repLocked = caller.role !== 'owner' && repReq > 0 && viewerRep < repReq;
+          return {
+            ...p,
+            title: typeof p.title === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.title, 120)} [/UNTRUSTED_USER_TEXT]` : p.title,
+            content: repLocked
+              ? `[聲望不足：需聲望 ${repReq} 方可閱覽內文（目前聲望 ${viewerRep}）]`
+              : (typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)} [/UNTRUSTED_USER_TEXT]` : p.content),
+            ...(repLocked ? { lockedByReputation: true } : {})
+          };
+        });
         return ok({ boardId, subBoardId: subBoardId ?? null, posts: sanitizedPosts });
       }
 
@@ -1164,6 +1176,15 @@ export async function executeMcpTool(
         if (!party) return err('PARTY_NOT_FOUND', 'Party not found');
         if (party.leaderId !== caller.characterId) {
           return err('PERMISSION_DENIED', '只有隊長可以派遣隊伍出發。');
+        }
+        if (commission.isOneTimeStory) {
+          const leaderChar = await store.getCharacterById(party.leaderId);
+          const leaderCompleted = Array.isArray((leaderChar as any)?.completedMissionIds)
+            ? ((leaderChar as any).completedMissionIds as string[])
+            : [];
+          if (leaderCompleted.includes(commission.id)) {
+            return err('COMMISSION_ALREADY_COMPLETED', `一次性主線委託「${commission.title}」已完成，不可重複承接。`);
+          }
         }
         if (party.rule?.departureRule === 'immediate_when_full' && party.members.some((m) => !m.isReady)) {
           return err('PARTY_NOT_READY', '尚有隊員未完成準備（請全員先呼叫 game_ready）。');
