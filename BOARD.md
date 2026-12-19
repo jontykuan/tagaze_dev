@@ -911,3 +911,10 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 複測：PT-181/182/183 皆未重現（變體全擋）。
 殘留/新問題：PT-190（中）IRC party_<任意後綴> 可偽造他人隊伍頻道；PT-191 leave_party 參數靜默忽略；PT-192 被擋章節洩 choices；PT-193 分頁參數名不一致；PT-184~189 仍在。
 未驗證：pending loot 從未產生、分贓未驗；投票事件未觸發；超員 accept 未測。
+
+### 爆破測試第三輪紀錄（2026-12-19，荷姆協調者＋6 惡意玩家，`cdc3b1b`，純 MCP）
+
+經過：複測 PT-190/184，攻分贓/投票/隊伍邊界。詳細：荷姆本機 blast3-summary.md、blast3-player-1~6.md。
+複測：PT-190 發言面、PT-184 皆未重現。
+發現：分贓 pendingLeaderLoot 已產生、越權全擋；投票觸發成立但稀疏（15 ticks 觸發 1 次）。
+問題：PT-194（中）部分分配使剩餘掉落消失；PT-195 IRC 讀取面洩漏非成員 party 訊息、channel 空值靜默改投 all；PT-196 消耗品可 equip；PT-197 dispatch destination 不符可出發；PT-198 非隊長 propose_division 立即套用清 ready；PT-199 投票窗口/結局不可見；PT-200 form_party/invite 驗證延續；PT-201 並發買賣假成功；PT-202 lootContract 不可見；PT-203 未解鎖據點子板可寫/冒充系統標題。
