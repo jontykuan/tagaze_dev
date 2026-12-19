@@ -1522,4 +1522,38 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(res.isError).toBe(true);
     expect(parseResult(res).error).toBe('PERMISSION_DENIED');
   });
+
+  it('PT-213: allows original mission leader to distribute pending loot to original members even after leave/disband and warns on leave', async () => {
+    const { store, deps, museCaller, memberCaller, charId, memberId, partyId } = await setupParty();
+    const missionId = 'MSN_PT213_DISBAND';
+    await store.saveCommissionReport({
+      id: 'RPT_PT213_DISBAND',
+      missionSessionId: missionId,
+      partyId,
+      destination: 'CM40201',
+      status: 'completed',
+      reportJson: JSON.stringify({
+        leaderId: charId,
+        participantIds: [charId, memberId],
+        pendingLeaderLoot: [{ itemId: 'MT21014', quantity: 2 }]
+      }),
+      createdAt: new Date().toISOString()
+    });
+    const memberLeave = await executeMcpTool('game_leave_party', {}, memberCaller, deps);
+    expect(memberLeave.isError).toBe(false);
+    expect(parseResult(memberLeave).warning).toContain(missionId);
+    const leaderLeave = await executeMcpTool('game_leave_party', {}, museCaller, deps);
+    expect(leaderLeave.isError).toBe(false);
+    expect(parseResult(leaderLeave).status).toBe('disbanded');
+    expect(parseResult(leaderLeave).warning).toContain(missionId);
+
+    const dist = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      museCaller,
+      deps
+    );
+    expect(dist.isError).toBe(false);
+    expect(parseResult(dist).remainingPendingLoot).toEqual([]);
+  });
 });

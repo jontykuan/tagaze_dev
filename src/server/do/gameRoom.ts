@@ -457,6 +457,12 @@ export class GameRoom {
       const report = buildCommissionReport(session, votes, result.settlementTokens);
       if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
       if (rewardsSummary.length > 0) Object.assign(report, { rewardsSummary });
+      Object.assign(report, {
+        leaderId: party.leaderId,
+        participantIds: [...characters.values()]
+          .filter((ch) => !(ch as { isNpc?: boolean }).isNpc)
+          .map((ch) => ch.id)
+      });
       await store.saveCommissionReport({
         id: `report_${row.id}`,
         missionSessionId: row.id,

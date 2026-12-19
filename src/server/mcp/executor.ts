@@ -1832,7 +1832,10 @@ export async function executeMcpTool(
             return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105)、裝備店 (FC00106) 或鍛造鋪 (FC00103) 才能購買商品。');
           }
           const itemId = a.itemId as string | undefined;
-          const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
+          if (a.quantity !== undefined && (typeof a.quantity !== 'number' || !Number.isInteger(a.quantity) || a.quantity <= 0)) {
+            return err('INVALID_ARGS', 'quantity 必須為正整數。');
+          }
+          const qty = a.quantity === undefined ? 1 : (a.quantity as number);
           if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
           const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
           if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
@@ -1862,7 +1865,10 @@ export async function executeMcpTool(
             return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105) 才能出售道具。');
           }
           const itemId = a.itemId as string | undefined;
-          const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
+          if (a.quantity !== undefined && (typeof a.quantity !== 'number' || !Number.isInteger(a.quantity) || a.quantity <= 0)) {
+            return err('INVALID_ARGS', 'quantity 必須為正整數。');
+          }
+          const qty = a.quantity === undefined ? 1 : (a.quantity as number);
           if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
           const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
           if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
@@ -2006,10 +2012,16 @@ export async function executeMcpTool(
         const reportRow = await store.getCommissionReportByMission(missionId);
         if (!reportRow) return err('REPORT_NOT_FOUND', '找不到委託結算報告。');
         const party = await store.getPartyById(reportRow.partyId);
-        if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以分配戰利品。');
         const reportData = JSON.parse(reportRow.reportJson || '{}');
+        const authorizedLeaderId = (reportData.leaderId as string | undefined) ?? party?.leaderId;
+        if (!authorizedLeaderId || authorizedLeaderId !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只有該委託的隊長可以分配戰利品。');
+        }
         const pending: Array<{ itemId: string; quantity: number }> = Array.isArray(reportData.pendingLeaderLoot) ? reportData.pendingLeaderLoot : [];
-        const check = validateLootAssignments(pending, a.assignments, party.members.map((m) => m.characterId));
+        const eligibleMemberIds: string[] = Array.isArray(reportData.participantIds) && reportData.participantIds.length > 0
+          ? reportData.participantIds
+          : (party?.members.map((m) => m.characterId) ?? []);
+        const check = validateLootAssignments(pending, a.assignments, eligibleMemberIds);
         if (!check.valid) return err(check.code, check.reason);
         for (const item of check.normalized) {
           const char = await store.getCharacterById(item.characterId);
@@ -2135,8 +2147,24 @@ export async function executeMcpTool(
           }
           party.members = remaining;
         }
+        let pendingLootWarning: string | undefined;
+        const latestPartyReport = await store.getLatestCommissionReportByParty(party.id);
+        if (latestPartyReport) {
+          try {
+            const parsedRep = JSON.parse(latestPartyReport.reportJson || '{}');
+            if (Array.isArray(parsedRep.pendingLeaderLoot) && parsedRep.pendingLeaderLoot.length > 0) {
+              pendingLootWarning = `注意：委託 ${latestPartyReport.missionSessionId} 尚有未分配的待分配戰利品（原隊長仍可透過 game_distribute_loot 分配給原出戰成員）。`;
+            }
+          } catch { /* ignore malformed report */ }
+        }
         await store.saveParty(party);
-        return ok({ success: true, partyId: party.id, status: party.status, remainingMembers: party.members.length });
+        return ok({
+          success: true,
+          partyId: party.id,
+          status: party.status,
+          remainingMembers: party.members.length,
+          ...(pendingLootWarning ? { warning: pendingLootWarning } : {})
+        });
       }
 
       case 'game_manual': {
