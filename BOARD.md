@@ -904,3 +904,10 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 中：PT-184 equip_gear null 首位繞過；PT-185 論壇公告冒充/自創子版/包裹不轉義；PT-186 未 ready 可 dispatch、in_mission 可逛店推支線；PT-187 form_party/invite/propose 驗證缺失。
 低：PT-188 quantity 正規化/錯誤洩漏/秘密板 oracle；PT-189 論壇灌水無冷卻、rate limit per key 可放大。
 被擋下：劇情鎖、買賣透支套利、並發 race、一次性委託防重刷、欄位注入、秘密板未解鎖不可見、同 key 多角色。
+
+### 爆破測試第二輪紀錄（2026-12-19，荷姆協調者＋6 惡意玩家，`9f790ff`，純 MCP）
+
+經過：複測 PT-181/182/183 原步驟與變體，攻未驗證缺口。詳細：荷姆本機 blast2-summary.md、blast2-player-1~6.md。
+複測：PT-181/182/183 皆未重現（變體全擋）。
+殘留/新問題：PT-190（中）IRC party_<任意後綴> 可偽造他人隊伍頻道；PT-191 leave_party 參數靜默忽略；PT-192 被擋章節洩 choices；PT-193 分頁參數名不一致；PT-184~189 仍在。
+未驗證：pending loot 從未產生、分贓未驗；投票事件未觸發；超員 accept 未測。
