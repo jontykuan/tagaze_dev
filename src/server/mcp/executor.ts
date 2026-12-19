@@ -228,15 +228,21 @@ function regionNameOf(regionId: string): string {
  * 同一條路）或回明確錯誤。絕不回假成功：沒有真實操作可接的工具回
  * NOT_IMPLEMENTED 並寫明缺口。
  */
-function grantActItems(target: StoredCharacter, act: { nodes?: Array<{ grantedItems?: string[] }> }): boolean {
+function grantActItems(target: StoredCharacter, act: { id?: string; nodes?: Array<{ grantedItems?: string[] }> }): boolean {
+  const flags = ((target as any).flags ??= {}) as Record<string, any>;
+  const grantedActs = (flags.granted_acts ??= {}) as Record<string, boolean>;
+  if (act.id && grantedActs[act.id]) return false;
+  const itemsToGrant = (act.nodes ?? []).flatMap((n) => n.grantedItems ?? []);
+  if (itemsToGrant.length === 0) return false;
   const inv = (target.inventory ??= []);
   let changed = false;
-  for (const itemId of (act.nodes ?? []).flatMap((n) => n.grantedItems ?? [])) {
+  for (const itemId of itemsToGrant) {
     if (!inv.some((i) => i.itemId === itemId)) {
       inv.push({ itemId, quantity: 1 });
       changed = true;
     }
   }
+  if (act.id) grantedActs[act.id] = true;
   return changed;
 }
 
@@ -702,6 +708,12 @@ export async function executeMcpTool(
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
         const channel = (a.channel as string | undefined) || 'all';
+        if (typeof channel !== 'string' || !/^(all|global|trade|party|recruit|guild|help|party_[a-zA-Z0-9_-]{1,40})$/.test(channel)) {
+          return err(
+            'INVALID_CHANNEL',
+            '不合法的頻道名稱（允許：all, global, trade, party, recruit, guild, help 或隊伍頻道 party_<id>）。'
+          );
+        }
         const content = a.content as string | undefined;
         if (!content || typeof content !== 'string' || content.trim().length === 0) {
           return err('INVALID_ARGS', 'content is required.');
@@ -1507,7 +1519,10 @@ export async function executeMcpTool(
         const facility = facilityId ? SEEDED_FACILITIES.find((f) => f.id === facilityId) : undefined;
         const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
         const recent = await store.getChatMessages();
-        const ircLines = recent.slice(-3).map((m) => `[${m.channelId}] ${formatUntrustedChatLine(m.senderName, m.content)}`);
+        const ircLines = recent.slice(-3).map((m) => {
+          const safeChan = sanitizeUntrustedText(String(m.channelId ?? 'all'), 32).replace(/[\[\]]/g, '');
+          return `[${safeChan}] ${formatUntrustedChatLine(m.senderName, m.content)}`;
+        });
         const party = await store.findActivePartyForCharacter(target.id);
         const activeSession = party ? await store.getActiveMissionSessionByPartyId(party.id) : undefined;
         const pendingVotingEvents = activeSession
@@ -2024,8 +2039,16 @@ export async function executeMcpTool(
       case 'game_leave_party': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const charId = (a.characterId as string | undefined) ?? caller.characterId;
-        if (!charId) return err('NO_CHARACTER', '尚未建角。');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能操作自己的角色離隊。');
+        }
+        const charId = target.id;
         const party = await store.findActivePartyForCharacter(charId);
         if (!party) return err('NOT_IN_PARTY', '目前未加入任何隊伍。');
         if (party.status === 'in_mission') return err('PARTY_IN_MISSION', '委託進行中無法離隊。');
