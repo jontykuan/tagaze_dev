@@ -707,8 +707,15 @@ export async function executeMcpTool(
       case 'game_chat_irc': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const channel = (a.channel as string | undefined) || 'all';
-        if (typeof channel !== 'string' || !/^(all|global|trade|party|recruit|guild|help|party_[a-zA-Z0-9_-]{1,40})$/.test(channel)) {
+        const rawChannel = a.channel;
+        if (typeof rawChannel !== 'string' || rawChannel.trim().length === 0) {
+          return err(
+            'INVALID_CHANNEL',
+            'channel 為必填且不可為空（允許：all, global, trade, party, recruit, guild, help 或隊伍頻道 party_<id>）。'
+          );
+        }
+        const channel = rawChannel.trim();
+        if (!/^(all|global|trade|party|recruit|guild|help|party_[a-zA-Z0-9_-]{1,40})$/.test(channel)) {
           return err(
             'INVALID_CHANNEL',
             '不合法的頻道名稱（允許：all, global, trade, party, recruit, guild, help 或隊伍頻道 party_<id>）。'
@@ -1127,6 +1134,9 @@ export async function executeMcpTool(
         if (!party.members.some((m) => m.characterId === target.id)) {
           return err('NOT_A_MEMBER', 'Character is not a member of this party');
         }
+        if (party.leaderId !== target.id) {
+          return err('PERMISSION_DENIED', '只有隊長可以套用隊伍分工變更（隊員請於隊伍頻道與隊長協商）。');
+        }
         // 分工驗證（與 REST POST /api/parties/:id/division-proposals 同規則）：
         // 陣列、覆蓋全部現有成員各一次、崗位為合法 PartyRole。
         const validRoles = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'midfielder', 'support', 'scout', 'dps'];
@@ -1531,12 +1541,21 @@ export async function executeMcpTool(
         const facilityId = (target as unknown as { currentFacilityId?: string }).currentFacilityId;
         const facility = facilityId ? SEEDED_FACILITIES.find((f) => f.id === facilityId) : undefined;
         const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
-        const recent = await store.getChatMessages();
+        const party = await store.findActivePartyForCharacter(target.id);
+        const recent = (await store.getChatMessages()).filter((m) => {
+          const ch = String(m.channelId ?? 'all');
+          if (ch.startsWith('party_')) {
+            return Boolean(party && ch === `party_${party.id}`);
+          }
+          if (ch === 'party') {
+            return Boolean(party);
+          }
+          return true;
+        });
         const ircLines = recent.slice(-3).map((m) => {
           const safeChan = sanitizeUntrustedText(String(m.channelId ?? 'all'), 32).replace(/[\[\]]/g, '');
           return `[${safeChan}] ${formatUntrustedChatLine(m.senderName, m.content)}`;
         });
-        const party = await store.findActivePartyForCharacter(target.id);
         const activeSession = party ? await store.getActiveMissionSessionByPartyId(party.id) : undefined;
         const pendingVotingEvents = activeSession
           ? (await store.listVotingEventsForMission(activeSession.id))
@@ -1983,11 +2002,33 @@ export async function executeMcpTool(
         for (const item of check.normalized) {
           const char = await store.getCharacterById(item.characterId);
           if (!char) return err('CHARACTER_NOT_FOUND', '目標角色不存在。');
-          char.inventory = [...(char.inventory ?? []), { itemId: item.itemId, quantity: item.quantity }];
+          const inv = Array.isArray(char.inventory) ? char.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+          const existing = inv.find((e: { itemId?: string }) => e.itemId === item.itemId);
+          if (existing) existing.quantity = (existing.quantity ?? 1) + item.quantity;
+          else inv.push({ itemId: item.itemId, quantity: item.quantity });
+          char.inventory = inv;
           await store.saveCharacter(char);
         }
-        await store.updateCommissionReportData(missionId, { ...reportData, pendingLeaderLoot: [] });
-        return ok({ success: true, missionId, distributed: assignments.length });
+        const remainingMap = new Map<string, number>();
+        for (const p of pending) {
+          remainingMap.set(p.itemId, (remainingMap.get(p.itemId) ?? 0) + p.quantity);
+        }
+        for (const item of check.normalized) {
+          remainingMap.set(item.itemId, (remainingMap.get(item.itemId) ?? 0) - item.quantity);
+        }
+        const remainingPendingLoot = [...remainingMap.entries()]
+          .filter(([, qty]) => qty > 0)
+          .map(([itemId, quantity]) => ({ itemId, quantity }));
+        await store.updateCommissionReportData(missionId, { ...reportData, pendingLeaderLoot: remainingPendingLoot });
+        return ok({
+          success: true,
+          missionId,
+          distributed: check.normalized.length,
+          remainingPendingLoot,
+          ...(remainingPendingLoot.length > 0
+            ? { warning: '尚有未分配完畢的待分配戰利品，已保留於 remainingPendingLoot，可繼續分配。' }
+            : {})
+        });
       }
 
       case 'game_invite_party': {

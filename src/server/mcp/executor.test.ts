@@ -808,7 +808,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
           { characterId: memberId, role: 'vanguard' }
         ]
       },
-      memberCaller,
+      museCaller,
       deps
     );
     expect(proposed.isError).toBe(false);
@@ -1458,5 +1458,68 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     );
     expect(res.isError).toBe(true);
     expect(parseResult(res).error).toBe('INVALID_CHANNEL');
+  });
+
+  it('PT-194: partial game_distribute_loot retains remainingPendingLoot instead of dropping it', async () => {
+    const { store, deps, museCaller, partyId, memberId } = await setupParty();
+    const missionId = 'MSN_PT194_PARTIAL';
+    await store.saveCommissionReport({
+      id: 'RPT_PT194_PARTIAL',
+      missionSessionId: missionId,
+      partyId,
+      destination: 'CM40201',
+      status: 'completed',
+      reportJson: JSON.stringify({ pendingLeaderLoot: [{ itemId: 'MT21014', quantity: 3 }] }),
+      createdAt: new Date().toISOString()
+    });
+    const part1 = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 1 }] },
+      museCaller,
+      deps
+    );
+    expect(part1.isError).toBe(false);
+    expect(parseResult(part1).remainingPendingLoot).toEqual([{ itemId: 'MT21014', quantity: 2 }]);
+    const part2 = await executeMcpTool(
+      'game_distribute_loot',
+      { missionId, assignments: [{ characterId: memberId, itemId: 'MT21014', quantity: 2 }] },
+      museCaller,
+      deps
+    );
+    expect(part2.isError).toBe(false);
+    expect(parseResult(part2).remainingPendingLoot).toEqual([]);
+  });
+
+  it('PT-195: rejects empty IRC channel and hides other parties private party_* chat in game_look', async () => {
+    const { store, deps, museCaller, partyId } = await setupParty();
+    const emptyRes = await executeMcpTool('game_chat_irc', { channel: '', content: '私訊' }, museCaller, deps);
+    expect(emptyRes.isError).toBe(true);
+    expect(parseResult(emptyRes).error).toBe('INVALID_CHANNEL');
+
+    const secretMsg = await executeMcpTool('game_chat_irc', { channel: `party_${partyId}`, content: '機密戰術' }, museCaller, deps);
+    expect(secretMsg.isError).toBe(false);
+
+    const outsider = await setupOutsider(store, deps);
+    const outsiderLook = await executeMcpTool('game_look', {}, outsider, deps);
+    expect(outsiderLook.isError).toBe(false);
+    expect(parseResult(outsiderLook).viewport).not.toContain('機密戰術');
+  });
+
+  it('PT-198: rejects non-leader member game_propose_division with PERMISSION_DENIED', async () => {
+    const { deps, memberCaller, charId, memberId, partyId } = await setupParty();
+    const res = await executeMcpTool(
+      'game_propose_division',
+      {
+        partyId,
+        division: [
+          { characterId: charId, role: 'support' },
+          { characterId: memberId, role: 'vanguard' }
+        ]
+      },
+      memberCaller,
+      deps
+    );
+    expect(res.isError).toBe(true);
+    expect(parseResult(res).error).toBe('PERMISSION_DENIED');
   });
 });
