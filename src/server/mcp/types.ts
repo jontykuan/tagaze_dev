@@ -88,7 +88,8 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
         recruitmentMode: { type: 'string', enum: ['open', 'approval_required', 'invite_only', 'password'] },
         departureRule: { type: 'string', enum: ['manual_captain', 'full_ready_auto', 'fill_wait'] },
         captainDominantBias: { type: 'string', enum: ['AGGRESSIVE', 'CAUTIOUS'] },
-        governanceMode: { type: 'string', enum: ['captain_dictate', 'party_vote'] }
+        governanceMode: { type: 'string', enum: ['captain_dictate', 'party_vote'] },
+        lootContract: { type: 'string', enum: ['equal_split', 'leader_assign', 'sorted_contribution'] }
       },
       required: ['destination']
     }

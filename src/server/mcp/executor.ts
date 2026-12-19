@@ -727,6 +727,13 @@ export async function executeMcpTool(
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色發言。');
         }
+        if (channel.startsWith('party_')) {
+          const targetPartyId = channel.slice('party_'.length);
+          const targetParty = await store.getPartyById(targetPartyId);
+          if (!targetParty || !targetParty.members.some((m) => m.characterId === target.id)) {
+            return err('PERMISSION_DENIED', '只能於自己所屬的隊伍頻道發言。');
+          }
+        }
         try {
           const { message } = await deps.sendChat({
             channelId: channel,
@@ -916,6 +923,11 @@ export async function executeMcpTool(
         const leaderRole = (leaderEntry?.position as PartyRole | undefined) ?? 'vanguard';
         (leaderChar as any).visitedTabs = { ...((leaderChar as any).visitedTabs ?? {}), party: true };
         await store.saveCharacter(leaderChar);
+        const lootContractRaw = a.lootContract as string | undefined;
+        const lootContract =
+          lootContractRaw === 'leader_assign' || lootContractRaw === 'sorted_contribution' || lootContractRaw === 'equal_split'
+            ? lootContractRaw
+            : undefined;
         const party = createPartyHelper(
           leaderId,
           displayName(leaderChar),
@@ -927,7 +939,8 @@ export async function executeMcpTool(
             minLevel: a.minLevel as number | undefined,
             password: a.password as string | undefined,
             allowedCharacterIds: a.allowedCharacterIds as string[] | undefined,
-            requiredRoles: { vanguard: 1, scout: 1 }
+            requiredRoles: { vanguard: 1, scout: 1 },
+            ...(lootContract ? { lootContract } : {})
           },
           destination
         );
@@ -1730,8 +1743,11 @@ export async function executeMcpTool(
         }
         if (action === 'equip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
-          if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
+          const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
+          if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
+            return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');
+          }
+          const ids = rawIds as string[];
           const inv = target.inventory ?? [];
           const hasItem = (id: string) =>
             inv.some((entry: unknown) =>
@@ -1744,16 +1760,19 @@ export async function executeMcpTool(
                     ((entry as { quantity?: number }).quantity ?? 1) > 0
                   )
             );
-          const missing = ids.find((id) => !hasItem(id));
-          if (missing) return err('ITEM_NOT_OWNED', `背包中沒有道具 ${missing}。`);
+          const missing = ids.filter((id) => !hasItem(id));
+          if (missing.length > 0) return err('ITEM_NOT_OWNED', `背包中沒有道具 ${missing.join(', ')}。`);
           target.equippedItems = [...new Set([...(target.equippedItems ?? []), ...ids])];
           await store.saveCharacter(target);
           return ok({ success: true, action, equippedItems: target.equippedItems });
         }
         if (action === 'unequip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
-          if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
+          const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
+          if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
+            return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');
+          }
+          const ids = rawIds as string[];
           const equipped = target.equippedItems ?? [];
           const equippedSet = new Set(equipped.map((e: any) => (typeof e === 'string' ? e : e?.itemId)));
           const notEquipped = ids.filter((id) => !equippedSet.has(id));

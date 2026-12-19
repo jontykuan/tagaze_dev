@@ -187,7 +187,11 @@ export async function evaluateIncidentAfterTick(
       skippedReason: 'no_commission'
     };
   }
-  if (!isPhaseTransitionTick(input.commission, input.tick)) {
+  const transitions = phaseTransitionTicks(input.commission);
+  const isTransition = transitions.length > 0
+    ? transitions.includes(input.tick)
+    : (input.commission.allowRandomIncidents === true && input.totalTicks >= 4 && (input.tick === 2 || input.tick === 5));
+  if (!isTransition) {
     return {
       evaluated: false,
       triggered: false,
