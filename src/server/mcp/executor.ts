@@ -2255,7 +2255,7 @@ export async function executeMcpTool(
         if (nextCommId && (party.commissionId !== nextCommId || party.destination !== nextCommId)) {
           party.commissionId = nextCommId;
           party.destination = nextCommId;
-          party.members = party.members.map((m) => ({ ...m, isReady: false }));
+          party.members = party.members.map((m) => ({ ...m, isReady: false, readyDivisionVersion: undefined }));
         }
         const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
         party.pendingInvites = [...(party.pendingInvites ?? []), invite];
