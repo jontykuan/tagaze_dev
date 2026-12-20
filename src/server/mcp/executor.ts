@@ -507,6 +507,9 @@ export async function executeMcpTool(
         if (!playerName || !race || !gender) {
           return err('INVALID_ARGS', 'Missing required character fields (playerName, race, gender).');
         }
+        if (gender !== 'male' && gender !== 'female') {
+          return err('INVALID_ARGS', 'gender must be "male" or "female".');
+        }
         const pairing = await store.getMusePairingByMuseId(museId);
         if (!pairing) {
           return err(
@@ -1710,15 +1713,19 @@ export async function executeMcpTool(
           actionList: pendingVotingEvents.length > 0 ? [...GAME_ACT_ALLOWED_ACTIONS, 'game_vote'] : GAME_ACT_ALLOWED_ACTIONS
         });
         const equippedSet = new Set((target.equippedItems ?? []).map((e: any) => (typeof e === 'string' ? e : e?.itemId)));
+        const gearAttachmentsMap = ((target as any).flags?.gearAttachments ?? {}) as Record<string, string>;
         const inventorySummary = (target.inventory ?? []).map((e: any) => {
           const itemId = typeof e === 'string' ? e : String(e?.itemId ?? e?.id ?? '');
           const def = SEEDED_ITEMS.find((i) => i.id === itemId);
+          const attId = gearAttachmentsMap[itemId];
+          const attDef = attId ? getAttachment(attId) : undefined;
           return {
             itemId,
             name: def?.name ?? itemId,
             itemType: def?.itemType ?? 'UNKNOWN',
             quantity: typeof e === 'string' ? 1 : (e?.quantity ?? 1),
-            equipped: equippedSet.has(itemId)
+            equipped: equippedSet.has(itemId),
+            ...(attId ? { attachment: { id: attId, name: attDef?.name ?? attId } } : {})
           };
         });
         const learnedSkillsSummary = (target.learnedSkills ?? []).map((skillId) => ({
@@ -2349,17 +2356,20 @@ export async function executeMcpTool(
           }
           const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
           const countInInv = (id: string) => inv.reduce((s, e) => (e.itemId === id ? s + (e.quantity ?? 1) : s), 0);
-          if (countInInv(blueprintId) < 1) {
-            return err('INSUFFICIENT_MATERIALS', `背包中缺少鍛造圖紙 "${blueprintId}"（${recipe.blueprintName}）。`);
+          const missingMaterials: Array<{ itemId: string; name: string; required: number; owned: number }> = [];
+          const bpOwned = countInInv(blueprintId);
+          if (bpOwned < 1) {
+            missingMaterials.push({ itemId: blueprintId, name: recipe.blueprintName, required: 1, owned: bpOwned });
           }
           for (const mat of recipe.materials) {
             const have = countInInv(mat.itemId);
             if (have < mat.quantity) {
-              return err(
-                'INSUFFICIENT_MATERIALS',
-                `鍛造素材不足：需要 ${mat.name}(${mat.itemId}) x${mat.quantity}，目前僅有 ${have}。`
-              );
+              missingMaterials.push({ itemId: mat.itemId, name: mat.name, required: mat.quantity, owned: have });
             }
+          }
+          if (missingMaterials.length > 0) {
+            const desc = missingMaterials.map((m) => `${m.name}(${m.itemId}) ${m.owned}/${m.required}`).join('、');
+            return err('INSUFFICIENT_MATERIALS', `鍛造素材不足：${desc}。`, { missingMaterials });
           }
           if ((target.silver ?? 0) < recipe.craftFeeSilver) {
             return err('INSUFFICIENT_SILVER', `鍛造費用不足：需要 ${recipe.craftFeeSilver} 銀幣，目前僅有 ${target.silver ?? 0}。`);
@@ -2415,13 +2425,16 @@ export async function executeMcpTool(
           if (!ownedGear) return err('ITEM_NOT_OWNED', `背包中未持有裝備 "${itemId}"。`);
           const attDef = getAttachment(attachmentId);
           if (!attDef) return err('INVALID_ATTACHMENT', `找不到附件 "${attachmentId}"。`);
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
+          const gearAtts = (flagsObj.gearAttachments ??= {}) as Record<string, string>;
+          if (gearAtts[itemId] === attDef.id) {
+            return err('ALREADY_ATTACHED', `裝備 "${itemId}" 已鑲嵌附件 "${attDef.name}"，無需重複扣費。`);
+          }
           const fee = 100;
           if ((target.silver ?? 0) < fee) {
             return err('INSUFFICIENT_SILVER', `鑲嵌工費不足：需要 ${fee} 銀幣，目前僅有 ${target.silver ?? 0}。`);
           }
           target.silver = (target.silver ?? 0) - fee;
-          const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
-          const gearAtts = (flagsObj.gearAttachments ??= {}) as Record<string, string>;
           gearAtts[itemId] = attDef.id;
           await store.saveCharacter(target);
           return ok({

@@ -87,6 +87,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
         commissionId: { type: 'string' },
         maxMembers: { type: 'number' },
         recruitmentMode: { type: 'string', enum: ['open', 'approval_required', 'invite_only', 'password'] },
+        password: { type: 'string' },
         departureRule: { type: 'string', enum: ['manual_captain', 'full_ready_auto', 'fill_wait'] },
         captainDominantBias: { type: 'string', enum: ['AGGRESSIVE', 'CAUTIOUS'] },
         governanceMode: { type: 'string', enum: ['captain_dictate', 'party_vote'] },
