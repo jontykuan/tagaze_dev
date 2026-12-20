@@ -962,7 +962,10 @@ export async function executeMcpTool(
           },
           destination
         );
-        const commissionId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : undefined;
+        const commissionId =
+          typeof a.commissionId === 'string' && a.commissionId
+            ? a.commissionId
+            : (/^CM\d+$/.test(destination) ? destination : undefined);
         if (commissionId) party.commissionId = commissionId;
         await store.createParty(party, {
           captainDominantBias: a.captainDominantBias as string | undefined,
@@ -2256,6 +2259,7 @@ export async function executeMcpTool(
           party.commissionId = nextCommId;
           party.destination = nextCommId;
           party.members = party.members.map((m) => ({ ...m, isReady: false, readyDivisionVersion: undefined }));
+          await store.resetPartyReadiness(party.id);
         }
         const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
         party.pendingInvites = [...(party.pendingInvites ?? []), invite];

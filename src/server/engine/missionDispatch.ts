@@ -103,7 +103,10 @@ export async function dispatchParty(
   if (party.status !== 'recruiting') {
     throw new Error(`Party already started or disbanded (status: ${party.status})`);
   }
-  const effectiveId = commissionId ?? party.commissionId;
+  const effectiveId =
+    commissionId ??
+    party.commissionId ??
+    (/^CM\d+$/.test(party.destination) ? party.destination : undefined);
   const commission = effectiveId ? SEEDED_COMMISSIONS.find((c) => c.id === effectiveId) : undefined;
   if (commission) {
     const settings = await store.getPartySettings(party.id);
@@ -111,7 +114,7 @@ export async function dispatchParty(
       party.members.length > 0 &&
       party.members.every((m) => m.isReady === true || m.readyDivisionVersion === settings.divisionVersion);
     const check = validateCommissionDispatch(party, commission, {
-      isReady: settings.isReady || allMembersReady,
+      isReady: allMembersReady,
       requireReady: options?.requireReady ?? false
     });
     if (!check.allowed) {

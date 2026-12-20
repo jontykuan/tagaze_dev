@@ -301,8 +301,10 @@ export class GameRoom {
     // 只在階段轉換點判定、單一委託至多 1 次；觸發時建 VotingEvent 列。
     // 評估用 tick 後狀態（結算標記、池現況）；觸發時補一筆 log 進
     // session.logs（隨 updatedRow 一起寫回 D1）。
-    const commission = row.commissionId
-      ? SEEDED_COMMISSIONS.find((c) => c.id === row.commissionId)
+    const commLookupId =
+      row.commissionId || (/^CM\d+$/.test(row.destination) ? row.destination : undefined);
+    const commission = commLookupId
+      ? SEEDED_COMMISSIONS.find((c) => c.id === commLookupId)
       : undefined;
     if (commission && isPhaseTransitionTick(commission, result.tick) && commission.phases) {
       let acc = 0;

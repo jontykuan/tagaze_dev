@@ -869,6 +869,13 @@ export class D1Store {
       .run();
   }
 
+  public async resetPartyReadiness(partyId: string): Promise<void> {
+    await this.db
+      .prepare(`UPDATE "Party" SET "isReady" = 0, "lastMemberWaitStartedAt" = NULL, "updatedAt" = ? WHERE "id" = ?`)
+      .bind(new Date().toISOString(), partyId)
+      .run();
+  }
+
   public async resetPartyAfterMission(partyId: string): Promise<void> {
     const party = await this.getPartyById(partyId);
     if (!party) return;
