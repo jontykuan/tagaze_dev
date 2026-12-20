@@ -948,3 +948,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 manual 21 主題、工具描述、look 可見性、裝備互斥、equip_skill 條件、PT-223/224/226/227。詳細：荷姆本機 cover2-summary.md、cover2-player-1~6.md。
 結果：manual/描述/可見性/互斥/條件儲存皆實測有回傳；PT-223/226/227 未重現；PT-224 部分（postType auction 擋下，auction_bids 一般文仍靜默降級）。
 問題：PT-233~240，中的 PT-234 拍賣板靜默降級、PT-235 conditions 內層無驗證、PT-237 未 ready dispatch 且委託與 destination 可不一致。
+
+### PT-234/235/237 複測紀錄（2026-12-20，荷姆協調者＋6 玩家，`337f25d`，純 MCP）
+
+經過：複測拍賣板阻斷、conditions 白名單、ready/destination 守衛。詳細：荷姆本機 cover3-summary.md、cover3-player-1~6.md。
+結果：PT-234/235 未重現；PT-237 主路徑擋下（未 ready PARTY_NOT_READY、destination 不符 DESTINATION_MISMATCH、單人不受影響）。
+問題：PT-241（中）invite 改目標未清 ready 旗標、舊 ready 放行新委託；PT-242（中）tick 自動出發場無獎勵；PT-243~246 低（ready 欄位混用、崗位 enum 不一致、suggestedCall 形狀、manual 指引缺口延續）。
