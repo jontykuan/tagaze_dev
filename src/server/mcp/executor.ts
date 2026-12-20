@@ -124,8 +124,9 @@ function displayName(char: StoredCharacter): string {
 
 function sanitizePartyForResponse(party: Party): Party {
   if (!party?.rule || !('password' in party.rule)) return party;
-  const { password: _hidden, ...safeRule } = party.rule as Party['rule'] & { password?: string };
-  return { ...party, rule: safeRule };
+  const { password: hidden, ...safeRule } = party.rule as Party['rule'] & { password?: string };
+  const hasPassword = typeof hidden === 'string' && hidden.length > 0;
+  return { ...party, rule: { ...safeRule, ...(hasPassword ? { hasPassword: true } : {}) } as Party['rule'] };
 }
 
 interface ForgeRecipeInfo {
@@ -1004,6 +1005,17 @@ export async function executeMcpTool(
         if (mode !== 'open' && mode !== 'approval_required' && mode !== 'invite_only' && mode !== 'password') {
           return err('INVALID_ARGS', 'recruitmentMode must be one of: open, approval_required, invite_only, password');
         }
+        let validatedPassword: string | undefined;
+        if (mode === 'password') {
+          if (typeof a.password !== 'string' || a.password.trim().length === 0) {
+            return err('INVALID_ARGS', 'recruitmentMode 為 password 時，password 必須為非空字串。');
+          }
+          validatedPassword = a.password.trim();
+        } else if (a.password !== undefined) {
+          if (typeof a.password !== 'string') {
+            return err('INVALID_ARGS', 'password 必須為字串。');
+          }
+        }
         const leaderId = (a.leaderId as string | undefined) ?? caller.characterId;
         if (!leaderId) return err('NO_CHARACTER', '尚未建角，無法擔任隊長。');
         const leaderChar = await store.getCharacterById(leaderId);
@@ -1038,7 +1050,7 @@ export async function executeMcpTool(
             departureRule: (a.departureRule as Party['rule']['departureRule'] | undefined) ?? 'manual_by_leader',
             maxMembers: maxMembers as number,
             minLevel: a.minLevel as number | undefined,
-            password: a.password as string | undefined,
+            ...(validatedPassword ? { password: validatedPassword } : {}),
             allowedCharacterIds: a.allowedCharacterIds as string[] | undefined,
             requiredRoles: { vanguard: 1, scout: 1 },
             ...(lootContract ? { lootContract } : {})
@@ -2724,8 +2736,11 @@ export async function executeMcpTool(
         if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
         const mode = party.rule?.type ?? 'open';
         if (mode === 'invite_only') return err('INVITE_ONLY', '此隊伍僅限隊長邀請加入。');
-        if (mode === 'password' && party.rule?.password && a.password !== party.rule.password) {
-          return err('WRONG_PASSWORD', '隊伍密碼錯誤。');
+        if (mode === 'password') {
+          const expectedPwd = party.rule?.password;
+          if (!expectedPwd || typeof a.password !== 'string' || a.password.trim() !== expectedPwd) {
+            return err('WRONG_PASSWORD', '隊伍密碼錯誤。');
+          }
         }
         const leaderChar = await store.getCharacterById(party.leaderId);
         const ownerA = leaderChar ? (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId : undefined;

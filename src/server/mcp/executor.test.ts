@@ -1743,4 +1743,28 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const attachOk = await executeMcpTool('game_act', { action: 'attach_gear', itemId: craftedId, attachmentId: 'bless' }, alice, deps);
     expect(attachOk.isError).toBe(false);
   });
+
+  it('PT-272: rejects missing, empty, or non-string password in password recruitmentMode and sets hasPassword without leaking plaintext', async () => {
+    const { deps, museCaller } = await setupMuse('密碼隊測試者');
+    for (const badPwd of [undefined, '', '   ', 1234]) {
+      const res = await executeMcpTool(
+        'game_form_party',
+        { destination: 'CM40201', recruitmentMode: 'password', ...(badPwd !== undefined ? { password: badPwd } : {}) },
+        museCaller,
+        deps
+      );
+      expect(res.isError).toBe(true);
+      expect(parseResult(res).error).toBe('INVALID_ARGS');
+    }
+    const okForm = await executeMcpTool(
+      'game_form_party',
+      { destination: 'CM40201', recruitmentMode: 'password', password: 'secret-pw' },
+      museCaller,
+      deps
+    );
+    expect(okForm.isError).toBe(false);
+    const rule = parseResult(okForm).party.rule;
+    expect(rule.password).toBeUndefined();
+    expect(rule.hasPassword).toBe(true);
+  });
 });
