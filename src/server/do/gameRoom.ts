@@ -6,6 +6,7 @@ import { dispatchParty, newMissionId } from '../engine/missionDispatch';
 import { evaluateIncidentAfterTick, isPhaseTransitionTick } from '../engine/incidentTrigger';
 import { spawnMatrixToPoolTokens } from '../engine/spawnMatrixPool';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { SEEDED_ITEMS } from '../../data/items';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import { processChatContent } from '../../domain/chat/chat';
@@ -300,8 +301,10 @@ export class GameRoom {
     // 只在階段轉換點判定、單一委託至多 1 次；觸發時建 VotingEvent 列。
     // 評估用 tick 後狀態（結算標記、池現況）；觸發時補一筆 log 進
     // session.logs（隨 updatedRow 一起寫回 D1）。
-    const commission = row.commissionId
-      ? SEEDED_COMMISSIONS.find((c) => c.id === row.commissionId)
+    const commLookupId =
+      row.commissionId || (/^CM\d+$/.test(row.destination) ? row.destination : undefined);
+    const commission = commLookupId
+      ? SEEDED_COMMISSIONS.find((c) => c.id === commLookupId)
       : undefined;
     if (commission && isPhaseTransitionTick(commission, result.tick) && commission.phases) {
       let acc = 0;
@@ -358,35 +361,72 @@ export class GameRoom {
     }
 
     let pendingLeaderLoot: { itemId: string; quantity: number }[] = [];
+    const rewardsSummary: Array<{
+      characterId: string;
+      name: string;
+      silver: number;
+      exp: number;
+      expFactor?: number;
+      expNote?: string;
+      reputation: number;
+      loot: Array<{ itemId: string; name: string; quantity: number }>;
+    }> = [];
     if (result.completed && session.status === 'completed' && commission) {
       const playerChars = [...characters.values()].filter((ch) => !(ch as { isNpc?: boolean }).isNpc);
-      const lootItems = (commission.lootTable ?? []).map((l) => ({ itemId: l.itemId, quantity: l.minQty }));
+      const partySize = Math.max(1, playerChars.length);
+      const lootContract = party.rule?.lootContract ?? 'equal_split';
+      const lootItems = (commission.lootTable ?? []).map((l) => ({
+        itemId: l.itemId,
+        quantity: l.minQty * partySize
+      }));
       const lootRes = distributeCommissionLoot(
-        party.rule?.lootContract ?? 'equal_split',
+        lootContract,
         playerChars.map((c) => c.id),
         lootItems
       );
       pendingLeaderLoot = lootRes.pendingLeaderLoot;
+      const coopFactor = 1 + (partySize - 1) * 0.25;
+      const silverShare = Math.max(1, Math.floor(((commission.rewardSilver ?? 0) * coopFactor) / partySize));
+      const baseExpShare = Math.max(1, Math.floor(((commission.rewardExp ?? 0) * coopFactor) / partySize));
+      const recLevel = commission.minLevel ?? 1;
       for (const ch of playerChars) {
-        ch.silver = (ch.silver ?? 0) + (commission.rewardSilver ?? 0);
-        const leveled = applyExpAndAutoLevel(ch.level ?? 1, ch.exp ?? 0, commission.rewardExp ?? 0);
-        ch.level = leveled.level;
-        ch.exp = leveled.exp;
-        if (leveled.levelsGained > 0) {
-          session.logs.push(`[升級] ${ch.name} 升至 Lv.${leveled.level}！`);
-        }
+        const overLevel = Math.max(0, (ch.level ?? 1) - (recLevel + 2));
+        const expFactor = Math.max(0.2, 1 - overLevel * 0.15);
+        const gainedExp = Math.max(1, Math.floor(baseExpShare * expFactor));
+        ch.silver = (ch.silver ?? 0) + silverShare;
+        ch.exp = (ch.exp ?? 0) + gainedExp;
+        session.logs.push(
+          `[結算] ${ch.name} 獲得 銀幣 ${silverShare}、經驗 ${gainedExp} EXP（累計 ${ch.exp} EXP，可透過 upgrade_stat 消耗經驗提升屬性與等級）。`
+        );
         ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
         ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
         const prevIds = Array.isArray(ch.completedMissionIds) ? ch.completedMissionIds : [];
-        if (session.destination && !prevIds.includes(session.destination)) {
-          ch.completedMissionIds = [...prevIds, session.destination];
+        const completedCommId = row.commissionId || session.destination;
+        if (completedCommId && !prevIds.includes(completedCommId)) {
+          ch.completedMissionIds = [...prevIds, completedCommId];
         }
         const inv = Array.isArray(ch.inventory) ? ch.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
-        for (const drop of lootRes.perMemberLoot[ch.id] ?? []) {
+        const memberDrops = lootRes.perMemberLoot[ch.id] ?? [];
+        for (const drop of memberDrops) {
           const existing = inv.find((e: { itemId?: string }) => e.itemId === drop.itemId);
           if (existing) existing.quantity = (existing.quantity ?? 1) + drop.quantity;
           else inv.push({ itemId: drop.itemId, quantity: drop.quantity });
         }
+        rewardsSummary.push({
+          characterId: ch.id,
+          name: ch.name,
+          silver: silverShare,
+          exp: gainedExp,
+          ...(expFactor < 1
+            ? { expFactor, expNote: `高於建議等級 Lv.${recLevel}，經驗衰減至 ${Math.round(expFactor * 100)}%` }
+            : {}),
+          reputation: commission.rewardReputation ?? 0,
+          loot: memberDrops.map((d) => ({
+            itemId: d.itemId,
+            name: SEEDED_ITEMS.find((it) => it.id === d.itemId)?.name ?? d.itemId,
+            quantity: d.quantity
+          }))
+        });
         ch.inventory = inv;
         await store.saveCharacter(ch);
       }
@@ -418,6 +458,13 @@ export class GameRoom {
       const votes = await store.listVotingEventsForMission(row.id);
       const report = buildCommissionReport(session, votes, result.settlementTokens);
       if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
+      if (rewardsSummary.length > 0) Object.assign(report, { rewardsSummary });
+      Object.assign(report, {
+        leaderId: party.leaderId,
+        participantIds: [...characters.values()]
+          .filter((ch) => !(ch as { isNpc?: boolean }).isNpc)
+          .map((ch) => ch.id)
+      });
       await store.saveCommissionReport({
         id: `report_${row.id}`,
         missionSessionId: row.id,

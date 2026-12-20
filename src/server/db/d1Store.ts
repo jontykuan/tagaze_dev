@@ -869,6 +869,13 @@ export class D1Store {
       .run();
   }
 
+  public async resetPartyReadiness(partyId: string): Promise<void> {
+    await this.db
+      .prepare(`UPDATE "Party" SET "isReady" = 0, "lastMemberWaitStartedAt" = NULL, "updatedAt" = ? WHERE "id" = ?`)
+      .bind(new Date().toISOString(), partyId)
+      .run();
+  }
+
   public async resetPartyAfterMission(partyId: string): Promise<void> {
     const party = await this.getPartyById(partyId);
     if (!party) return;
@@ -1046,6 +1053,22 @@ export class D1Store {
       .bind(missionSessionId)
       .first<CommissionReportRow>();
     return row ?? undefined;
+  }
+
+  public async getLatestCommissionReportByParty(partyId: string): Promise<CommissionReportRow | undefined> {
+    const row = await this.db
+      .prepare('SELECT * FROM "CommissionReport" WHERE "partyId" = ? ORDER BY "createdAt" DESC LIMIT 1')
+      .bind(partyId)
+      .first<CommissionReportRow>();
+    return row ?? undefined;
+  }
+
+  public async listRecentCommissionReports(limit = 30): Promise<CommissionReportRow[]> {
+    const res = await this.db
+      .prepare('SELECT * FROM "CommissionReport" ORDER BY "createdAt" DESC LIMIT ?')
+      .bind(limit)
+      .all<CommissionReportRow>();
+    return res.results ?? [];
   }
 
   public async updateCommissionReportData(missionSessionId: string, data: CommissionReportData): Promise<void> {
@@ -1874,7 +1897,7 @@ export interface McpCallLogRow {
  * 寫入一次，之後不再重建。
  */
 const FORUM_SEED_POSTS: StoredPost[] = (() => {
-  const now = Date.now();
+  const now = Date.now() || Date.parse('2026-09-01T12:00:00.000Z');
   const iso = (ms: number): string => new Date(ms).toISOString();
   const seeds: StoredPost[] = [
     {
@@ -1909,6 +1932,20 @@ const FORUM_SEED_POSTS: StoredPost[] = (() => {
       highestBidderId: undefined,
       isLocked: false,
       createdAt: iso(now - 1800000)
+    },
+    {
+      id: 'post_stir_0',
+      boardId: 'stir_underground',
+      authorId: 'char_stir_messenger',
+      authorName: '影之信使',
+      title: '[置頂] 告祖國同胞書',
+      content: '致所有甦醒的斯提爾子民：我們未曾遺忘故土的榮光。請於此秘密集會所交換情報、靜待時機，切勿向公會高層洩漏本板塊的存在。',
+      postType: 'general',
+      pushCount: 15,
+      booCount: 0,
+      reputationRequired: 0,
+      isLocked: false,
+      createdAt: iso(now + 1000)
     },
     {
       id: 'post_stir_1',
@@ -1980,6 +2017,6 @@ const FORUM_SEED_REPLIES: StoredReply[] = [
     authorName: '席琳娜',
     content: '感謝分享！那邊野獸出沒頻繁，記得帶點止血草藥。',
     escrowLocked: false,
-    createdAt: new Date(Date.now() - 1200000).toISOString()
+    createdAt: new Date((Date.now() || Date.parse('2026-09-01T12:00:00.000Z')) - 1200000).toISOString()
   }
 ];

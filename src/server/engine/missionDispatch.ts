@@ -103,18 +103,30 @@ export async function dispatchParty(
   if (party.status !== 'recruiting') {
     throw new Error(`Party already started or disbanded (status: ${party.status})`);
   }
-  const effectiveId = commissionId ?? party.commissionId;
+  const effectiveId =
+    commissionId ??
+    party.commissionId ??
+    (/^CM\d+$/.test(party.destination) ? party.destination : undefined);
   const commission = effectiveId ? SEEDED_COMMISSIONS.find((c) => c.id === effectiveId) : undefined;
   if (commission) {
     const settings = await store.getPartySettings(party.id);
+    const allMembersReady =
+      party.members.length > 0 &&
+      party.members.every((m) => m.isReady === true || m.readyDivisionVersion === settings.divisionVersion);
     const check = validateCommissionDispatch(party, commission, {
-      isReady: settings.isReady,
+      isReady: allMembersReady,
       requireReady: options?.requireReady ?? false
     });
     if (!check.allowed) {
-      throw new Error(check.errorCode ?? check.reason ?? 'COMMISSION_DISPATCH_REJECTED');
+      const msg = check.reason && check.errorCode ? `${check.errorCode}: ${check.reason}` : (check.errorCode ?? check.reason ?? 'COMMISSION_DISPATCH_REJECTED');
+      throw new Error(msg);
     }
   }
+  if (effectiveId) {
+    party.destination = effectiveId;
+    party.commissionId = effectiveId;
+  }
+  party.pendingInvites = [];
   party.status = 'in_mission';
   await store.saveParty(party);
   const pool = new PhaseTokenPool();
@@ -133,7 +145,7 @@ export async function dispatchParty(
   const sessionRow: MissionSessionRow = {
     id: missionId,
     partyId: party.id,
-    destination: party.destination,
+    destination: effectiveId ?? party.destination,
     commissionId: effectiveId ?? undefined,
     currentTick: 0,
     maxTicks,

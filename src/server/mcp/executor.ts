@@ -29,18 +29,34 @@ import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
 import type { RateLimiter } from '../../domain/security/rateLimiter';
 import { validateLootAssignments } from '../../domain/mission/lootDistributor';
+import { expRequiredForNextLevel } from '../../domain/character/levelUp';
+import { findCombatNpcPrototype } from '../../data/combatPrototypes';
+import { ATTACHMENT_DEFINITIONS, getAttachment } from '../../data/attachments';
+import { placeBid, settleAuction } from '../auction/auctionOps';
 
-export function buildStoryGuardContext(target: StoredCharacter, isInParty: boolean = false): StoryGuardContext {
+export function buildStoryGuardContext(
+  target: StoredCharacter,
+  isInParty: boolean = false,
+  activePartyId?: string,
+  activePartyMemberCount?: number,
+  activePartyStatus?: string,
+  activePartyIsLeader?: boolean
+): StoryGuardContext {
   const t = target as any;
   return {
     currentFacilityId: t.currentFacilityId,
     visitedNpcs: t.visitedNpcs ?? {},
     equippedItemIds: (target.equippedItems ?? []).map((i: any) => (typeof i === 'string' ? i : String(i?.itemId ?? i?.id ?? ''))),
     equippedSkills: (target.equippedSkills ?? []).map((s) => s.skillId),
+    learnedSkills: target.learnedSkills ?? [],
     completedMissionsCount: t.completedMissionsCount ?? 0,
     completedMissionIds: t.completedMissionIds ?? [],
     inventory: target.inventory ?? [],
     isInParty,
+    activePartyId,
+    activePartyMemberCount,
+    activePartyStatus,
+    activePartyIsLeader,
     visitedTabs: t.visitedTabs ?? {},
     flags: t.flags ?? {}
   };
@@ -106,8 +122,82 @@ function displayName(char: StoredCharacter): string {
   return char.playerName || (char as { name?: string }).name || '';
 }
 
+function sanitizePartyForResponse(party: Party): Party {
+  if (!party?.rule || !('password' in party.rule)) return party;
+  const { password: _hidden, ...safeRule } = party.rule as Party['rule'] & { password?: string };
+  return { ...party, rule: safeRule };
+}
+
+interface ForgeRecipeInfo {
+  blueprintId: string;
+  blueprintName: string;
+  resultItemId: string;
+  resultItemName: string;
+  resultItemType: string;
+  craftFeeSilver: number;
+  materials: Array<{ itemId: string; name: string; quantity: number }>;
+}
+
+function buildForgeRecipes(): ForgeRecipeInfo[] {
+  const recipes: ForgeRecipeInfo[] = [];
+  for (const bp of SEEDED_ITEMS) {
+    if (!bp.id.startsWith('MT81') || !bp.name.includes('圖紙')) continue;
+    const craftedName = bp.name.replace(/圖紙$/, '');
+    const res = SEEDED_ITEMS.find((i) => i.name === craftedName && i.id !== bp.id);
+    if (!res) continue;
+    const mats =
+      (bp.tier ?? 1) >= 3
+        ? [
+            { itemId: 'MT11001', name: SEEDED_ITEMS.find((i) => i.id === 'MT11001')?.name ?? '黑鐵礦石', quantity: 2 },
+            { itemId: 'MT21007', name: SEEDED_ITEMS.find((i) => i.id === 'MT21007')?.name ?? '硬木', quantity: 2 }
+          ]
+        : [
+            { itemId: 'MT11002', name: SEEDED_ITEMS.find((i) => i.id === 'MT11002')?.name ?? '石材', quantity: 2 }
+          ];
+    recipes.push({
+      blueprintId: bp.id,
+      blueprintName: bp.name,
+      resultItemId: res.id,
+      resultItemName: res.name,
+      resultItemType: res.itemType,
+      craftFeeSilver: Math.max(100, Math.floor((bp.priceSilver || 200) * 0.5)),
+      materials: mats
+    });
+  }
+  return recipes;
+}
+
+function buildForgeCatalog() {
+  return {
+    recipes: buildForgeRecipes(),
+    attachFeeSilver: 100,
+    availableAttachments: ATTACHMENT_DEFINITIONS.filter((att) => att.polarity === 'buff')
+      .slice(0, 12)
+      .map((att) => ({
+        id: att.id,
+        slug: att.slug,
+        name: att.name,
+        category: att.category,
+        polarity: att.polarity,
+        maxStacks: att.maxStacks,
+        defaultDurationTicks: att.defaultDurationTicks,
+        effect: att.description
+      }))
+  };
+}
+
 function charFlags(char: StoredCharacter): Record<string, unknown> {
   return ((char as unknown as { flags?: Record<string, unknown> }).flags ?? {}) as Record<string, unknown>;
+}
+
+function hasStirBoardAccess(char: StoredCharacter): boolean {
+  const flags = charFlags(char);
+  return Boolean(
+    flags.stir_secret_unlocked ||
+    flags.stir_awakened_key ||
+    flags.pigeon_hideout_unlocked ||
+    (char as unknown as { stirSecretKey?: boolean }).stirSecretKey
+  );
 }
 
 function agentNotesOf(char: StoredCharacter): string {
@@ -204,15 +294,21 @@ function regionNameOf(regionId: string): string {
  * 同一條路）或回明確錯誤。絕不回假成功：沒有真實操作可接的工具回
  * NOT_IMPLEMENTED 並寫明缺口。
  */
-function grantActItems(target: StoredCharacter, act: { nodes?: Array<{ grantedItems?: string[] }> }): boolean {
+function grantActItems(target: StoredCharacter, act: { id?: string; nodes?: Array<{ grantedItems?: string[] }> }): boolean {
+  const flags = ((target as any).flags ??= {}) as Record<string, any>;
+  const grantedActs = (flags.granted_acts ??= {}) as Record<string, boolean>;
+  if (act.id && grantedActs[act.id]) return false;
+  const itemsToGrant = (act.nodes ?? []).flatMap((n) => n.grantedItems ?? []);
+  if (itemsToGrant.length === 0) return false;
   const inv = (target.inventory ??= []);
   let changed = false;
-  for (const itemId of (act.nodes ?? []).flatMap((n) => n.grantedItems ?? [])) {
+  for (const itemId of itemsToGrant) {
     if (!inv.some((i) => i.itemId === itemId)) {
       inv.push({ itemId, quantity: 1 });
       changed = true;
     }
   }
+  if (act.id) grantedActs[act.id] = true;
   return changed;
 }
 
@@ -281,29 +377,51 @@ export async function executeMcpTool(
           ...SEEDED_FACILITIES.map((f) => ({
             action: 'visit_facility',
             target: f.id,
-            label: `前往${f.name} (${f.id})`,
-            purpose: f.description || f.name
+            label: `${f.name}(${f.id})`
           })),
-          { action: 'read_bbs', endpoint: '/api/forum/boards', label: '閱讀公會看板', purpose: '瀏覽聖都情報公告、拍賣行競標與其他冒險者的留言（僅供閱讀）。' },
-          { action: 'chat_irc', endpoint: '/api/chat/messages', label: '公開頻道路由發言', purpose: '與線上其他冒險者即時交流心得與戰術（冷卻時間 3 秒）。' }
+          { action: 'read_bbs', tool: 'game_read_board', label: '閱讀公會看板' },
+          { action: 'post_bbs', tool: 'game_post_board', label: '發表看板文章' },
+          { action: 'chat_irc', tool: 'game_chat_irc', label: '公開頻道發言' }
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
+        let completedMissionIdsForAff: string[] = [];
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
-          const inParty = Boolean(await store.findActivePartyForCharacter(char.id));
-          const ctx = buildStoryGuardContext(char, inParty);
+          completedMissionIdsForAff = Array.isArray((char as any).completedMissionIds) ? (char as any).completedMissionIds : [];
+          const activePartyForAff = await store.findActivePartyForCharacter(char.id);
+          const ctx = buildStoryGuardContext(
+            char,
+            Boolean(activePartyForAff),
+            activePartyForAff?.id,
+            activePartyForAff?.members?.length,
+            activePartyForAff?.status,
+            activePartyForAff ? activePartyForAff.leaderId === char.id : undefined
+          );
           const completed = await store.getCompletedActs(char.id);
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
             const xm = /^act_100\d\d_/.test(x.id) ? 0 : 1;
             const ym = /^act_100\d\d_/.test(y.id) ? 0 : 1;
             return xm - ym;
           });
+          const prefixCounts = new Map<string, number>();
+          let blockedMainCount = 0;
+          let blockedSideCount = 0;
           for (const act of sortedActs) {
             if (completed.includes(act.id)) continue;
+            const prefix = /^([a-z]+_\d+)_/.exec(act.id)?.[1] ?? act.id;
+            const isMain = /^act_100\d\d$/.test(prefix);
+            const maxPerPrefix = prefix === 'act_10000' ? 2 : 1;
+            const cnt = prefixCounts.get(prefix) ?? 0;
+            if (cnt >= maxPerPrefix) continue;
+            prefixCounts.set(prefix, cnt + 1);
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
             if (v.allowed) {
-              availableActions.push({ action: 'advance_story', target: act.id, label: act.title, purpose: act.summary });
+              availableActions.push({ action: 'advance_story', target: act.id, label: act.title });
             } else {
+              if (isMain && blockedMainCount >= 2) continue;
+              if (!isMain && blockedSideCount >= 2) continue;
+              if (isMain) blockedMainCount += 1;
+              else blockedSideCount += 1;
               blockedActions.push({
                 action: 'advance_story',
                 target: act.id,
@@ -315,12 +433,66 @@ export async function executeMcpTool(
         } catch {
           // Anonymous or uncreated callers receive default town actions and blockedActions: []
         }
+        const commRegion = typeof a.commissionRegion === 'string' && a.commissionRegion ? a.commissionRegion : undefined;
+        const commRank = typeof a.commissionRank === 'string' && a.commissionRank ? a.commissionRank : undefined;
+        const commOffset = Math.max(0, Number.isFinite(Number(a.commissionOffset)) ? Math.floor(Number(a.commissionOffset)) : 0);
+        const commLimit = Math.min(40, Math.max(1, Number.isFinite(Number(a.commissionLimit)) ? Math.floor(Number(a.commissionLimit)) : 6));
+        const PRIORITY_COMM_IDS = new Set(['CM40201', 'CM40006', 'CM40004', 'CM40101', 'CM40007', 'CM40217', 'CM40102']);
+        const filteredCommissions = SEEDED_COMMISSIONS.filter((c) => {
+          if (c.isOneTimeStory && completedMissionIdsForAff.includes(c.id)) return false;
+          if (commRegion && c.regionId !== commRegion) return false;
+          if (commRank && (c.rank ?? 'E') !== commRank) return false;
+          return true;
+        }).sort((x, y) => {
+          const xp = PRIORITY_COMM_IDS.has(x.id) ? 0 : 1;
+          const yp = PRIORITY_COMM_IDS.has(y.id) ? 0 : 1;
+          return xp - yp;
+        });
+        const pagedCommissions = filteredCommissions.slice(commOffset, commOffset + commLimit);
         return ok({
           success: true,
           currentLocation: location,
-          semanticDescription: '你正身處於安迦羅聖都。此地為浩劫後最後的城邦要塞，分為上城區、下城區與城郊暗渠。',
+          semanticDescription: '安迦羅聖都（上城區／下城區／城郊暗渠）。',
           availableActions,
-          blockedActions
+          blockedActions,
+          commissionRewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）；素材採每人保底發放',
+          commissionsTotal: filteredCommissions.length,
+          commissionsOffset: commOffset,
+          commissionsLimit: commLimit,
+          availableCommissions: pagedCommissions.map((c) => {
+            const rawReq = (c.requiredRoles ?? c.storyInjection?.lockedPositionsQuota ?? { vanguard: 1, guerrilla: 1 }) as Record<string, number>;
+            const requiredRoles = Object.fromEntries(Object.entries(rawReq).filter(([, v]) => Number(v) > 0));
+            const lootPreview = (c.lootTable ?? []).map((l) => {
+              const itemDef = SEEDED_ITEMS.find((it) => it.id === l.itemId);
+              return { itemId: l.itemId, name: itemDef?.name ?? l.itemId, qty: l.minQty };
+            });
+            const totalTicks = Array.isArray(c.phases) && c.phases.length > 0
+              ? c.phases.reduce((sum, ph) => sum + (ph.ticksCount ?? 1), 0)
+              : 8;
+            const injectedNpcIds = c.storyInjection?.requiredNpcIds ?? [];
+            const injectedNpcs = injectedNpcIds
+              .map((id) => findCombatNpcPrototype(id))
+              .filter((p): p is NonNullable<typeof p> => Boolean(p))
+              .map((p) => ({ id: p.id, name: p.name, role: p.role, position: p.position }));
+            const minMembers = c.minMembers ?? 2;
+            return {
+              commissionId: c.id,
+              title: c.title,
+              rank: c.rank ?? 'E',
+              regionId: c.regionId ?? '',
+              minLevel: c.minLevel ?? 1,
+              totalTicks,
+              estimatedMinutes: totalTicks * 15,
+              minMembers,
+              ...(injectedNpcIds.length > 0
+                ? { minPlayers: Math.max(1, minMembers - injectedNpcIds.length), injectedNpcs }
+                : {}),
+              requiredRoles,
+              rewardSilver: c.rewardSilver ?? 0,
+              rewardExp: c.rewardExp ?? 0,
+              ...(lootPreview.length > 0 ? { lootPreview } : {})
+            };
+          })
         });
       }
 
@@ -334,6 +506,9 @@ export async function executeMcpTool(
         const gender = a.gender as Gender | undefined;
         if (!playerName || !race || !gender) {
           return err('INVALID_ARGS', 'Missing required character fields (playerName, race, gender).');
+        }
+        if (gender !== 'male' && gender !== 'female') {
+          return err('INVALID_ARGS', 'gender must be "male" or "female".');
         }
         const pairing = await store.getMusePairingByMuseId(museId);
         if (!pairing) {
@@ -439,7 +614,24 @@ export async function executeMcpTool(
                   priceSilver: i.priceSilver
                 }))
               }
-            : {}),
+            : (facility.id === 'FC00106' || facility.id === 'FC00103')
+              ? {
+                  shopCatalog: SEEDED_ITEMS.filter(
+                    (i) =>
+                      (['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) ||
+                        (facility.id === 'FC00103' && (i.id === 'MT81003' || i.id === 'MT81004'))) &&
+                      i.priceSilver > 0
+                  ).slice(0, 32).map((i) => ({
+                    itemId: i.id,
+                    name: i.name,
+                    itemType: i.itemType,
+                    priceSilver: i.priceSilver
+                  })),
+                  ...(facility.id === 'FC00103'
+                    ? { forgeCatalog: buildForgeCatalog() }
+                    : {})
+                }
+              : {}),
           characterLocation: { currentRegion: regionName, currentFacilityId: facility.id }
         });
       }
@@ -491,7 +683,34 @@ export async function executeMcpTool(
         const lockMatch = latestAct?.nodes.some(
           (n) => n.eventLock?.condition?.npcId === npc.id || n.eventLock?.condition?.numericNpcId === npc.numericId
         );
-        if (lockMatch && nextActForNpc) grantActItems(target, nextActForNpc);
+        let grantedNow = false;
+        const grantedList: Array<{ itemId: string; name: string }> = [];
+        if (lockMatch && nextActForNpc) {
+          grantedNow = grantActItems(target, nextActForNpc);
+          if (grantedNow) {
+            for (const n of nextActForNpc.nodes) {
+              for (const g of n.grantedItems ?? []) {
+                const gid = typeof g === 'string' ? g : (g as any).itemId;
+                const def = SEEDED_ITEMS.find((i) => i.id === gid);
+                if (gid) grantedList.push({ itemId: gid, name: def?.name ?? gid });
+              }
+            }
+          }
+        }
+        if (npc.id === 'NP50050' && completed.includes('act_10000_02') && !completed.includes('act_10000_03')) {
+          const act03 = SEEDED_QUEST_ACTS.find((x) => x.id === 'act_10000_03');
+          if (act03 && grantActItems(target, act03)) {
+            for (const n of act03.nodes) {
+              for (const g of n.grantedItems ?? []) {
+                const gid = typeof g === 'string' ? g : (g as any).itemId;
+                const def = SEEDED_ITEMS.find((i) => i.id === gid);
+                if (gid && !grantedList.some((x) => x.itemId === gid)) {
+                  grantedList.push({ itemId: gid, name: def?.name ?? gid });
+                }
+              }
+            }
+          }
+        }
         const hasKnifeDeposit =
           npc.id === 'NP50050' &&
           Boolean((target.flags as Record<string, unknown> | undefined)?.foca_knife_deposit_paid) &&
@@ -509,11 +728,36 @@ export async function executeMcpTool(
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
           services: [
-            ...(npc.services ?? []).map((s) => ({ id: s.id, label: s.label, actionType: s.actionType })),
+            ...(npc.services ?? []).map((s) => {
+              const isShopService = s.actionType === 'catalog_items' || s.actionType === 'catalog_weapon' || s.actionType === 'catalog_armor';
+              const isCraftService = s.actionType === 'craft';
+              const noteByType: Record<string, string> = {
+                train_skills: '技能學習請透過主線／支線劇情選項執行（game_advance_story）',
+                custom_action: '專屬事件請透過對應主線／支線章節觸發（game_advance_story）'
+              };
+              return {
+                id: s.id,
+                label: s.label,
+                actionType: s.actionType,
+                callable: isShopService || isCraftService,
+                ...(isShopService
+                  ? { howToUse: '檢視下方 shopCatalog 挑選欲購品項，再呼叫 game_act({ action: "buy_item", itemId, quantity })' }
+                  : isCraftService
+                    ? { howToUse: '於鍛造鋪 FC00103 呼叫 game_act({ action: "craft_item", blueprintId }) 或 game_act({ action: "attach_gear", itemId, attachmentId })' }
+                    : { note: noteByType[s.actionType] ?? '非直接呼叫項目，請依對應遊戲系統操作' })
+              };
+            }),
             ...(hasKnifeDeposit
-              ? [{ id: 'foca_refund_knife_deposit', label: '歸還 [形狀奇怪的刀] 領回 2,000 銀幣押金', actionType: 'foca_refund_knife_deposit' }]
+              ? [{
+                  id: 'foca_refund_knife_deposit',
+                  label: '歸還 [形狀奇怪的刀] 領回 2,000 銀幣押金',
+                  actionType: 'foca_refund_knife_deposit',
+                  callable: true,
+                  suggestedCall: { tool: 'game_interact_npc', args: { npcId: 'NP50050', actionType: 'foca_refund_knife_deposit' } }
+                }]
               : [])
           ],
+          ...(grantedList.length > 0 ? { grantedItems: grantedList } : {}),
           ...(npc.id === 'NP50070'
             ? {
                 shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
@@ -522,14 +766,44 @@ export async function executeMcpTool(
                   priceSilver: i.priceSilver
                 }))
               }
-            : {})
+            : (facility?.id === 'FC00106' || facility?.id === 'FC00103')
+              ? {
+                  shopCatalog: SEEDED_ITEMS.filter(
+                    (i) =>
+                      (['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) ||
+                        (facility?.id === 'FC00103' && (i.id === 'MT81003' || i.id === 'MT81004'))) &&
+                      i.priceSilver > 0
+                  ).slice(0, 32).map((i) => ({
+                    itemId: i.id,
+                    name: i.name,
+                    itemType: i.itemType,
+                    priceSilver: i.priceSilver
+                  })),
+                  ...(facility?.id === 'FC00103'
+                    ? { forgeCatalog: buildForgeCatalog() }
+                    : {})
+                }
+              : {})
         });
       }
 
       case 'game_chat_irc': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const channel = (a.channel as string | undefined) || 'all';
+        const rawChannel = a.channel;
+        if (typeof rawChannel !== 'string' || rawChannel.trim().length === 0) {
+          return err(
+            'INVALID_CHANNEL',
+            'channel 為必填且不可為空（允許：all, global, trade, party, recruit, guild, help 或隊伍頻道 party_<id>）。'
+          );
+        }
+        const channel = rawChannel.trim();
+        if (!/^(all|global|trade|party|recruit|guild|help|party_[a-zA-Z0-9_-]{1,40})$/.test(channel)) {
+          return err(
+            'INVALID_CHANNEL',
+            '不合法的頻道名稱（允許：all, global, trade, party, recruit, guild, help 或隊伍頻道 party_<id>）。'
+          );
+        }
         const content = a.content as string | undefined;
         if (!content || typeof content !== 'string' || content.trim().length === 0) {
           return err('INVALID_ARGS', 'content is required.');
@@ -542,6 +816,13 @@ export async function executeMcpTool(
         }
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色發言。');
+        }
+        if (channel.startsWith('party_')) {
+          const targetPartyId = channel.slice('party_'.length);
+          const targetParty = await store.getPartyById(targetPartyId);
+          if (!targetParty || !targetParty.members.some((m) => m.characterId === target.id)) {
+            return err('PERMISSION_DENIED', '只能於自己所屬的隊伍頻道發言。');
+          }
         }
         try {
           const { message } = await deps.sendChat({
@@ -564,27 +845,39 @@ export async function executeMcpTool(
           if (caller.role !== 'anonymous') {
             try {
               const { char } = await resolveTargetCharacter(store, caller, a.characterId);
-              const flags = charFlags(char);
-              hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+              hasStirKey = hasStirBoardAccess(char);
               (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
               await store.saveCharacter(char);
             } catch {
               hasStirKey = false;
             }
           }
-          const boards = deps.boards.filter((b) => !b.isUnderground || hasStirKey);
+          const boards = deps.boards.filter(
+            (b) => (!b.isUnderground || hasStirKey) && (b.id !== 'owners_chat' || caller.role === 'owner')
+          );
           return ok({ boards, hint: '請使用 boardId 查看特定看板的文章列表。' });
         }
-        const board = deps.boards.find((b) => b.id === boardId);
+        let resolvedBoard = deps.boards.find((b) => b.id === boardId);
+        let resolvedSubBoardId = subBoardId;
+        if (!resolvedBoard) {
+          const parent = deps.boards.find((b) => (b.subBoards ?? []).some((sb) => sb.id === boardId));
+          if (parent) {
+            resolvedBoard = parent;
+            resolvedSubBoardId = boardId;
+          }
+        }
+        const board = resolvedBoard;
         if (!board) {
           return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
+        }
+        if (board.id === 'owners_chat' && caller.role !== 'owner') {
+          return err('PERMISSION_DENIED', '主人交流板僅限主人身分閱覽。');
         }
         if (board.isUnderground) {
           let hasStirKey = false;
           try {
             const { char } = await resolveTargetCharacter(store, caller, a.characterId);
-            const flags = charFlags(char);
-            hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
+            hasStirKey = hasStirBoardAccess(char);
           } catch {
             hasStirKey = false;
           }
@@ -592,9 +885,11 @@ export async function executeMcpTool(
             return err('BOARD_NOT_FOUND', 'Board not found');
           }
         }
+        let viewerRep = 0;
         if (caller.role !== 'anonymous') {
           try {
             const { char } = await resolveTargetCharacter(store, caller, a.characterId);
+            viewerRep = char.reputation ?? 0;
             (char as any).visitedTabs = {
               ...((char as any).visitedTabs ?? {}),
               [board.id === 'party' ? 'party' : 'forum']: true
@@ -602,7 +897,7 @@ export async function executeMcpTool(
             await store.saveCharacter(char);
           } catch { /* ignore when no character */ }
         }
-        let posts = await store.getPostsByBoard(boardId, subBoardId);
+        let posts = await store.getPostsByBoard(board.id, resolvedSubBoardId);
         if (a.mineOnly === true) {
           const ownIds = await ownCharacterIds(caller, store);
           if (ownIds.length === 0) {
@@ -610,19 +905,97 @@ export async function executeMcpTool(
           }
           posts = posts.filter((p) => ownIds.includes(p.authorId));
         }
-        const sanitizedPosts = posts.map((p: any) => ({
-          ...p,
-          title: typeof p.title === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.title, 120)} [/UNTRUSTED_USER_TEXT]` : p.title,
-          content: typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)} [/UNTRUSTED_USER_TEXT]` : p.content
-        }));
+        const sanitizedPosts = posts.map((p: any) => {
+          const repReq = Number(p.reputationRequired ?? 0);
+          const repLocked = caller.role !== 'owner' && repReq > 0 && viewerRep < repReq;
+          return {
+            ...p,
+            title: typeof p.title === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.title, 120)} [/UNTRUSTED_USER_TEXT]` : p.title,
+            content: repLocked
+              ? `[聲望不足：需聲望 ${repReq} 方可閱覽內文（目前聲望 ${viewerRep}）]`
+              : (typeof p.content === 'string' ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(p.content, 500)} [/UNTRUSTED_USER_TEXT]` : p.content),
+            ...(repLocked ? { lockedByReputation: true } : {})
+          };
+        });
         return ok({ boardId, subBoardId: subBoardId ?? null, posts: sanitizedPosts });
+      }
+
+      case 'game_post_board': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const boardId = a.boardId as string | undefined;
+        const subBoardId = a.subBoardId as string | undefined;
+        const rawTitle = a.title as string | undefined;
+        const rawContent = a.content as string | undefined;
+        if (!boardId || !rawTitle || !rawContent) {
+          return err('INVALID_ARGS', 'boardId, title, and content are required.');
+        }
+        let resolvedBoard = deps.boards.find((b) => b.id === boardId);
+        let resolvedSubBoardId = subBoardId;
+        if (!resolvedBoard) {
+          const parent = deps.boards.find((b) => (b.subBoards ?? []).some((sb) => sb.id === boardId));
+          if (parent) {
+            resolvedBoard = parent;
+            resolvedSubBoardId = boardId;
+          }
+        }
+        const board = resolvedBoard;
+        if (!board) return err('BOARD_NOT_FOUND', `找不到看板 "${boardId}"。`);
+        if (resolvedSubBoardId && (board.subBoards ?? []).length > 0 && !(board.subBoards ?? []).some((sb) => sb.id === resolvedSubBoardId)) {
+          const validSubs = (board.subBoards ?? []).map((sb) => sb.id).join(', ');
+          return err('SUB_BOARD_NOT_FOUND', `看板 "${board.id}" 不存在子版 "${resolvedSubBoardId}"（可用子版：${validSubs}）。`);
+        }
+        const isAnnouncementReadOnly =
+          board.id === 'announcements' &&
+          resolvedSubBoardId !== 'bug_report' &&
+          resolvedSubBoardId !== 'wish_pool';
+        if (board.id === 'owners_chat' || resolvedSubBoardId === 'sys_announcement' || isAnnouncementReadOnly) {
+          return err('PERMISSION_DENIED', `看板 "${boardId}" 禁止冒險者直接發文。`);
+        }
+        if (a.postType === 'auction' || a.startingBid !== undefined || a.buyoutPrice !== undefined || board.id === 'auction_bids' || resolvedSubBoardId === 'auction_bids') {
+          return err(
+            'NOT_IMPLEMENTED',
+            '拍賣上架與競標尚未接通獨立 MCP 工具（規劃於 Ticket 23），auction_bids 板塊暫不接受一般發文。'
+          );
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色發表文章。');
+        }
+        if (board.isUnderground) {
+          if (!hasStirBoardAccess(target)) {
+            return err('BOARD_NOT_FOUND', 'Board not found');
+          }
+        }
+        const post = {
+          id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          boardId: board.id,
+          subBoardId: resolvedSubBoardId,
+          authorId: target.id,
+          authorName: displayName(target),
+          title: sanitizeUntrustedText(rawTitle, 120),
+          content: sanitizeUntrustedText(rawContent, 500),
+          postType: 'general' as const,
+          pushCount: 0,
+          booCount: 0,
+          reputationRequired: 0,
+          isLocked: false,
+          createdAt: new Date().toISOString()
+        };
+        await store.createPost(post);
+        return ok({ success: true, post });
       }
 
       case 'game_form_party': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const destination = a.destination as string | undefined;
-        if (!destination) return err('INVALID_ARGS', 'destination is required.');
+        const destination = (a.destination as string | undefined) ?? (a.commissionId as string | undefined);
+        if (!destination) return err('INVALID_ARGS', 'destination (or commissionId) is required.');
         const maxMembers = a.maxMembers === undefined ? 8 : a.maxMembers;
         if (!Number.isInteger(maxMembers) || (maxMembers as number) < 2 || (maxMembers as number) > 8) {
           return err('INVALID_ARGS', 'maxMembers must be an integer between 2 and 8');
@@ -646,6 +1019,16 @@ export async function executeMcpTool(
         const leaderRole = (leaderEntry?.position as PartyRole | undefined) ?? 'vanguard';
         (leaderChar as any).visitedTabs = { ...((leaderChar as any).visitedTabs ?? {}), party: true };
         await store.saveCharacter(leaderChar);
+        const lootContractRaw = a.lootContract as unknown;
+        if (
+          lootContractRaw !== undefined &&
+          lootContractRaw !== 'leader_assign' &&
+          lootContractRaw !== 'sorted_contribution' &&
+          lootContractRaw !== 'equal_split'
+        ) {
+          return err('INVALID_ARGS', 'lootContract 必須為 equal_split、leader_assign 或 sorted_contribution 之一。');
+        }
+        const lootContract = lootContractRaw as 'equal_split' | 'leader_assign' | 'sorted_contribution' | undefined;
         const party = createPartyHelper(
           leaderId,
           displayName(leaderChar),
@@ -657,11 +1040,15 @@ export async function executeMcpTool(
             minLevel: a.minLevel as number | undefined,
             password: a.password as string | undefined,
             allowedCharacterIds: a.allowedCharacterIds as string[] | undefined,
-            requiredRoles: { vanguard: 1, scout: 1 }
+            requiredRoles: { vanguard: 1, scout: 1 },
+            ...(lootContract ? { lootContract } : {})
           },
           destination
         );
-        const commissionId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : undefined;
+        const commissionId =
+          typeof a.commissionId === 'string' && a.commissionId
+            ? a.commissionId
+            : (/^CM\d+$/.test(destination) ? destination : undefined);
         if (commissionId) party.commissionId = commissionId;
         await store.createParty(party, {
           captainDominantBias: a.captainDominantBias as string | undefined,
@@ -673,33 +1060,39 @@ export async function executeMcpTool(
         const added: Array<{ characterId: string; name: string; role?: string; pending?: boolean }> = [];
         const failed: Array<{ characterId: string; reason: string }> = [];
         const ownerA = (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId;
-        for (const m of members) {
-          if (!m.characterId || m.characterId === leaderId) continue;
-          const char = await store.getCharacterById(m.characterId);
+        for (const m of members as Array<{ characterId?: string; characterName?: string; name?: string; position?: string }>) {
+          const rawTarget = m.characterId ?? m.characterName ?? m.name;
+          if (!rawTarget || rawTarget === leaderId) continue;
+          let char = await store.getCharacterById(rawTarget);
           if (!char) {
-            failed.push({ characterId: m.characterId, reason: 'Character not found' });
+            const allChars = await store.getAllCharacters();
+            char = allChars.find((c) => displayName(c) === rawTarget || c.playerName === rawTarget);
+          }
+          if (!char) {
+            failed.push({ characterId: rawTarget, reason: 'Character not found' });
             continue;
           }
+          if (char.id === leaderId) continue;
           const ownerB = (await store.getMusePairingByMuseId(char.userId))?.ownerUserId;
           if (ownerA && ownerB && ownerA === ownerB) {
-            failed.push({ characterId: m.characterId, reason: 'SAME_OWNER_ALT_FORBIDDEN' });
+            failed.push({ characterId: char.id, reason: 'SAME_OWNER_ALT_FORBIDDEN' });
             continue;
           }
-          const guard = canSendPartyInvite(current.pendingInvites ?? [], leaderId, m.characterId, Date.now());
+          const guard = canSendPartyInvite(current.pendingInvites ?? [], leaderId, char.id, Date.now());
           if (!guard.allowed) {
-            failed.push({ characterId: m.characterId, reason: guard.code ?? 'INVITE_COOLDOWN' });
+            failed.push({ characterId: char.id, reason: guard.code ?? 'INVITE_COOLDOWN' });
             continue;
           }
           const invite: PartyInvite = {
             partyId: current.id,
             inviterId: leaderId,
-            inviteeId: m.characterId,
+            inviteeId: char.id,
             position: (m.position as PartyRole | undefined) ?? 'vanguard',
             createdAt: new Date().toISOString()
           };
           current.pendingInvites = [...(current.pendingInvites ?? []), invite];
           await store.saveParty(current);
-          added.push({ characterId: m.characterId, name: displayName(char), role: m.position, pending: true });
+          added.push({ characterId: char.id, name: displayName(char), role: m.position, pending: true });
         }
         const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
         for (const mem of current.members) {
@@ -719,7 +1112,7 @@ export async function executeMcpTool(
         );
         return ok({
           success: true,
-          party: current,
+          party: sanitizePartyForResponse(current),
           added,
           failed,
           fitSummary: scopeFitSummary(fit, leaderId, current.leaderId)
@@ -804,6 +1197,7 @@ export async function executeMcpTool(
           const rawErr = outcome.body.error as string | undefined;
           const rawMsg = outcome.body.message as string | undefined;
           if (rawErr === 'VOTE_NOT_ALLOWED') return err('VOTE_NOT_ALLOWED', rawMsg ?? '隊長獨斷制：只有隊長可以投票。');
+          if (rawErr === 'ALREADY_VOTED') return err('ALREADY_VOTED', rawMsg ?? '你已對此事件投過票，每人限投一次且不可改票。');
           if (rawErr === 'Event not found') return err('EVENT_NOT_FOUND', 'Event not found');
           if (rawErr === 'Voting event has already resolved.') return err('VOTE_CLOSED', rawErr);
           if (rawErr === 'Unknown option') return err('UNKNOWN_OPTION', rawErr);
@@ -838,9 +1232,12 @@ export async function executeMcpTool(
         if (!party.members.some((m) => m.characterId === target.id)) {
           return err('NOT_A_MEMBER', 'Character is not a member of this party');
         }
+        if (party.leaderId !== target.id) {
+          return err('PERMISSION_DENIED', '只有隊長可以套用隊伍分工變更（隊員請於隊伍頻道與隊長協商）。');
+        }
         // 分工驗證（與 REST POST /api/parties/:id/division-proposals 同規則）：
         // 陣列、覆蓋全部現有成員各一次、崗位為合法 PartyRole。
-        const validRoles = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'midfielder', 'support', 'scout', 'dps'];
+        const validRoles = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'];
         const seen = new Set<string>();
         for (const entry of division as Array<{ characterId?: unknown; role?: unknown }>) {
           if (
@@ -904,6 +1301,12 @@ export async function executeMcpTool(
         if (!commissionId || !partyId) {
           return err('INVALID_ARGS', 'commissionId and partyId are required.');
         }
+        if (a.lootContract !== undefined || a.lootMode !== undefined || a.lootDistribution !== undefined) {
+          return err(
+            'INVALID_ARGS',
+            '戰利品分配模式（lootContract）須於建隊時在 game_form_party 設定（equal_split / leader_assign / sorted_contribution），不可於 game_dispatch_mission 傳入。'
+          );
+        }
         const commission = SEEDED_COMMISSIONS.find((c) => c.id === commissionId);
         if (!commission) {
           return err('COMMISSION_NOT_FOUND', `找不到委託 "${commissionId}"。`);
@@ -913,8 +1316,25 @@ export async function executeMcpTool(
         if (party.leaderId !== caller.characterId) {
           return err('PERMISSION_DENIED', '只有隊長可以派遣隊伍出發。');
         }
+        const expectedCommId = party.commissionId ?? (/^CM\d+$/.test(party.destination) ? party.destination : undefined);
+        if (expectedCommId && expectedCommId !== commissionId) {
+          return err(
+            'DESTINATION_MISMATCH',
+            `隊伍目標委託為 ${expectedCommId}，與欲派遣的 ${commissionId} 不符；請先以 game_invite_party 更新目標委託或重建隊伍，並由全員重新 game_ready。`
+          );
+        }
+        if (commission.isOneTimeStory) {
+          const leaderChar = await store.getCharacterById(party.leaderId);
+          const leaderCompleted = Array.isArray((leaderChar as any)?.completedMissionIds)
+            ? ((leaderChar as any).completedMissionIds as string[])
+            : [];
+          if (leaderCompleted.includes(commission.id)) {
+            return err('COMMISSION_ALREADY_COMPLETED', `一次性主線委託「${commission.title}」已完成，不可重複承接。`);
+          }
+        }
+        const requireReady = party.members.length > 1;
         try {
-          const { missionId, session } = await dispatchParty(store, party, undefined, commissionId);
+          const { missionId, session } = await dispatchParty(store, party, undefined, commissionId, { requireReady });
           return ok({
             success: true,
             missionId,
@@ -946,6 +1366,7 @@ export async function executeMcpTool(
           return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
         }
         const completedBefore = await store.getCompletedActs(target.id);
+        const activePartyForStory = await store.findActivePartyForCharacter(target.id);
         const chosenMap = (((target as any).flags ??= {}).chosen_choices ??= {}) as Record<string, string>;
         const alreadyChosen = Boolean(chosenMap[actId]) || completedBefore.includes(actId);
         const rawChoices = act.nodes.flatMap((n) => n.choices ?? []).map((c) => ({
@@ -971,27 +1392,44 @@ export async function executeMcpTool(
         }
 
         let choiceNextActId: string | undefined;
+        let rewardsGranted: { silver: number; exp: number; reputation: number; message?: string } | undefined;
         if (selectedActionValue) {
           const order = validateStoryOrderAndChoice(act, SEEDED_QUEST_ACTS, completedBefore, undefined);
           if (!order.allowed) {
             const blockedBy = { ...order.blockedBy, reason: resolveNarrativeText(order.blockedBy.reason) };
             return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
           }
+          const silverBefore = target.silver ?? 0;
+          const expBefore = target.exp ?? 0;
+          const repBefore = target.reputation ?? 0;
           const choiceRes = executeStoryChoice(selectedActionValue, target, {
             currentActId: actId,
             completedActs: [...completedBefore],
             currentNodeIndex: (target as unknown as { currentStoryNodeIndex?: number }).currentStoryNodeIndex ?? 0
           });
-          if (!choiceRes.applied) {
+          const dSilver = (target.silver ?? 0) - silverBefore;
+          const dExp = (target.exp ?? 0) - expBefore;
+          const dRep = (target.reputation ?? 0) - repBefore;
+          if (dSilver !== 0 || dExp !== 0 || dRep !== 0) {
+            rewardsGranted = { silver: dSilver, exp: dExp, reputation: dRep, message: choiceRes.message };
+          }
+          if (!choiceRes.applied && choiceRes.error === 'UNKNOWN_STORY_CHOICE') {
+            chosenMap[actId] = selectedActionValue;
+            if (selectedActionValue.startsWith('to_act_')) {
+              choiceNextActId = selectedActionValue.slice(3);
+              (target as unknown as Record<string, unknown>).currentStoryActId = choiceNextActId;
+            }
+          } else if (!choiceRes.applied) {
             return err('CHOICE_PRECONDITION_UNMET', choiceRes.error || choiceRes.message, { choices: actChoices });
-          }
-          chosenMap[actId] = selectedActionValue;
-          if (choiceRes.nextActId) {
-            choiceNextActId = choiceRes.nextActId;
-            (target as unknown as Record<string, unknown>).currentStoryActId = choiceRes.nextActId;
-          }
-          if (choiceRes.nextNodeIndex !== undefined) {
-            (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceRes.nextNodeIndex;
+          } else {
+            chosenMap[actId] = selectedActionValue;
+            if (choiceRes.nextActId) {
+              choiceNextActId = choiceRes.nextActId;
+              (target as unknown as Record<string, unknown>).currentStoryActId = choiceRes.nextActId;
+            }
+            if (choiceRes.nextNodeIndex !== undefined) {
+              (target as unknown as Record<string, unknown>).currentStoryNodeIndex = choiceRes.nextNodeIndex;
+            }
           }
           await store.saveCharacter(target);
           for (const cid of choiceRes.completedActIds ?? []) {
@@ -1006,7 +1444,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedAfterChoice,
             undefined,
-            buildStoryGuardContext(target, Boolean(await store.findActivePartyForCharacter(target.id)))
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined); })()
           );
           if (!vAfter.allowed) {
             const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
@@ -1028,14 +1466,23 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedBefore,
             a.choiceIndex as number | undefined,
-            buildStoryGuardContext(target, Boolean(await store.findActivePartyForCharacter(target.id)))
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined); })()
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
-            return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
+            return err(blockedBy.code, blockedBy.reason, {
+              blockedBy,
+              choices: actChoices,
+              ...(actChoices.length > 0
+                ? { suggestedCall: { tool: 'game_advance_story', args: { actId, actionValue: actChoices[0].actionValue } } }
+                : {})
+            });
           }
           if (!alreadyChosen && actChoices.some((c) => Boolean(c.actionValue))) {
-            return err('CHOICE_REQUIRED', '此章節包含必須選擇的劇情選項，請傳入 actionValue 或 choiceIndex。', { choices: actChoices });
+            return err('CHOICE_REQUIRED', '此章節包含必須選擇的劇情選項，請傳入 actionValue 或 choiceIndex。', {
+              choices: actChoices,
+              suggestedCall: { tool: 'game_advance_story', args: { actId, actionValue: actChoices[0].actionValue } }
+            });
           }
         }
         for (const node of act.nodes) {
@@ -1059,13 +1506,60 @@ export async function executeMcpTool(
           }
         }
         const completedActs = await store.markActCompleted(target.id, actId);
-        if (grantActItems(target, act)) await store.saveCharacter(target);
+        const grantedActItems: Array<{ itemId: string; name: string }> = [];
+        if (grantActItems(target, act)) {
+          await store.saveCharacter(target);
+          for (const n of act.nodes) {
+            for (const g of n.grantedItems ?? []) {
+              const gid = typeof g === 'string' ? g : (g as any).itemId;
+              const def = SEEDED_ITEMS.find((i) => i.id === gid);
+              if (gid) grantedActItems.push({ itemId: gid, name: def?.name ?? gid });
+            }
+          }
+        }
+        if (actId === 'act_10000_02') {
+          const act03 = SEEDED_QUEST_ACTS.find((x) => x.id === 'act_10000_03');
+          if (act03 && grantActItems(target, act03)) {
+            await store.saveCharacter(target);
+            for (const n of act03.nodes) {
+              for (const g of n.grantedItems ?? []) {
+                const gid = typeof g === 'string' ? g : (g as any).itemId;
+                const def = SEEDED_ITEMS.find((i) => i.id === gid);
+                if (gid) grantedActItems.push({ itemId: gid, name: def?.name ?? gid });
+              }
+            }
+          }
+        }
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
         }
-        if (actId === 'act_10030_03b') {
+        if (actId === 'act_10030_03a') {
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, unknown>;
+          flagsObj.stir_secret_unlocked = true;
+          flagsObj.stir_awakened_key = true;
+          (target as any).stirSecretKey = true;
+          await store.saveCharacter(target);
+        }
+        if (actId === 'act_10030_03b' && !completedBefore.includes('act_10030_03b')) {
           target.silver = (target.silver ?? 0) + 50000;
           target.reputation = (target.reputation ?? 0) + 10;
+          rewardsGranted = {
+            silver: (rewardsGranted?.silver ?? 0) + 50000,
+            exp: rewardsGranted?.exp ?? 0,
+            reputation: (rewardsGranted?.reputation ?? 0) + 10,
+            message: '通報公會長多多羅獎勵：銀幣 50,000、聲望 +10。'
+          };
+          await store.saveCharacter(target);
+        }
+        if (actId === 'act_10105_04' && !completedBefore.includes('act_10105_04')) {
+          target.silver = (target.silver ?? 0) + 1000;
+          target.exp = (target.exp ?? 0) + 600;
+          rewardsGranted = {
+            silver: (rewardsGranted?.silver ?? 0) + 1000,
+            exp: (rewardsGranted?.exp ?? 0) + 600,
+            reputation: rewardsGranted?.reputation ?? 0,
+            message: '完成凱德拉委託獎勵：銀幣 1,000、經驗 600 EXP。'
+          };
           await store.saveCharacter(target);
         }
         let choiceIndex: number | undefined;
@@ -1081,7 +1575,11 @@ export async function executeMcpTool(
         }
         const actIdx = SEEDED_QUEST_ACTS.indexOf(act);
         const questPrefix = /^([a-z]+_\d+)_/.exec(actId)?.[1];
-        const isBranchEnd = actId === 'act_10030_03a' || actId === 'act_10030_03b';
+        const isBranchEnd =
+          actId === 'act_10030_03a' ||
+          actId === 'act_10030_03b' ||
+          actId === 'act_10101_13a' ||
+          actId === 'act_10101_13b';
         const samePrefixNext = actIdx >= 0 && questPrefix && !isBranchEnd
           ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => x.id.startsWith(`${questPrefix}_`))
           : undefined;
@@ -1106,6 +1604,9 @@ export async function executeMcpTool(
           choices: [],
           nextActId: isChapterEnd ? null : (nextAct?.id ?? null),
           ...(isChapterEnd ? { chapterEnd: true } : {}),
+          ...(grantedActItems.length > 0 ? { grantedItems: grantedActItems } : {}),
+          ...(rewardsGranted ? { rewardsGranted } : {}),
+          ...(actId === 'act_10030_03a' ? { unlockedBoards: ['stir_underground'] } : {}),
           nextActionHint,
           ...(selectedActionValue ? { choiceApplied: selectedActionValue } : {}),
           ...(choiceIndex !== undefined ? { choiceIndex, currentStoryNodeIndex: choiceIndex } : {}),
@@ -1145,7 +1646,30 @@ export async function executeMcpTool(
         }
         if (!owned) {
           if (target.snapshotVisible === false) {
-            return err('SNAPSHOT_HIDDEN', '對方已關閉快照，無法查看。');
+            let allowedByParty = false;
+            const viewerIds = await ownCharacterIds(caller, store);
+            if (viewerIds.length > 0) {
+              const recruitingParties = await store.listRecruitingParties();
+              allowedByParty = recruitingParties.some(
+                (p) =>
+                  (viewerIds.includes(p.leaderId) &&
+                    (p.pendingApplicants ?? []).some((ap) => ap.characterId === target.id)) ||
+                  (p.members.some((m) => viewerIds.includes(m.characterId)) &&
+                    p.members.some((m) => m.characterId === target.id))
+              );
+              if (!allowedByParty) {
+                for (const vid of viewerIds) {
+                  const activeP = await store.findActivePartyForCharacter(vid);
+                  if (activeP && activeP.members.some((m) => m.characterId === target.id)) {
+                    allowedByParty = true;
+                    break;
+                  }
+                }
+              }
+            }
+            if (!allowedByParty) {
+              return err('SNAPSHOT_HIDDEN', '對方已關閉快照，無法查看。');
+            }
           }
           return ok({ view: 'snapshot', character: buildSnapshot(target) });
         }
@@ -1153,9 +1677,21 @@ export async function executeMcpTool(
         const facilityId = (target as unknown as { currentFacilityId?: string }).currentFacilityId;
         const facility = facilityId ? SEEDED_FACILITIES.find((f) => f.id === facilityId) : undefined;
         const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
-        const recent = await store.getChatMessages();
-        const ircLines = recent.slice(-3).map((m) => `[${m.channelId}] ${formatUntrustedChatLine(m.senderName, m.content)}`);
         const party = await store.findActivePartyForCharacter(target.id);
+        const recent = (await store.getChatMessages()).filter((m) => {
+          const ch = String(m.channelId ?? 'all');
+          if (ch.startsWith('party_')) {
+            return Boolean(party && ch === `party_${party.id}`);
+          }
+          if (ch === 'party') {
+            return Boolean(party);
+          }
+          return true;
+        });
+        const ircLines = recent.slice(-3).map((m) => {
+          const safeChan = sanitizeUntrustedText(String(m.channelId ?? 'all'), 32).replace(/[\[\]]/g, '');
+          return `[${safeChan}] ${formatUntrustedChatLine(m.senderName, m.content)}`;
+        });
         const activeSession = party ? await store.getActiveMissionSessionByPartyId(party.id) : undefined;
         const pendingVotingEvents = activeSession
           ? (await store.listVotingEventsForMission(activeSession.id))
@@ -1165,6 +1701,7 @@ export async function executeMcpTool(
                 title: e.title,
                 description: e.description,
                 options: (() => { try { return JSON.parse(e.optionsJson || '[]'); } catch { return []; } })(),
+                votingRule: '隊長票權重 2 票、隊員 1 票，每人限投一次不可改票',
                 expiresAt: e.expiresAt
               }))
           : [];
@@ -1175,14 +1712,172 @@ export async function executeMcpTool(
           ircLines,
           actionList: pendingVotingEvents.length > 0 ? [...GAME_ACT_ALLOWED_ACTIONS, 'game_vote'] : GAME_ACT_ALLOWED_ACTIONS
         });
-        const payload: Record<string, unknown> = { view: 'full', viewport };
+        const equippedSet = new Set((target.equippedItems ?? []).map((e: any) => (typeof e === 'string' ? e : e?.itemId)));
+        const gearAttachmentsMap = ((target as any).flags?.gearAttachments ?? {}) as Record<string, string>;
+        const inventorySummary = (target.inventory ?? []).map((e: any) => {
+          const itemId = typeof e === 'string' ? e : String(e?.itemId ?? e?.id ?? '');
+          const def = SEEDED_ITEMS.find((i) => i.id === itemId);
+          const attId = gearAttachmentsMap[itemId];
+          const attDef = attId ? getAttachment(attId) : undefined;
+          return {
+            itemId,
+            name: def?.name ?? itemId,
+            itemType: def?.itemType ?? 'UNKNOWN',
+            quantity: typeof e === 'string' ? 1 : (e?.quantity ?? 1),
+            equipped: equippedSet.has(itemId),
+            ...(attId ? { attachment: { id: attId, name: attDef?.name ?? attId } } : {})
+          };
+        });
+        const learnedSkillsSummary = (target.learnedSkills ?? []).map((skillId) => ({
+          skillId,
+          name: resolveNarrativeText(`{{skill:${skillId}}}`)
+        }));
+        const equippedSkillsSummary = (target.equippedSkills ?? []).map((s: any) => ({
+          slot: s.slot,
+          skillId: s.skillId,
+          name: resolveNarrativeText(`{{skill:${s.skillId}}}`),
+          ...(s.conditions ? { conditions: s.conditions } : {})
+        }));
+        const nextLevelExpCost = expRequiredForNextLevel(target.level ?? 1);
+        const latestReportRow = party ? await store.getLatestCommissionReportByParty(party.id) : undefined;
+        let lastMissionReport: Record<string, unknown> | undefined;
+        if (latestReportRow) {
+          try {
+            const parsed = JSON.parse(latestReportRow.reportJson || '{}') as Record<string, any>;
+            const tickEntries: string[] = Array.isArray(parsed.ticks)
+              ? parsed.ticks.flatMap((t: any) => (Array.isArray(t?.entries) ? t.entries : []))
+              : (Array.isArray(parsed.logs) ? parsed.logs : []);
+            const settlementLines = tickEntries.filter((l) => typeof l === 'string' && l.includes('[結算]')).slice(-6);
+            const votesSummary = Array.isArray(parsed.votes) && parsed.votes.length > 0
+              ? parsed.votes.map((v: any) => {
+                  const opts = Array.isArray(v.options) ? v.options : [];
+                  const winner = opts.find((o: any) => o.id === v.resolvedOptionId);
+                  return {
+                    id: v.id,
+                    title: v.title,
+                    status: v.status,
+                    resolvedOptionId: v.resolvedOptionId ?? null,
+                    winningText: winner?.text ?? null,
+                    tally: opts.map((o: any) => `${o.id}:${o.voteCount ?? 0}`).join(', ')
+                  };
+                })
+              : [];
+            lastMissionReport = {
+              missionId: latestReportRow.missionSessionId,
+              destination: latestReportRow.destination,
+              status: latestReportRow.status,
+              createdAt: latestReportRow.createdAt,
+              ...(typeof parsed.completedTick === 'number' ? { completedTick: parsed.completedTick } : {}),
+              ...(typeof parsed.maxTicks === 'number' ? { maxTicks: parsed.maxTicks } : {}),
+              ...(parsed.settlementMarkers && typeof parsed.settlementMarkers === 'object' ? { settlementMarkers: parsed.settlementMarkers } : {}),
+              ...(Array.isArray(parsed.rewardsSummary) && parsed.rewardsSummary.length > 0 ? { rewardsSummary: parsed.rewardsSummary } : {}),
+              ...(settlementLines.length > 0 ? { settlementLines } : {}),
+              ...(votesSummary.length > 0 ? { votesCount: votesSummary.length, votesSummary } : {}),
+              ...(Array.isArray(parsed.pendingLeaderLoot) && parsed.pendingLeaderLoot.length > 0
+                ? { pendingLeaderLoot: parsed.pendingLeaderLoot }
+                : {})
+            };
+          } catch {
+            lastMissionReport = {
+              missionId: latestReportRow.missionSessionId,
+              destination: latestReportRow.destination,
+              status: latestReportRow.status,
+              createdAt: latestReportRow.createdAt
+            };
+          }
+        }
+        const allCharsForLook = await store.getAllCharacters();
+        const charNameMap = new Map(allCharsForLook.map((c) => [c.id, displayName(c)]));
+        const nearbyAdventurers = allCharsForLook
+          .filter((c) => c.id !== target.id)
+          .slice(0, 12)
+          .map((c) => ({
+            characterId: c.id,
+            name: displayName(c),
+            level: c.level ?? 1,
+            currentFacilityId: (c as any).currentFacilityId ?? null
+          }));
+        const reportBanner = lastMissionReport
+          ? `最近委託結算: ${String(lastMissionReport.destination ?? '')} (${String(lastMissionReport.status ?? '')})，詳見 lastMissionReport`
+          : '無對話';
+        const dynamicActions: string[] = [
+          'game_get_affordances',
+          'game_advance_story',
+          'game_act:equip_gear',
+          'game_act:equip_skill',
+          ...((target.exp ?? 0) >= nextLevelExpCost ? ['game_act:upgrade_stat'] : []),
+          ...(party ? ['game_leave_party'] : ['game_form_party']),
+          ...(pendingVotingEvents.length > 0 ? ['game_vote'] : [])
+        ];
+        const viewportWithReport = formatCompressedViewport({
+          statusText: `冒險者: ${displayName(target)} | 等級 ${target.level ?? 1} | 體力上限: ${derived.maxHp} | 魔力上限: ${derived.maxMp} | 銀幣: ${target.silver ?? 0}`,
+          locationText,
+          dialogueText: reportBanner,
+          ircLines,
+          actionList: dynamicActions
+        });
+        const mailsForLook = await store.getMailsForCharacter(target.id);
+        const unreadMailCount = mailsForLook.filter((m) => !m.isRead).length;
+        const payload: Record<string, unknown> = {
+          view: 'full',
+          viewport: viewportWithReport,
+          character: {
+            id: target.id,
+            name: displayName(target),
+            level: target.level ?? 1,
+            exp: target.exp ?? 0,
+            nextLevelExpCost,
+            canUpgradeStat: (target.exp ?? 0) >= nextLevelExpCost,
+            silver: target.silver ?? 0,
+            reputation: target.reputation ?? 0,
+            snapshotVisible: target.snapshotVisible !== false,
+            unreadMailCount,
+            attributes: target.attributes,
+            combatStats: derived
+          },
+          inventory: inventorySummary,
+          pouchItems: Array.isArray((target as any).flags?.pouchItems) ? (target as any).flags.pouchItems : [],
+          equippedItems: target.equippedItems ?? [],
+          ...((target as any).flags?.gearAttachments && Object.keys((target as any).flags.gearAttachments).length > 0
+            ? { gearAttachments: (target as any).flags.gearAttachments }
+            : {}),
+          learnedSkills: learnedSkillsSummary,
+          equippedSkills: equippedSkillsSummary,
+          nearbyAdventurers,
+          ...(lastMissionReport ? { lastMissionReport } : {})
+        };
         if (pendingVotingEvents.length > 0) {
           payload.pendingVotingEvents = pendingVotingEvents;
         }
         const recruiting = await store.listRecruitingParties();
         payload.pendingPartyInvites = recruiting.flatMap((p) =>
-          (p.pendingInvites ?? []).filter((inv) => inv.inviteeId === target.id)
+          (p.pendingInvites ?? [])
+            .filter((inv) => inv.inviteeId === target.id)
+            .map((inv) => ({
+              ...inv,
+              inviterName: charNameMap.get(inv.inviterId) ?? inv.inviterId,
+              destination: p.destination,
+              commissionId: p.commissionId ?? p.destination,
+              memberCount: p.members.length,
+              maxMembers: p.rule?.maxMembers ?? 8,
+              howToRespond: 'game_respond_party_invite({ partyId, decision: "accept" | "reject" })'
+            }))
         );
+        const recentReportsForLoot = await store.listRecentCommissionReports(30);
+        const pendingLeaderLootReports = recentReportsForLoot
+          .map((r) => {
+            try {
+              const d = JSON.parse(r.reportJson || '{}');
+              if (d.leaderId === target.id && Array.isArray(d.pendingLeaderLoot) && d.pendingLeaderLoot.length > 0) {
+                return { missionId: r.missionSessionId, destination: r.destination, pendingLeaderLoot: d.pendingLeaderLoot };
+              }
+            } catch { /* ignore malformed report */ }
+            return null;
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        if (pendingLeaderLootReports.length > 0) {
+          payload.pendingLeaderLootReports = pendingLeaderLootReports;
+        }
         if (party) {
           const settings = await store.getPartySettings(party.id);
           const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
@@ -1195,26 +1890,39 @@ export async function executeMcpTool(
               level: memChar?.level ?? (mem as { level?: number }).level ?? 1
             });
           }
+          const partyComm = findCommissionForDestination(party.destination, party.commissionId);
           const fit = computeFit(
             party,
             party.members.map((mem) => ({ characterId: mem.characterId, role: mem.role })),
             fitMembers,
-            findCommissionForDestination(party.destination, party.commissionId)
+            partyComm
           );
+          const partyInjectedNpcs = (partyComm?.requiredNpcIds ?? [])
+            .map((id) => findCombatNpcPrototype(id))
+            .filter((p): p is NonNullable<typeof p> => Boolean(p))
+            .map((p) => ({ id: p.id, name: p.name, role: p.role, position: p.position }));
           payload.party = {
             partyId: party.id,
             status: party.status,
             destination: party.destination,
+            lootContract: party.rule?.lootContract ?? 'equal_split',
             divisionVersion: settings.divisionVersion,
             isReady: settings.isReady,
-            members: party.members.map((mem) => ({
-              characterId: mem.characterId,
-              name: mem.name,
-              role: mem.role,
-              isLeader: mem.isLeader,
-              ready: (mem as { ready?: boolean }).ready ?? false,
-              readyDivisionVersion: (mem as { readyDivisionVersion?: number }).readyDivisionVersion ?? null
-            })),
+            ...(partyInjectedNpcs.length > 0 ? { injectedNpcs: partyInjectedNpcs } : {}),
+            members: party.members.map((mem) => {
+              const isMemReady =
+                (mem as { readyDivisionVersion?: number }).readyDivisionVersion === settings.divisionVersion ||
+                mem.isReady === true;
+              return {
+                characterId: mem.characterId,
+                name: mem.name,
+                role: mem.role,
+                isLeader: mem.isLeader,
+                isReady: isMemReady,
+                ready: isMemReady,
+                readyDivisionVersion: (mem as { readyDivisionVersion?: number }).readyDivisionVersion ?? null
+              };
+            }),
             fitSummary: scopeFitSummary(fit, target.id, party.leaderId)
           };
         }
@@ -1240,8 +1948,11 @@ export async function executeMcpTool(
         }
         if (action === 'equip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
-          if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
+          const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
+          if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
+            return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');
+          }
+          const ids = rawIds as string[];
           const inv = target.inventory ?? [];
           const hasItem = (id: string) =>
             inv.some((entry: unknown) =>
@@ -1254,16 +1965,61 @@ export async function executeMcpTool(
                     ((entry as { quantity?: number }).quantity ?? 1) > 0
                   )
             );
-          const missing = ids.find((id) => !hasItem(id));
-          if (missing) return err('ITEM_NOT_OWNED', `背包中沒有道具 ${missing}。`);
-          target.equippedItems = [...new Set([...(target.equippedItems ?? []), ...ids])];
+          const missing = ids.filter((id) => !hasItem(id));
+          if (missing.length > 0) return err('ITEM_NOT_OWNED', `背包中沒有道具 ${missing.join(', ')}。`);
+          const resolveEquipSlots = (def: typeof SEEDED_ITEMS[number]): string[] => {
+            if (Array.isArray(def.occupiesSlots) && def.occupiesSlots.length > 0) return def.occupiesSlots.map(String);
+            if (def.slot) return [String(def.slot)];
+            if (def.itemType === 'WEAPON') return ['main_hand'];
+            if (def.itemType === 'SHIELD') return ['off_hand'];
+            if (def.itemType === 'ACCESSORY') return ['accessory_l'];
+            if (def.armorType === 'helmet') return ['head_top'];
+            if (def.armorType === 'boots') return ['feet'];
+            if (def.armorType === 'cloak') return ['inner'];
+            return ['body'];
+          };
+          const batchSlots = new Set<string>();
+          const newSlotsById = new Map<string, string[]>();
+          for (const id of ids) {
+            const def = SEEDED_ITEMS.find((i) => i.id === id);
+            if (!def || !['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(def.itemType)) {
+              return err('ITEM_NOT_EQUIPPABLE', `道具 ${id} 非可裝備品項（僅武器、防具、盾牌、飾品可裝備）。`);
+            }
+            const slots = resolveEquipSlots(def);
+            if (slots.some((s) => batchSlots.has(s))) {
+              return err('DUPLICATE_EQUIP_SLOT', `同一裝備部位不可同時裝備多件道具（衝突道具：${id}）。`);
+            }
+            slots.forEach((s) => batchSlots.add(s));
+            newSlotsById.set(id, slots);
+          }
+          const replacedItems: string[] = [];
+          const keptEquipped = (target.equippedItems ?? []).filter((e: any) => {
+            const eid = typeof e === 'string' ? e : String(e?.itemId ?? '');
+            if (ids.includes(eid)) return false;
+            const edef = SEEDED_ITEMS.find((i) => i.id === eid);
+            const eslots = edef ? resolveEquipSlots(edef) : [];
+            if (eslots.some((s) => batchSlots.has(s))) {
+              replacedItems.push(eid);
+              return false;
+            }
+            return true;
+          });
+          target.equippedItems = [...keptEquipped, ...ids];
           await store.saveCharacter(target);
-          return ok({ success: true, action, equippedItems: target.equippedItems });
+          return ok({
+            success: true,
+            action,
+            equippedItems: target.equippedItems,
+            ...(replacedItems.length > 0 ? { replacedItems } : {})
+          });
         }
         if (action === 'unequip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          const ids: string[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId ? [a.itemId as string] : []);
-          if (ids.length === 0) return err('INVALID_ARGS', 'itemId 或 itemIds 為必填。');
+          const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
+          if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
+            return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');
+          }
+          const ids = rawIds as string[];
           const equipped = target.equippedItems ?? [];
           const equippedSet = new Set(equipped.map((e: any) => (typeof e === 'string' ? e : e?.itemId)));
           const notEquipped = ids.filter((id) => !equippedSet.has(id));
@@ -1286,25 +2042,114 @@ export async function executeMcpTool(
           const skillMap = (target as { skills?: Record<string, number> }).skills ?? {};
           const isLearned = learned.includes(skillId) || (skillMap[skillId] ?? 0) > 0;
           if (!isLearned) return err('SKILL_NOT_LEARNED', `尚未習得技能 ${skillId}。`);
-          const skills = target.equippedSkills ?? [];
-          if (!skills.some((s) => s.skillId === skillId)) {
-            target.equippedSkills = [...skills, { slot: skills.length + 1, skillId }];
-            await store.saveCharacter(target);
+          let validatedConditions: Record<string, unknown> | undefined;
+          if (a.conditions !== undefined) {
+            if (typeof a.conditions !== 'object' || a.conditions === null || Array.isArray(a.conditions)) {
+              return err('INVALID_CONDITION', 'conditions 必須為物件（支援 self、partyRole、situation）。');
+            }
+            const condObj = a.conditions as Record<string, unknown>;
+            const allowedCondKeys = new Set(['self', 'partyRole', 'situation']);
+            if (Object.keys(condObj).some((k) => !allowedCondKeys.has(k))) {
+              return err('INVALID_CONDITION', 'conditions 僅允許 self、partyRole、situation 三個維度。');
+            }
+            const validRoles = new Set(['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support']);
+            const validPools = new Set([
+              'blankTokens', 'currentHostiles', 'currentCarcasses', 'currentNeutralCreatures',
+              'currentEnvironments', 'currentMechanisms', 'currentResources', 'protectedTokens'
+            ]);
+            const selfKeys = new Set(['hpBelowPct', 'hpAbovePct', 'mpBelowPct', 'mpAbovePct', 'minMp', 'hasAttachment', 'missingAttachment']);
+            const partyRoleKeys = new Set(['role', 'hpBelowPct', 'hpAbovePct', 'hasAttachment', 'missingAttachment', 'alive']);
+            const situationKeys = new Set(['pool', 'minCount', 'maxCount', 'hasTokenType']);
+
+            if (condObj.self !== undefined) {
+              if (typeof condObj.self !== 'object' || condObj.self === null || Array.isArray(condObj.self)) {
+                return err('INVALID_CONDITION', 'conditions.self 必須為物件。');
+              }
+              const s = condObj.self as Record<string, unknown>;
+              const badKey = Object.keys(s).find((k) => !selfKeys.has(k));
+              if (badKey) return err('INVALID_CONDITION', `conditions.self 包含不合法欄位 "${badKey}"。`);
+              for (const pk of ['hpBelowPct', 'hpAbovePct', 'mpBelowPct', 'mpAbovePct']) {
+                if (s[pk] !== undefined && (typeof s[pk] !== 'number' || (s[pk] as number) < 0 || (s[pk] as number) > 100)) {
+                  return err('INVALID_CONDITION', `conditions.self.${pk} 必須為 0–100 數值。`);
+                }
+              }
+              if (s.minMp !== undefined && (typeof s.minMp !== 'number' || (s.minMp as number) < 0)) {
+                return err('INVALID_CONDITION', 'conditions.self.minMp 必須為 >= 0 數值。');
+              }
+            }
+            if (condObj.partyRole !== undefined) {
+              if (typeof condObj.partyRole !== 'object' || condObj.partyRole === null || Array.isArray(condObj.partyRole)) {
+                return err('INVALID_CONDITION', 'conditions.partyRole 必須為物件。');
+              }
+              const pr = condObj.partyRole as Record<string, unknown>;
+              if ('characterId' in pr || 'targetCharacterId' in pr) {
+                return err('INVALID_CONDITION', '隊伍條件（partyRole）嚴禁綁定特定隊友 characterId，請改指定崗位。');
+              }
+              const badKey = Object.keys(pr).find((k) => !partyRoleKeys.has(k));
+              if (badKey) return err('INVALID_CONDITION', `conditions.partyRole 包含不合法欄位 "${badKey}"。`);
+              if (typeof pr.role !== 'string' || !validRoles.has(pr.role)) {
+                return err('INVALID_CONDITION', 'conditions.partyRole.role 必須為 vanguard/guerrilla/aider/rearguard/scout/support 之一。');
+              }
+            }
+            if (condObj.situation !== undefined) {
+              if (typeof condObj.situation !== 'object' || condObj.situation === null || Array.isArray(condObj.situation)) {
+                return err('INVALID_CONDITION', 'conditions.situation 必須為物件。');
+              }
+              const sit = condObj.situation as Record<string, unknown>;
+              const badKey = Object.keys(sit).find((k) => !situationKeys.has(k));
+              if (badKey) return err('INVALID_CONDITION', `conditions.situation 包含不合法欄位 "${badKey}"。`);
+              if (typeof sit.pool !== 'string' || !validPools.has(sit.pool)) {
+                return err('INVALID_CONDITION', 'conditions.situation.pool 必須為八大合法標記池之一。');
+              }
+            }
+            validatedConditions = condObj;
           }
+          const skills = (target.equippedSkills ?? []).map((s: any) => ({ ...s }));
+          const existingIdx = skills.findIndex((s) => s.skillId === skillId);
+          const requestedSlot = a.slot !== undefined ? Number(a.slot) : undefined;
+          if (requestedSlot !== undefined && (!Number.isInteger(requestedSlot) || requestedSlot < 1 || requestedSlot > 4)) {
+            return err('INVALID_ARGS', 'slot 必須為 1 至 4 的整數。');
+          }
+          if (existingIdx >= 0) {
+            if (requestedSlot !== undefined) skills[existingIdx].slot = requestedSlot;
+            if (validatedConditions !== undefined) skills[existingIdx].conditions = validatedConditions;
+          } else {
+            if (skills.length >= 4 && requestedSlot === undefined) {
+              return err('SKILL_SLOTS_FULL', '主動技能槽已滿（基礎 4 格），請指定欲覆蓋的 slot（1–4）。');
+            }
+            const nextSlot = requestedSlot ?? (skills.length + 1);
+            const filtered = skills.filter((s) => s.slot !== nextSlot);
+            filtered.push({ slot: nextSlot, skillId, ...(validatedConditions ? { conditions: validatedConditions } : {}) });
+            target.equippedSkills = filtered;
+            await store.saveCharacter(target);
+            return ok({ success: true, action, equippedSkills: target.equippedSkills });
+          }
+          target.equippedSkills = skills;
+          await store.saveCharacter(target);
           return ok({ success: true, action, equippedSkills: target.equippedSkills });
         }
         if (action === 'buy_item') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          if ((target as any).currentFacilityId !== 'FC00105') {
-            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105) 才能購買道具。');
+          const curFac = (target as any).currentFacilityId as string | undefined;
+          const isItemShop = curFac === 'FC00105';
+          const isEquipShop = curFac === 'FC00106' || curFac === 'FC00103';
+          if (!isItemShop && !isEquipShop) {
+            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105)、裝備店 (FC00106) 或鍛造鋪 (FC00103) 才能購買商品。');
           }
           const itemId = a.itemId as string | undefined;
-          const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
+          if (a.quantity !== undefined && (typeof a.quantity !== 'number' || !Number.isInteger(a.quantity) || a.quantity <= 0)) {
+            return err('INVALID_ARGS', 'quantity 必須為正整數。');
+          }
+          const qty = a.quantity === undefined ? 1 : (a.quantity as number);
           if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
           const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
           if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
-          if (itemDef.itemType !== 'CONSUMABLE' || !(itemDef.priceSilver > 0)) {
-            return err('ITEM_NOT_FOR_SALE', `道具 "${itemId}" 非道具店販售商品。`);
+          const allowedInShop = isItemShop
+            ? itemDef.itemType === 'CONSUMABLE'
+            : (['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(itemDef.itemType) ||
+                (curFac === 'FC00103' && (itemDef.id === 'MT81003' || itemDef.id === 'MT81004')));
+          if (!allowedInShop || !(itemDef.priceSilver > 0)) {
+            return err('ITEM_NOT_FOR_SALE', `道具 "${itemId}" 非本店販售商品。`);
           }
           const unitPrice = itemDef.priceSilver;
           const totalCost = unitPrice * qty;
@@ -1326,7 +2171,10 @@ export async function executeMcpTool(
             return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105) 才能出售道具。');
           }
           const itemId = a.itemId as string | undefined;
-          const qty = typeof a.quantity === 'number' && Number.isInteger(a.quantity) && a.quantity > 0 ? a.quantity : 1;
+          if (a.quantity !== undefined && (typeof a.quantity !== 'number' || !Number.isInteger(a.quantity) || a.quantity <= 0)) {
+            return err('INVALID_ARGS', 'quantity 必須為正整數。');
+          }
+          const qty = a.quantity === undefined ? 1 : (a.quantity as number);
           if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
           const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
           if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
@@ -1364,6 +2212,239 @@ export async function executeMcpTool(
           target.silver = (target.silver ?? 0) + gainedSilver;
           await store.saveCharacter(target);
           return ok({ success: true, action, itemId, quantity: qty, unitPrice, gainedSilver, silver: target.silver });
+        }
+        if (action === 'upgrade_stat') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const stat = a.stat as string | undefined;
+          const validStats = ['STR', 'AGI', 'VIT', 'INT', 'DEX', 'LUK', 'SPR'] as const;
+          if (!stat || !(validStats as readonly string[]).includes(stat)) {
+            return err('INVALID_ARGS', 'stat 必須為 STR, AGI, VIT, INT, DEX, LUK, SPR 之一。');
+          }
+          const rawAmount = a.amount === undefined ? 1 : a.amount;
+          if (typeof rawAmount !== 'number' || !Number.isInteger(rawAmount) || rawAmount < 1 || rawAmount > 20) {
+            return err('INVALID_ARGS', 'amount 必須為 1 至 20 的正整數。');
+          }
+          const amount = rawAmount;
+          const currentLevel = target.level ?? 1;
+          let totalCost = 0;
+          for (let i = 0; i < amount; i++) {
+            totalCost += expRequiredForNextLevel(currentLevel + i);
+          }
+          const currentExp = target.exp ?? 0;
+          if (currentExp < totalCost) {
+            return err('INSUFFICIENT_EXP', `經驗值不足：升 ${amount} 級至 Lv.${currentLevel + amount} 需要 ${totalCost} EXP，目前僅有 ${currentExp} EXP。`);
+          }
+          target.exp = currentExp - totalCost;
+          target.level = currentLevel + amount;
+          const attrs = { ...(target.attributes ?? { STR: 5, AGI: 5, VIT: 5, INT: 5, DEX: 5, LUK: 5, SPR: 5 }) };
+          attrs[stat as keyof typeof attrs] = (attrs[stat as keyof typeof attrs] ?? 5) + amount;
+          target.attributes = attrs;
+          const newDerived = calculateDerivedStats(target as any);
+          (target as any).combatStats = newDerived;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            stat,
+            amount,
+            expSpent: totalCost,
+            newValue: attrs[stat as keyof typeof attrs],
+            level: target.level,
+            exp: target.exp,
+            nextLevelExpCost: expRequiredForNextLevel(target.level),
+            combatStats: newDerived
+          });
+        }
+        if (action === 'toggle_snapshot') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          if (typeof a.enabled !== 'boolean') {
+            return err('INVALID_ARGS', 'enabled 必須為布林值（true 或 false）。');
+          }
+          target.snapshotVisible = a.enabled;
+          await store.saveCharacter(target);
+          return ok({ success: true, action, snapshotVisible: target.snapshotVisible });
+        }
+        if (action === 'use_item') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const itemId = a.itemId as string | undefined;
+          if (!itemId) return err('INVALID_ARGS', 'itemId 為必填。');
+          if (a.quantity !== undefined && (typeof a.quantity !== 'number' || !Number.isInteger(a.quantity) || a.quantity <= 0)) {
+            return err('INVALID_ARGS', 'quantity 必須為正整數。');
+          }
+          const qty = a.quantity === undefined ? 1 : (a.quantity as number);
+          const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
+          if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
+          if (itemDef.itemType !== 'CONSUMABLE') {
+            return err('ITEM_NOT_CONSUMABLE', `道具 "${itemId}" 非消耗品，無法使用。`);
+          }
+          const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+          const ownedQty = inv.reduce((sum, e) => (e.itemId === itemId ? sum + (e.quantity ?? 1) : sum), 0);
+          if (ownedQty < qty) {
+            return err('ITEM_NOT_OWNED', `背包中消耗品 ${itemId} 數量不足（需要 ${qty}，目前僅有 ${ownedQty}）。`);
+          }
+          let rem = qty;
+          const nextInv: Array<{ itemId: string; quantity: number }> = [];
+          for (const e of inv) {
+            if (rem > 0 && e.itemId === itemId) {
+              const q = e.quantity ?? 1;
+              if (q <= rem) { rem -= q; continue; }
+              e.quantity = q - rem;
+              rem = 0;
+            }
+            nextInv.push(e);
+          }
+          target.inventory = nextInv;
+          const derivedNow = calculateDerivedStats(target as any);
+          const hpDelta = Number((itemDef as any).hpRestore ?? (itemDef.name.includes('魔') ? 0 : 30)) * qty;
+          const mpDelta = Number((itemDef as any).mpRestore ?? (itemDef.name.includes('魔') ? 25 : 0)) * qty;
+          const curHp = typeof (target as any).hp === 'number' ? (target as any).hp : derivedNow.maxHp;
+          const curMp = typeof (target as any).mp === 'number' ? (target as any).mp : derivedNow.maxMp;
+          (target as any).hp = Math.min(derivedNow.maxHp, curHp + hpDelta);
+          (target as any).mp = Math.min(derivedNow.maxMp, curMp + mpDelta);
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            itemId,
+            name: itemDef.name,
+            quantity: qty,
+            effectApplied: { hpDelta, mpDelta },
+            hp: (target as any).hp,
+            mp: (target as any).mp
+          });
+        }
+        if (action === 'set_pouch') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const activeP = await store.findActivePartyForCharacter(target.id);
+          if (activeP && activeP.status === 'in_mission') {
+            return err('PARTY_IN_MISSION', '委託進行中隨身道具欄已凍結，無法變更。');
+          }
+          const rawIds = a.itemIds;
+          if (!Array.isArray(rawIds) || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
+            return err('INVALID_ARGS', 'itemIds 必須為消耗品 ID 字串陣列（最多 2 格）。');
+          }
+          if (rawIds.length > 2) {
+            return err('POUCH_LIMIT_EXCEEDED', '隨身道具欄上限為 2 格。');
+          }
+          if (new Set(rawIds).size !== rawIds.length) {
+            return err('DUPLICATE_POUCH_ITEM', '隨身道具欄不可重複放入相同消耗品。');
+          }
+          const inv = target.inventory ?? [];
+          for (const id of rawIds) {
+            const def = SEEDED_ITEMS.find((i) => i.id === id);
+            if (!def || def.itemType !== 'CONSUMABLE') {
+              return err('ITEM_NOT_CONSUMABLE', `道具 "${id}" 非消耗品，不可放入隨身道具欄。`);
+            }
+            const owned = inv.some((e: any) => (typeof e === 'string' ? e === id : e?.itemId === id && (e?.quantity ?? 1) > 0));
+            if (!owned) return err('ITEM_NOT_OWNED', `背包中未持有消耗品 "${id}"。`);
+          }
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, unknown>;
+          flagsObj.pouchItems = [...rawIds];
+          await store.saveCharacter(target);
+          return ok({ success: true, action, pouchItems: [...rawIds] });
+        }
+        if (action === 'craft_item') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          if ((target as any).currentFacilityId !== 'FC00103') {
+            return err('FACILITY_MISMATCH', '請先前往鍛造鋪 (FC00103) 才能進行鍛造。');
+          }
+          const blueprintId = (a.blueprintId as string | undefined) ?? (a.itemId as string | undefined);
+          if (!blueprintId) return err('INVALID_ARGS', 'blueprintId 為必填。');
+          const recipe = buildForgeRecipes().find((r) => r.blueprintId === blueprintId);
+          if (!recipe) {
+            return err('INVALID_BLUEPRINT', `無效的鍛造圖紙 "${blueprintId}"（請於鍛造鋪 FC00103 檢視 forgeCatalog.recipes）。`);
+          }
+          const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+          const countInInv = (id: string) => inv.reduce((s, e) => (e.itemId === id ? s + (e.quantity ?? 1) : s), 0);
+          const missingMaterials: Array<{ itemId: string; name: string; required: number; owned: number }> = [];
+          const bpOwned = countInInv(blueprintId);
+          if (bpOwned < 1) {
+            missingMaterials.push({ itemId: blueprintId, name: recipe.blueprintName, required: 1, owned: bpOwned });
+          }
+          for (const mat of recipe.materials) {
+            const have = countInInv(mat.itemId);
+            if (have < mat.quantity) {
+              missingMaterials.push({ itemId: mat.itemId, name: mat.name, required: mat.quantity, owned: have });
+            }
+          }
+          if (missingMaterials.length > 0) {
+            const desc = missingMaterials.map((m) => `${m.name}(${m.itemId}) ${m.owned}/${m.required}`).join('、');
+            return err('INSUFFICIENT_MATERIALS', `鍛造素材不足：${desc}。`, { missingMaterials });
+          }
+          if ((target.silver ?? 0) < recipe.craftFeeSilver) {
+            return err('INSUFFICIENT_SILVER', `鍛造費用不足：需要 ${recipe.craftFeeSilver} 銀幣，目前僅有 ${target.silver ?? 0}。`);
+          }
+          const consumeItem = (list: Array<{ itemId: string; quantity: number }>, id: string, qty: number) => {
+            let rem = qty;
+            const out: Array<{ itemId: string; quantity: number }> = [];
+            for (const e of list) {
+              if (rem > 0 && e.itemId === id) {
+                const q = e.quantity ?? 1;
+                if (q <= rem) { rem -= q; continue; }
+                out.push({ ...e, quantity: q - rem });
+                rem = 0;
+              } else {
+                out.push(e);
+              }
+            }
+            return out;
+          };
+          let nextInv = consumeItem(inv, blueprintId, 1);
+          for (const mat of recipe.materials) {
+            nextInv = consumeItem(nextInv, mat.itemId, mat.quantity);
+          }
+          const existingRes = nextInv.find((e) => e.itemId === recipe.resultItemId);
+          if (existingRes) existingRes.quantity = (existingRes.quantity ?? 1) + 1;
+          else nextInv.push({ itemId: recipe.resultItemId, quantity: 1 });
+          target.silver = (target.silver ?? 0) - recipe.craftFeeSilver;
+          target.inventory = nextInv;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            blueprintId,
+            consumedMaterials: recipe.materials,
+            craftedItem: { itemId: recipe.resultItemId, name: recipe.resultItemName },
+            cost: recipe.craftFeeSilver,
+            silver: target.silver
+          });
+        }
+        if (action === 'attach_gear') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          if ((target as any).currentFacilityId !== 'FC00103') {
+            return err('FACILITY_MISMATCH', '請先前往鍛造鋪 (FC00103) 才能鑲嵌附件。');
+          }
+          const itemId = a.itemId as string | undefined;
+          const attachmentId = a.attachmentId as string | undefined;
+          if (!itemId || !attachmentId) return err('INVALID_ARGS', 'itemId 與 attachmentId 為必填。');
+          const gearDef = SEEDED_ITEMS.find((i) => i.id === itemId);
+          if (!gearDef || !['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(gearDef.itemType)) {
+            return err('ITEM_NOT_EQUIPPABLE', `道具 "${itemId}" 非可鑲嵌裝備。`);
+          }
+          const ownedGear = (target.inventory ?? []).some((e: any) => (typeof e === 'string' ? e === itemId : e?.itemId === itemId && (e?.quantity ?? 1) > 0));
+          if (!ownedGear) return err('ITEM_NOT_OWNED', `背包中未持有裝備 "${itemId}"。`);
+          const attDef = getAttachment(attachmentId);
+          if (!attDef) return err('INVALID_ATTACHMENT', `找不到附件 "${attachmentId}"。`);
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
+          const gearAtts = (flagsObj.gearAttachments ??= {}) as Record<string, string>;
+          if (gearAtts[itemId] === attDef.id) {
+            return err('ALREADY_ATTACHED', `裝備 "${itemId}" 已鑲嵌附件 "${attDef.name}"，無需重複扣費。`);
+          }
+          const fee = 100;
+          if ((target.silver ?? 0) < fee) {
+            return err('INSUFFICIENT_SILVER', `鑲嵌工費不足：需要 ${fee} 銀幣，目前僅有 ${target.silver ?? 0}。`);
+          }
+          target.silver = (target.silver ?? 0) - fee;
+          gearAtts[itemId] = attDef.id;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            itemId,
+            attachment: { id: attDef.id, name: attDef.name },
+            cost: fee,
+            silver: target.silver
+          });
         }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);
         if (!gateRes.allowed) {
@@ -1428,19 +2509,47 @@ export async function executeMcpTool(
         const reportRow = await store.getCommissionReportByMission(missionId);
         if (!reportRow) return err('REPORT_NOT_FOUND', '找不到委託結算報告。');
         const party = await store.getPartyById(reportRow.partyId);
-        if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以分配戰利品。');
         const reportData = JSON.parse(reportRow.reportJson || '{}');
+        const authorizedLeaderId = (reportData.leaderId as string | undefined) ?? party?.leaderId;
+        if (!authorizedLeaderId || authorizedLeaderId !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只有該委託的隊長可以分配戰利品。');
+        }
         const pending: Array<{ itemId: string; quantity: number }> = Array.isArray(reportData.pendingLeaderLoot) ? reportData.pendingLeaderLoot : [];
-        const check = validateLootAssignments(pending, a.assignments, party.members.map((m) => m.characterId));
+        const eligibleMemberIds: string[] = Array.isArray(reportData.participantIds) && reportData.participantIds.length > 0
+          ? reportData.participantIds
+          : (party?.members.map((m) => m.characterId) ?? []);
+        const check = validateLootAssignments(pending, a.assignments, eligibleMemberIds);
         if (!check.valid) return err(check.code, check.reason);
         for (const item of check.normalized) {
           const char = await store.getCharacterById(item.characterId);
           if (!char) return err('CHARACTER_NOT_FOUND', '目標角色不存在。');
-          char.inventory = [...(char.inventory ?? []), { itemId: item.itemId, quantity: item.quantity }];
+          const inv = Array.isArray(char.inventory) ? char.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+          const existing = inv.find((e: { itemId?: string }) => e.itemId === item.itemId);
+          if (existing) existing.quantity = (existing.quantity ?? 1) + item.quantity;
+          else inv.push({ itemId: item.itemId, quantity: item.quantity });
+          char.inventory = inv;
           await store.saveCharacter(char);
         }
-        await store.updateCommissionReportData(missionId, { ...reportData, pendingLeaderLoot: [] });
-        return ok({ success: true, missionId, distributed: assignments.length });
+        const remainingMap = new Map<string, number>();
+        for (const p of pending) {
+          remainingMap.set(p.itemId, (remainingMap.get(p.itemId) ?? 0) + p.quantity);
+        }
+        for (const item of check.normalized) {
+          remainingMap.set(item.itemId, (remainingMap.get(item.itemId) ?? 0) - item.quantity);
+        }
+        const remainingPendingLoot = [...remainingMap.entries()]
+          .filter(([, qty]) => qty > 0)
+          .map(([itemId, quantity]) => ({ itemId, quantity }));
+        await store.updateCommissionReportData(missionId, { ...reportData, pendingLeaderLoot: remainingPendingLoot });
+        return ok({
+          success: true,
+          missionId,
+          distributed: check.normalized.length,
+          remainingPendingLoot,
+          ...(remainingPendingLoot.length > 0
+            ? { warning: '尚有未分配完畢的待分配戰利品，已保留於 remainingPendingLoot，可繼續分配。' }
+            : {})
+        });
       }
 
       case 'game_invite_party': {
@@ -1449,17 +2558,29 @@ export async function executeMcpTool(
         const party = await store.getPartyById(String(a.partyId ?? ''));
         if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以邀請成員。');
         if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
-        const targetChar = await store.getCharacterById(String(a.characterId ?? ''));
-        if (!targetChar) return err('CHARACTER_NOT_FOUND', '目標角色不存在。');
+        const rawInvitee = String(a.characterId ?? a.characterName ?? a.name ?? '');
+        let targetChar = await store.getCharacterById(rawInvitee);
+        if (!targetChar && rawInvitee) {
+          const allChars = await store.getAllCharacters();
+          targetChar = allChars.find((c) => displayName(c) === rawInvitee || c.playerName === rawInvitee);
+        }
+        if (!targetChar) return err('CHARACTER_NOT_FOUND', `找不到角色 "${rawInvitee}"（請使用 game_look 的 nearbyAdventurers 查詢正確 characterId）。`);
         const ownerA = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
         const ownerB = (await store.getMusePairingByMuseId(targetChar.userId))?.ownerUserId;
         if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止邀請同主人分身。');
         const guard = canSendPartyInvite(party.pendingInvites ?? [], caller.characterId!, targetChar.id, Date.now());
         if (!guard.allowed) return err(guard.code ?? 'INVITE_COOLDOWN', '邀請冷卻中。');
+        const nextCommId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : (typeof a.destination === 'string' && a.destination ? a.destination : undefined);
+        if (nextCommId && (party.commissionId !== nextCommId || party.destination !== nextCommId)) {
+          party.commissionId = nextCommId;
+          party.destination = nextCommId;
+          party.members = party.members.map((m) => ({ ...m, isReady: false, readyDivisionVersion: undefined }));
+          await store.resetPartyReadiness(party.id);
+        }
         const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
         party.pendingInvites = [...(party.pendingInvites ?? []), invite];
         await store.saveParty(party);
-        return ok({ success: true, party, invite });
+        return ok({ success: true, party: sanitizePartyForResponse(party), invite });
       }
 
       case 'game_respond_party_invite': {
@@ -1472,7 +2593,11 @@ export async function executeMcpTool(
         if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
         const invite = (party.pendingInvites ?? []).find((i) => i.inviteeId === caller.characterId);
         if (!invite) return err('INVITE_NOT_FOUND', '找不到待處理的隊伍邀請。');
-        if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
+        if (party.status !== 'recruiting') {
+          party.pendingInvites = (party.pendingInvites ?? []).filter((i) => i.inviteeId !== caller.characterId);
+          await store.saveParty(party);
+          return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中，已清除逾期邀請。');
+        }
         if (a.decision === 'accept') {
           if (await store.findActivePartyForCharacter(caller.characterId!)) {
             return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
@@ -1491,14 +2616,22 @@ export async function executeMcpTool(
         }
         party.pendingInvites = (party.pendingInvites ?? []).filter((i) => i.inviteeId !== caller.characterId);
         await store.saveParty(party);
-        return ok({ success: true, party, decision: a.decision });
+        return ok({ success: true, party: sanitizePartyForResponse(party), decision: a.decision });
       }
 
       case 'game_leave_party': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const charId = (a.characterId as string | undefined) ?? caller.characterId;
-        if (!charId) return err('NO_CHARACTER', '尚未建角。');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能操作自己的角色離隊。');
+        }
+        const charId = target.id;
         const party = await store.findActivePartyForCharacter(charId);
         if (!party) return err('NOT_IN_PARTY', '目前未加入任何隊伍。');
         if (party.status === 'in_mission') return err('PARTY_IN_MISSION', '委託進行中無法離隊。');
@@ -1513,8 +2646,390 @@ export async function executeMcpTool(
           }
           party.members = remaining;
         }
+        let pendingLootWarning: string | undefined;
+        const latestPartyReport = await store.getLatestCommissionReportByParty(party.id);
+        if (latestPartyReport) {
+          try {
+            const parsedRep = JSON.parse(latestPartyReport.reportJson || '{}');
+            if (Array.isArray(parsedRep.pendingLeaderLoot) && parsedRep.pendingLeaderLoot.length > 0) {
+              pendingLootWarning = `注意：委託 ${latestPartyReport.missionSessionId} 尚有未分配的待分配戰利品（原隊長仍可透過 game_distribute_loot 分配給原出戰成員）。`;
+            }
+          } catch { /* ignore malformed report */ }
+        }
         await store.saveParty(party);
-        return ok({ success: true, partyId: party.id, status: party.status, remainingMembers: party.members.length });
+        return ok({
+          success: true,
+          partyId: party.id,
+          status: party.status,
+          remainingMembers: party.members.length,
+          ...(pendingLootWarning ? { warning: pendingLootWarning } : {})
+        });
+      }
+
+      case 'game_list_parties': {
+        const filterCommId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : undefined;
+        const recruitingParties = await store.listRecruitingParties();
+        const visible = recruitingParties
+          .filter((p) => p.rule?.type !== 'invite_only' || p.leaderId === caller.characterId)
+          .filter((p) => !filterCommId || p.commissionId === filterCommId || p.destination === filterCommId)
+          .slice(0, 20)
+          .map((p) => {
+            const comm = findCommissionForDestination(p.destination, p.commissionId);
+            const fit = computeFit(
+              p,
+              p.members.map((m) => ({ characterId: m.characterId, role: m.role })),
+              p.members.map((m) => ({ characterId: m.characterId, name: m.name, role: m.role, level: (m as any).level ?? 1 })),
+              comm
+            );
+            const openRoles = fit.requirements
+              .filter((r) => r.id.startsWith('role:') && r.coverage !== 'covered')
+              .map((r) => `${r.id.slice(5)}(${r.note})`);
+            return {
+              partyId: p.id,
+              leaderId: p.leaderId,
+              leaderName: p.members.find((m) => m.characterId === p.leaderId)?.name ?? p.leaderId,
+              destination: p.destination,
+              commissionId: p.commissionId ?? p.destination,
+              recruitmentMode: p.rule?.type ?? 'open',
+              lootContract: p.rule?.lootContract ?? 'equal_split',
+              memberCount: p.members.length,
+              maxMembers: p.rule?.maxMembers ?? 8,
+              openRoles,
+              pendingApplicantsCount: (p.pendingApplicants ?? []).length
+            };
+          });
+        return ok({ success: true, parties: visible, total: visible.length });
+      }
+
+      case 'game_apply_party': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const partyId = String(a.partyId ?? '');
+        if (!partyId) return err('INVALID_ARGS', 'partyId is required.');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色申請入隊。');
+        }
+        if (await store.findActivePartyForCharacter(target.id)) {
+          return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
+        }
+        const party = await store.getPartyById(partyId);
+        if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
+        if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
+        if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
+        const mode = party.rule?.type ?? 'open';
+        if (mode === 'invite_only') return err('INVITE_ONLY', '此隊伍僅限隊長邀請加入。');
+        if (mode === 'password' && party.rule?.password && a.password !== party.rule.password) {
+          return err('WRONG_PASSWORD', '隊伍密碼錯誤。');
+        }
+        const leaderChar = await store.getCharacterById(party.leaderId);
+        const ownerA = leaderChar ? (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId : undefined;
+        const ownerB = (await store.getMusePairingByMuseId(target.userId))?.ownerUserId;
+        if (ownerA && ownerB && ownerA === ownerB) {
+          return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
+        }
+        const validPos = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'];
+        const pos = typeof a.position === 'string' && validPos.includes(a.position) ? (a.position as PartyRole) : 'guerrilla';
+        (target as any).visitedTabs = { ...((target as any).visitedTabs ?? {}), party: true };
+        await store.saveCharacter(target);
+        if (mode === 'approval_required') {
+          const existing = party.pendingApplicants ?? [];
+          if (existing.some((ap) => ap.characterId === target.id)) {
+            return err('ALREADY_APPLIED', '已提交入隊申請，請等待隊長審核。');
+          }
+          party.pendingApplicants = [
+            ...existing,
+            { characterId: target.id, name: displayName(target), role: pos, level: target.level ?? 1, appliedAt: new Date().toISOString() }
+          ];
+          await store.saveParty(party);
+          return ok({ success: true, status: 'pending_approval', partyId: party.id, position: pos });
+        }
+        party.members = [
+          ...party.members,
+          { characterId: target.id, name: displayName(target), role: pos, isLeader: false, isReady: false }
+        ];
+        await store.saveParty(party);
+        return ok({ success: true, status: 'joined', party: sanitizePartyForResponse(party) });
+      }
+
+      case 'game_review_application': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const partyId = String(a.partyId ?? '');
+        const applicantId = String(a.characterId ?? '');
+        const decision = a.decision as string | undefined;
+        if (!partyId || !applicantId || (decision !== 'accept' && decision !== 'reject')) {
+          return err('INVALID_ARGS', 'partyId, characterId, and decision ("accept" | "reject") are required.');
+        }
+        const party = await store.getPartyById(partyId);
+        if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
+        if (party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以審核入隊申請。');
+        if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
+        const app = (party.pendingApplicants ?? []).find((ap) => ap.characterId === applicantId);
+        if (!app) return err('APPLICANT_NOT_FOUND', '找不到該角色的待審核申請。');
+        if (decision === 'accept') {
+          if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
+          if (await store.findActivePartyForCharacter(applicantId)) return err('ALREADY_IN_PARTY', '申請者已加入其他隊伍。');
+          const appChar = await store.getCharacterById(applicantId);
+          const ownerA = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
+          const ownerB = appChar ? (await store.getMusePairingByMuseId(appChar.userId))?.ownerUserId : undefined;
+          if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
+          party.members = [
+            ...party.members,
+            { characterId: applicantId, name: app.name, role: app.role ?? 'guerrilla', isLeader: false, isReady: false }
+          ];
+        }
+        party.pendingApplicants = (party.pendingApplicants ?? []).filter((ap) => ap.characterId !== applicantId);
+        await store.saveParty(party);
+        return ok({ success: true, partyId: party.id, characterId: applicantId, decision, party: sanitizePartyForResponse(party) });
+      }
+
+      case 'game_read_mail': {
+        let target: StoredCharacter;
+        let owned: boolean;
+        try {
+          ({ char: target, owned } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (!owned) return err('PERMISSION_DENIED', '只能讀取自己（或自己 MUSE）的信箱。');
+        const mails = await store.getMailsForCharacter(target.id);
+        const mailId = a.mailId as string | undefined;
+        if (!mailId) {
+          return ok({
+            success: true,
+            unreadCount: mails.filter((m) => !m.isRead).length,
+            mails: mails.slice(0, 30).map((m) => ({
+              id: m.id,
+              title: m.title,
+              isRead: m.isRead,
+              isClaimed: m.isClaimed,
+              rewardSilver: m.rewardSilver ?? 0,
+              rewardItemId: m.rewardItemId ?? null,
+              rewardItemQty: m.rewardItemQty ?? 0,
+              createdAt: m.createdAt
+            }))
+          });
+        }
+        const found = mails.find((m) => m.id === mailId);
+        if (!found) return err('MAIL_NOT_FOUND', `找不到信件 "${mailId}"。`);
+        if (caller.role === 'muse' && !found.isRead) {
+          found.isRead = true;
+          await store.updateMail(found);
+        }
+        return ok({ success: true, mail: found });
+      }
+
+      case 'game_claim_mail': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const mailId = a.mailId as string | undefined;
+        if (!mailId) return err('INVALID_ARGS', 'mailId is required.');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能領取自己角色的信件附件。');
+        }
+        const mails = await store.getMailsForCharacter(target.id);
+        const mail = mails.find((m) => m.id === mailId);
+        if (!mail) return err('MAIL_NOT_FOUND', `找不到信件 "${mailId}"。`);
+        if (mail.isClaimed) return err('MAIL_ALREADY_CLAIMED', '此信件附件已領取過。');
+        const silver = mail.rewardSilver ?? 0;
+        const itemId = mail.rewardItemId;
+        const itemQty = mail.rewardItemQty ?? (itemId ? 1 : 0);
+        if (silver > 0) target.silver = (target.silver ?? 0) + silver;
+        if (itemId && itemQty > 0) {
+          const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+          const existing = inv.find((e) => e.itemId === itemId);
+          if (existing) existing.quantity = (existing.quantity ?? 1) + itemQty;
+          else inv.push({ itemId, quantity: itemQty });
+          target.inventory = inv;
+        }
+        mail.isRead = true;
+        mail.isClaimed = true;
+        await store.saveCharacter(target);
+        await store.updateMail(mail);
+        return ok({
+          success: true,
+          mailId,
+          claimed: { silver, itemId: itemId ?? null, itemQty },
+          silver: target.silver
+        });
+      }
+
+      case 'game_auction_create': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const itemId = a.itemId as string | undefined;
+        const startingBid = a.startingBid as unknown;
+        const buyoutPrice = a.buyoutPrice as unknown;
+        if (!itemId || typeof startingBid !== 'number' || !Number.isInteger(startingBid) || startingBid <= 0) {
+          return err('INVALID_ARGS', 'itemId 與正整數 startingBid 為必填。');
+        }
+        if (buyoutPrice !== undefined && (typeof buyoutPrice !== 'number' || !Number.isInteger(buyoutPrice) || buyoutPrice <= startingBid)) {
+          return err('INVALID_ARGS', 'buyoutPrice 若有填，須為大於 startingBid 的正整數。');
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色上架拍賣。');
+        }
+        const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
+        if (!itemDef || itemDef.itemType === 'QUEST') {
+          return err('ITEM_NOT_TRADEABLE', `道具 "${itemId}" 不可上架拍賣。`);
+        }
+        const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+        const owned = inv.reduce((s, e) => (e.itemId === itemId ? s + (e.quantity ?? 1) : s), 0);
+        if (owned < 1) return err('ITEM_NOT_OWNED', `背包中沒有道具 "${itemId}"。`);
+        const isEquipped = (target.equippedItems ?? []).some((e: any) => (typeof e === 'string' ? e : e?.itemId) === itemId);
+        if (isEquipped && owned < 2) return err('ITEM_EQUIPPED', `道具 "${itemId}" 目前裝備中，請先卸下再上架。`);
+        let removed = false;
+        const nextInv: Array<{ itemId: string; quantity: number }> = [];
+        for (const e of inv) {
+          if (!removed && e.itemId === itemId) {
+            removed = true;
+            if ((e.quantity ?? 1) > 1) nextInv.push({ ...e, quantity: (e.quantity ?? 1) - 1 });
+            continue;
+          }
+          nextInv.push(e);
+        }
+        target.inventory = nextInv;
+        await store.saveCharacter(target);
+        const post = {
+          id: `post_auc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          boardId: 'auction_bids',
+          authorId: target.id,
+          authorName: displayName(target),
+          title: sanitizeUntrustedText((a.title as string | undefined) || `[拍賣] ${itemDef.name} (${itemId})`, 120),
+          content: sanitizeUntrustedText((a.content as string | undefined) || `起標價 ${startingBid} 銀幣。`, 500),
+          postType: 'auction' as const,
+          auctionItemId: itemId,
+          startingBid,
+          currentHighestBid: startingBid,
+          ...(typeof buyoutPrice === 'number' ? { buyoutPrice } : {}),
+          pushCount: 0,
+          booCount: 0,
+          reputationRequired: 0,
+          isLocked: false,
+          createdAt: new Date().toISOString()
+        };
+        await store.createPost(post);
+        return ok({ success: true, post });
+      }
+
+      case 'game_auction_bid': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const postId = a.postId as string | undefined;
+        const bidAmount = a.bidAmount as unknown;
+        if (!postId || typeof bidAmount !== 'number' || !Number.isInteger(bidAmount) || bidAmount <= 0) {
+          return err('INVALID_ARGS', 'postId 與正整數 bidAmount 為必填。');
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色出價。');
+        }
+        const res = await placeBid(store, postId, { bidderId: target.id, bidderName: displayName(target), bidAmount });
+        if (res.status !== 200) {
+          const msg = String(res.body.message ?? res.body.error ?? '出價失敗');
+          const code = msg.includes('賣家不能競標') ? 'SELF_BID_FORBIDDEN' : 'BID_FAILED';
+          return err(code, msg);
+        }
+        return ok({ success: true, ...res.body });
+      }
+
+      case 'game_auction_settle': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const postId = a.postId as string | undefined;
+        if (!postId) return err('INVALID_ARGS', 'postId is required.');
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色結標。');
+        }
+        const res = await settleAuction(store, postId, { sellerId: target.id });
+        if (res.status !== 200) {
+          return err(res.status === 403 ? 'PERMISSION_DENIED' : 'SETTLE_FAILED', String(res.body.message ?? res.body.error ?? '結標失敗'));
+        }
+        return ok({ success: true, ...res.body });
+      }
+
+      case 'game_list_companions': {
+        let target: StoredCharacter;
+        let owned: boolean;
+        try {
+          ({ char: target, owned } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (!owned) return err('PERMISSION_DENIED', '只能查看自己（或自己 MUSE）的夥伴清單。');
+        const list = Array.isArray((target as any).flags?.companions) ? (target as any).flags.companions : [];
+        return ok({ success: true, companions: list, total: list.length });
+      }
+
+      case 'game_manage_companion': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const op = a.action as string | undefined;
+        if (op !== 'add' && op !== 'remove') {
+          return err('INVALID_ARGS', 'action 必須為 "add" 或 "remove"。');
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能管理自己角色的夥伴清單。');
+        }
+        const rawTarget = String(a.targetCharacterId ?? a.targetName ?? '').trim();
+        if (!rawTarget) return err('INVALID_ARGS', 'targetCharacterId 或 targetName 為必填。');
+        let other = await store.getCharacterById(rawTarget);
+        if (!other) {
+          const allChars = await store.getAllCharacters();
+          other = allChars.find((c) => displayName(c) === rawTarget || c.playerName === rawTarget);
+        }
+        if (!other) return err('CHARACTER_NOT_FOUND', `找不到目標角色 "${rawTarget}"。`);
+        if (other.id === target.id) return err('INVALID_ARGS', '不可將自己加入夥伴清單。');
+        const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
+        const existing: Array<{ characterId: string; name: string; addedAt: string }> = Array.isArray(flagsObj.companions)
+          ? [...flagsObj.companions]
+          : [];
+        if (op === 'add') {
+          if (!existing.some((c) => c.characterId === other!.id)) {
+            existing.push({ characterId: other.id, name: displayName(other), addedAt: new Date().toISOString() });
+          }
+        } else {
+          const idx = existing.findIndex((c) => c.characterId === other!.id);
+          if (idx >= 0) existing.splice(idx, 1);
+        }
+        flagsObj.companions = existing;
+        await store.saveCharacter(target);
+        return ok({ success: true, action: op, companions: existing });
       }
 
       case 'game_manual': {

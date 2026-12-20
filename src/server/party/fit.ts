@@ -1,6 +1,7 @@
 import type { Party } from '../../domain/mission/types';
 import { POSITION_LABELS } from '../../domain/party/partyWizard';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { findCombatNpcPrototype } from '../../data/combatPrototypes';
 
 /**
  * 分工適配度（A 案第 6 步；K 2026-12-11 11:01 定案）
@@ -69,6 +70,7 @@ export interface CommissionFitInput {
   id: string;
   requiredRoles?: Record<string, number>;
   lockedPositionsQuota?: Record<string, number>;
+  requiredNpcIds?: string[];
   minLevel?: number;
   levelRequirement?: number;
   recommendedMembers?: number;
@@ -82,6 +84,17 @@ const ROLE_LABELS: Record<string, string> = {
   scout: '斥候',
   support: '支援'
 };
+
+const ROLE_ALIASES: Record<string, string> = {
+  support: 'aider',
+  aider: 'aider',
+  scout: 'guerrilla',
+  guerrilla: 'guerrilla'
+};
+
+function normalizeFitRole(role?: string): string {
+  return role ? (ROLE_ALIASES[role] ?? role) : '';
+}
 
 function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
@@ -106,6 +119,7 @@ export function findCommissionForDestination(
     id: found.id,
     requiredRoles: found.requiredRoles as Record<string, number> | undefined,
     lockedPositionsQuota: (found as { storyInjection?: { lockedPositionsQuota?: Record<string, number> } }).storyInjection?.lockedPositionsQuota,
+    requiredNpcIds: found.storyInjection?.requiredNpcIds,
     minLevel: found.minLevel,
     levelRequirement: found.levelRequirement,
     recommendedMembers: found.recommendedMembers
@@ -147,12 +161,18 @@ export function computeFit(
   const requiredRoles = roleRequirements(party, commission);
   const assignedCount = new Map<string, number>();
   for (const a of assignments) {
-    if (!a.role) continue;
-    assignedCount.set(a.role, (assignedCount.get(a.role) ?? 0) + 1);
+    const norm = normalizeFitRole(a.role);
+    if (!norm) continue;
+    assignedCount.set(norm, (assignedCount.get(norm) ?? 0) + 1);
+  }
+  for (const npcId of commission?.requiredNpcIds ?? []) {
+    const proto = findCombatNpcPrototype(npcId);
+    const norm = normalizeFitRole(proto?.position);
+    if (norm) assignedCount.set(norm, (assignedCount.get(norm) ?? 0) + 1);
   }
   for (const [role, needed] of Object.entries(requiredRoles)) {
     if (needed <= 0) continue;
-    const have = assignedCount.get(role) ?? 0;
+    const have = assignedCount.get(normalizeFitRole(role)) ?? 0;
     const id = `role:${role}`;
     if (have >= needed) {
       requirements.push({
@@ -226,8 +246,13 @@ export function computeFit(
 
   const fillsFor = (member: FitMemberInput): string[] => {
     const fills: string[] = [];
-    if (member.role && (requiredRoles[member.role] ?? 0) > 0) {
-      fills.push(`role:${member.role}`);
+    const memberNorm = normalizeFitRole(member.role);
+    if (memberNorm) {
+      for (const [reqRole, needed] of Object.entries(requiredRoles)) {
+        if (needed > 0 && normalizeFitRole(reqRole) === memberNorm) {
+          fills.push(`role:${reqRole}`);
+        }
+      }
     }
     if (typeof minLevel === 'number' && minLevel > 0 && member.level >= minLevel) {
       fills.push('level');
@@ -299,23 +324,33 @@ export function computeApplicantFit(
   const requiredRoles = roleRequirements(party, commission);
   const currentCount = new Map<string, number>();
   for (const m of party.members) {
-    if (!m.role) continue;
-    currentCount.set(m.role, (currentCount.get(m.role) ?? 0) + 1);
+    const norm = normalizeFitRole(m.role);
+    if (!norm) continue;
+    currentCount.set(norm, (currentCount.get(norm) ?? 0) + 1);
+  }
+  for (const npcId of commission?.requiredNpcIds ?? []) {
+    const proto = findCombatNpcPrototype(npcId);
+    const norm = normalizeFitRole(proto?.position);
+    if (norm) currentCount.set(norm, (currentCount.get(norm) ?? 0) + 1);
   }
   const wouldFill: string[] = [];
   const notes: string[] = [];
-  if (applicant.role && (requiredRoles[applicant.role] ?? 0) > 0) {
-    const needed = requiredRoles[applicant.role];
-    const have = currentCount.get(applicant.role) ?? 0;
-    const id = `role:${applicant.role}`;
+  const applicantNorm = normalizeFitRole(applicant.role);
+  const matchedReq = applicantNorm
+    ? Object.entries(requiredRoles).find(([r, n]) => n > 0 && normalizeFitRole(r) === applicantNorm)
+    : undefined;
+  if (applicant.role && matchedReq) {
+    const [reqRole, needed] = matchedReq;
+    const have = currentCount.get(applicantNorm) ?? 0;
+    const id = `role:${reqRole}`;
     if (have < needed) {
       wouldFill.push(id);
       notes.push(
-        `${roleLabel(applicant.role)}尚缺 ${needed - have} 名，加入後由 ${have} 名增至 ${have + 1} 名` +
+        `${roleLabel(reqRole)}尚缺 ${needed - have} 名，加入後由 ${have} 名增至 ${have + 1} 名` +
           (have + 1 >= needed ? '，滿足需求' : `，仍缺 ${needed - have - 1} 名`)
       );
     } else {
-      notes.push(`${roleLabel(applicant.role)}已滿足（已有 ${have} 名），加入不補缺口`);
+      notes.push(`${roleLabel(reqRole)}已滿足（已有 ${have} 名），加入不補缺口`);
     }
   } else if (applicant.role) {
     notes.push(`${roleLabel(applicant.role)}非本次委託需求崗位`);

@@ -102,39 +102,39 @@ function learnSkill(character: any, skillId: string): void {
 }
 
 const TRACK_MAP: Record<string, { type: 'skill' | 'item'; id: string; silver: number; exp: number; rep: number }> = {
-  ql20108_track_a_skill_disassemble: { type: 'skill', id: 'SK40206', silver: 1000, exp: 500, rep: 15 },
-  ql20108_track_a_skill_beast: { type: 'skill', id: 'SK10208', silver: 1000, exp: 500, rep: 15 },
-  ql20108_track_b_blueprint_goggles: { type: 'item', id: 'MT81004', silver: 1000, exp: 500, rep: 15 },
-  ql20109_track_a_skill_herb: { type: 'skill', id: 'SK60002', silver: 1000, exp: 500, rep: 15 },
-  ql20109_track_a_skill_fieldprep: { type: 'skill', id: 'SK30206', silver: 1000, exp: 500, rep: 15 },
-  ql20109_track_a_skill_flame: { type: 'skill', id: 'SK10213', silver: 1000, exp: 500, rep: 15 },
-  ql20109_track_b_blueprint_pouch: { type: 'item', id: 'MT81005', silver: 1000, exp: 500, rep: 15 },
-  ql20110_track_a_skill_heavyfoot: { type: 'skill', id: 'SK60003', silver: 1000, exp: 500, rep: 15 },
-  ql20110_track_a_skill_repair: { type: 'skill', id: 'SK50208', silver: 1000, exp: 500, rep: 15 },
-  ql20110_track_a_skill_breakershell: { type: 'skill', id: 'SK50209', silver: 1000, exp: 500, rep: 15 },
-  ql20110_track_b_blueprint_belt: { type: 'item', id: 'MT81006', silver: 1000, exp: 500, rep: 15 },
-  ql20111_track_a_skill_requiem: { type: 'skill', id: 'SK70208', silver: 1000, exp: 500, rep: 15 },
-  ql20111_track_b_blueprint_bell: { type: 'item', id: 'MT81007', silver: 1000, exp: 500, rep: 15 },
-  ql20112_track_a_skill_dualwield: { type: 'skill', id: 'SK60001', silver: 1500, exp: 600, rep: 20 },
-  ql20112_track_a_skill_hammer: { type: 'skill', id: 'SK50207', silver: 1500, exp: 600, rep: 20 },
-  ql20112_track_b_blueprint_hammer: { type: 'item', id: 'MT81002', silver: 1500, exp: 600, rep: 20 },
-  ql20112_track_b_blueprint_dagger: { type: 'item', id: 'MT81003', silver: 1500, exp: 600, rep: 20 },
-  ql20113_track_a_skill_guard: { type: 'skill', id: 'SK20208', silver: 1200, exp: 500, rep: 15 },
-  ql20113_track_a_skill_scale: { type: 'skill', id: 'SK10209', silver: 1200, exp: 500, rep: 15 },
-  ql20113_track_b_blueprint_cloak: { type: 'item', id: 'MT81008', silver: 1200, exp: 500, rep: 15 },
-  ql20114_track_a_skill_reap: { type: 'skill', id: 'SK10210', silver: 1200, exp: 500, rep: 15 },
-  ql20114_track_b_blueprint_bracer: { type: 'item', id: 'MT81009', silver: 1200, exp: 500, rep: 15 },
-  ql20115_track_a_skill_spear: { type: 'skill', id: 'SK10211', silver: 1500, exp: 600, rep: 20 },
-  ql20115_track_a_skill_palm: { type: 'skill', id: 'SK10212', silver: 1500, exp: 600, rep: 20 },
-  ql20115_track_b_blueprint_shield: { type: 'item', id: 'MT81010', silver: 1500, exp: 600, rep: 20 },
-  ql20116_track_a_skill_shadow: { type: 'skill', id: 'SK10214', silver: 1500, exp: 600, rep: 20 },
-  ql20116_track_a_skill_intuition: { type: 'skill', id: 'SK60004', silver: 1500, exp: 600, rep: 20 },
-  ql20116_track_b_blueprint_mask: { type: 'item', id: 'MT81011', silver: 1500, exp: 600, rep: 20 },
-  ql20117_track_a_skill_smashmech: { type: 'skill', id: 'SK50210', silver: 1500, exp: 600, rep: 20 },
-  ql20117_track_b_blueprint_ring: { type: 'item', id: 'MT81012', silver: 1500, exp: 600, rep: 20 },
-  ql20118_track_a_skill_burst: { type: 'skill', id: 'SK70209', silver: 1500, exp: 600, rep: 20 },
-  ql20118_track_a_skill_conserve: { type: 'skill', id: 'SK60005', silver: 1500, exp: 600, rep: 20 },
-  ql20118_track_b_blueprint_robe: { type: 'item', id: 'MT81013', silver: 1500, exp: 600, rep: 20 }
+  ql20108_track_a_skill_disassemble: { type: 'skill', id: 'SK40206', silver: 250, exp: 150, rep: 3 },
+  ql20108_track_a_skill_beast: { type: 'skill', id: 'SK10208', silver: 250, exp: 150, rep: 3 },
+  ql20108_track_b_blueprint_goggles: { type: 'item', id: 'MT81004', silver: 250, exp: 150, rep: 3 },
+  ql20109_track_a_skill_herb: { type: 'skill', id: 'SK60002', silver: 250, exp: 150, rep: 3 },
+  ql20109_track_a_skill_fieldprep: { type: 'skill', id: 'SK30206', silver: 250, exp: 150, rep: 3 },
+  ql20109_track_a_skill_flame: { type: 'skill', id: 'SK10213', silver: 250, exp: 150, rep: 3 },
+  ql20109_track_b_blueprint_pouch: { type: 'item', id: 'MT81005', silver: 250, exp: 150, rep: 3 },
+  ql20110_track_a_skill_heavyfoot: { type: 'skill', id: 'SK60003', silver: 250, exp: 150, rep: 3 },
+  ql20110_track_a_skill_repair: { type: 'skill', id: 'SK50208', silver: 250, exp: 150, rep: 3 },
+  ql20110_track_a_skill_breakershell: { type: 'skill', id: 'SK50209', silver: 250, exp: 150, rep: 3 },
+  ql20110_track_b_blueprint_belt: { type: 'item', id: 'MT81006', silver: 250, exp: 150, rep: 3 },
+  ql20111_track_a_skill_requiem: { type: 'skill', id: 'SK70208', silver: 250, exp: 150, rep: 3 },
+  ql20111_track_b_blueprint_bell: { type: 'item', id: 'MT81007', silver: 250, exp: 150, rep: 3 },
+  ql20112_track_a_skill_dualwield: { type: 'skill', id: 'SK60001', silver: 350, exp: 200, rep: 4 },
+  ql20112_track_a_skill_hammer: { type: 'skill', id: 'SK50207', silver: 350, exp: 200, rep: 4 },
+  ql20112_track_b_blueprint_hammer: { type: 'item', id: 'MT81002', silver: 350, exp: 200, rep: 4 },
+  ql20112_track_b_blueprint_dagger: { type: 'item', id: 'MT81003', silver: 350, exp: 200, rep: 4 },
+  ql20113_track_a_skill_guard: { type: 'skill', id: 'SK20208', silver: 300, exp: 180, rep: 4 },
+  ql20113_track_a_skill_scale: { type: 'skill', id: 'SK10209', silver: 300, exp: 180, rep: 4 },
+  ql20113_track_b_blueprint_cloak: { type: 'item', id: 'MT81008', silver: 300, exp: 180, rep: 4 },
+  ql20114_track_a_skill_reap: { type: 'skill', id: 'SK10210', silver: 300, exp: 180, rep: 4 },
+  ql20114_track_b_blueprint_bracer: { type: 'item', id: 'MT81009', silver: 300, exp: 180, rep: 4 },
+  ql20115_track_a_skill_spear: { type: 'skill', id: 'SK10211', silver: 400, exp: 250, rep: 5 },
+  ql20115_track_a_skill_palm: { type: 'skill', id: 'SK10212', silver: 400, exp: 250, rep: 5 },
+  ql20115_track_b_blueprint_shield: { type: 'item', id: 'MT81010', silver: 400, exp: 250, rep: 5 },
+  ql20116_track_a_skill_shadow: { type: 'skill', id: 'SK10214', silver: 400, exp: 250, rep: 5 },
+  ql20116_track_a_skill_intuition: { type: 'skill', id: 'SK60004', silver: 400, exp: 250, rep: 5 },
+  ql20116_track_b_blueprint_mask: { type: 'item', id: 'MT81011', silver: 400, exp: 250, rep: 5 },
+  ql20117_track_a_skill_smashmech: { type: 'skill', id: 'SK50210', silver: 400, exp: 250, rep: 5 },
+  ql20117_track_b_blueprint_ring: { type: 'item', id: 'MT81012', silver: 400, exp: 250, rep: 5 },
+  ql20118_track_a_skill_burst: { type: 'skill', id: 'SK70209', silver: 400, exp: 250, rep: 5 },
+  ql20118_track_a_skill_conserve: { type: 'skill', id: 'SK60005', silver: 400, exp: 250, rep: 5 },
+  ql20118_track_b_blueprint_robe: { type: 'item', id: 'MT81013', silver: 400, exp: 250, rep: 5 }
 };
 
 /**
@@ -415,9 +415,10 @@ export function executeStoryChoice(
   if (actionValue === 'stir_answer_call') {
     character.stirSecretKey = true;
     character.flags.stir_awakened_key = true;
+    character.flags.stir_secret_unlocked = true;
     return {
       applied: true,
-      message: '解鎖斯提爾秘鑰與專屬論壇板塊。',
+      message: '解鎖斯提爾秘鑰與專屬論壇板塊（stir_underground）。',
       nextActId: 'act_10030_03a',
       nextNodeIndex: 0,
       sendMailId: 'mail_stir_awakening',
@@ -437,9 +438,11 @@ export function executeStoryChoice(
   }
 
   if (actionValue === 'teyna_herb_repeat_handin') {
-    const flowerCount = getItemQty(character, 'MT21001');
-    if (flowerCount >= 100) {
-      removeItemQty(character, 'MT21001', 100);
+    const tearCount = getItemQty(character, 'MT21004');
+    const legacyCount = getItemQty(character, 'MT21001');
+    if (tearCount >= 10 || legacyCount >= 100) {
+      if (tearCount >= 10) removeItemQty(character, 'MT21004', 10);
+      else removeItemQty(character, 'MT21001', 100);
       const repeatCount = character.flags.teyna_herb_repeat_count || 0;
       const reward = evaluateTeynaHerbReward(repeatCount);
       character.silver = (character.silver || 0) + reward.silver;
@@ -454,7 +457,7 @@ export function executeStoryChoice(
         logCategory: 'action'
       };
     }
-    const msg = `[任務] 素材不足：[晨星淚的花] 尚缺 ${100 - flowerCount}`;
+    const msg = `[任務] 素材不足：[晨星淚](MT21004) 尚缺 ${10 - tearCount}（可承接委託 CM40207／CM40101／CM40102 取得）`;
     return { applied: false, message: msg, error: msg, logCategory: 'action' };
   }
 

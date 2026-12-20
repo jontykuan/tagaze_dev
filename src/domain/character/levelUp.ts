@@ -4,6 +4,10 @@ export interface AutoLevelResult {
   levelsGained: number;
 }
 
+export function expRequiredForNextLevel(level: number): number {
+  return Math.max(1, Math.floor(level)) * 200;
+}
+
 /**
  * Applies gained EXP and performs deterministic auto-leveling at `level * 200` EXP per level.
  */

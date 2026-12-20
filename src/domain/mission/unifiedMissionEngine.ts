@@ -285,46 +285,45 @@ export class UnifiedMissionEngine {
 
     if (extraPartyMembers && extraPartyMembers.length > 0) {
       members.push(...extraPartyMembers);
-    } else {
-      const requiredNpcIds = commission.storyInjection?.requiredNpcIds || (commission.id === 'CM40001' ? ['NP50010'] : []);
-      for (const npcId of requiredNpcIds) {
-        const proto = findCombatNpcPrototype(npcId);
-        if (proto) {
-          const npcAttrs = { ...proto.attributes };
-          const actions = (NPC_COMBAT_PROFILES as any)[proto.name === '希魯魯' ? 'hiruru' : proto.name] ||
-            (NPC_COMBAT_PROFILES as any)[npcId] || {
-              position: proto.position,
-              skills: proto.equippedSkills,
-              actions: { 1: ['支援', '搜索'], 2: ['支援', '作業'], 3: ['支援', '搜索'] }
-            };
-          members.push({
-            characterId: proto.id,
-            name: proto.name,
-            level: proto.level,
-            isNpc: true,
-            role: proto.role,
-            position: proto.position || 'support',
-            hp: proto.hp,
-            maxHp: proto.maxHp,
-            mp: proto.mp,
-            maxMp: proto.maxMp,
-            actionSpeed: 11,
-            currentAction: proto.position === 'support' ? 'support' : 'combat',
-            phaseActionCandidates: actions.actions || { 1: ['支援', '搜索'], 2: ['支援', '作業'], 3: ['支援', '搜索'] },
-            executedActionsInPhase: { 1: [], 2: [], 3: [] },
-            contributionMarks: { might: 0, mercy: 0, vigilance: 0, diligence: 0, harvest: 0, endurance: 0, greed: 0, temperance: 0 },
-            attributes: npcAttrs,
-            defense: 12,
-            currentActionGauge: 0,
-            maxActionGauge: ActionGaugeEngine.calculateMaxGauge(npcAttrs.AGI, npcAttrs.VIT, proto.level),
-            fatigueStacks: 0,
-            activeAttachments: [],
-            skillThresholdMode: 'simple',
-            skillThresholds: {},
-            formulaSlots: [null, null, null],
-            equippedSkills: [...proto.equippedSkills]
-          });
-        }
+    }
+    const requiredNpcIds = commission.storyInjection?.requiredNpcIds || (commission.id === 'CM40001' ? ['NP50010'] : []);
+    for (const npcId of requiredNpcIds) {
+      const proto = findCombatNpcPrototype(npcId);
+      if (proto && !members.some((m) => m.characterId === proto.id)) {
+        const npcAttrs = { ...proto.attributes };
+        const actions = (NPC_COMBAT_PROFILES as any)[proto.name === '希魯魯' ? 'hiruru' : proto.name] ||
+          (NPC_COMBAT_PROFILES as any)[npcId] || {
+            position: proto.position,
+            skills: proto.equippedSkills,
+            actions: { 1: ['支援', '搜索'], 2: ['支援', '作業'], 3: ['支援', '搜索'] }
+          };
+        members.push({
+          characterId: proto.id,
+          name: proto.name,
+          level: proto.level,
+          isNpc: true,
+          role: proto.role,
+          position: proto.position || 'support',
+          hp: proto.hp,
+          maxHp: proto.maxHp,
+          mp: proto.mp,
+          maxMp: proto.maxMp,
+          actionSpeed: 11,
+          currentAction: proto.position === 'support' ? 'support' : 'combat',
+          phaseActionCandidates: actions.actions || { 1: ['支援', '搜索'], 2: ['支援', '作業'], 3: ['支援', '搜索'] },
+          executedActionsInPhase: { 1: [], 2: [], 3: [] },
+          contributionMarks: { might: 0, mercy: 0, vigilance: 0, diligence: 0, harvest: 0, endurance: 0, greed: 0, temperance: 0 },
+          attributes: npcAttrs,
+          defense: 12,
+          currentActionGauge: 0,
+          maxActionGauge: ActionGaugeEngine.calculateMaxGauge(npcAttrs.AGI, npcAttrs.VIT, proto.level),
+          fatigueStacks: 0,
+          activeAttachments: [],
+          skillThresholdMode: 'simple',
+          skillThresholds: {},
+          formulaSlots: [null, null, null],
+          equippedSkills: [...proto.equippedSkills]
+        });
       }
     }
 
