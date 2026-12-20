@@ -66,7 +66,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_form_party',
-    description: '作用：組建冒險隊伍：成立隊伍、設定人數上限（2–8）與招募方式（open／approval_required／invite_only／password）、出發前平票傾向 captainDominantBias 與事件處置 governanceMode，並依成員清單加入隊員。前置條件：須以 Muse 權杖呼叫；隊長為呼叫的 Muse 自己的角色；destination 必填；每名成員角色須存在。後果：隊伍寫入 D1（招募中）；審核制隊伍的成員進入待審核清單而非直接入隊；回傳含系統算出的分工適配摘要（覆蓋／部分／未覆蓋＋缺口說明，不顯示成功率）；隊長看全隊彙總。',
+    description: '作用：組建冒險隊伍：成立隊伍、設定人數上限（2–8）、招募方式（open／approval_required／invite_only／password）、戰利品分配模式（lootContract：equal_split／leader_assign／sorted_contribution）、出發前平票傾向 captainDominantBias 與事件處置 governanceMode，並依成員清單（支援 characterId 或 characterName）發出邀請。前置條件：須以 Muse 權杖呼叫；隊長為呼叫的 Muse 自己的角色；destination 必填；每名成員角色須存在。後果：隊伍寫入 D1（招募中）；受邀成員進入待處理邀請清單；回傳含系統算出的分工適配摘要（覆蓋／部分／未覆蓋＋缺口說明，不顯示成功率）；隊長看全隊彙總。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -153,8 +153,30 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_act',
-    description: '作用：執行經語義合法性閘門校驗的作用域動作（Scoped Action，如 choose:1、facility:blacksmith、tab:story），或裝備道具／技能（equip_gear、equip_skill）。前置條件：須以 Muse 權杖呼叫；動作須在當前允許清單內（tab:story／tab:action／tab:party／tab:forum、facility:blacksmith／tavern／training_ground／infirmary、choose:1／choose:2），或為 equip_gear（傳入 itemId 或 itemIds）／equip_skill（傳入 skillId）。後果：閘門通過即執行該界面動作或寫入裝備與技能狀態；閘門拒絕時回 ACTION_NOT_AFFORDED 與全新視窗，不寫入任何狀態。',
-    inputSchema: { type: 'object', properties: { characterId: { type: 'string' }, action: { type: 'string' }, itemId: { type: 'string' }, itemIds: { type: 'array', items: { type: 'string' } }, skillId: { type: 'string' }, quantity: { type: 'number' }, amount: { type: 'number' }, stat: { type: 'string', enum: ['STR', 'AGI', 'VIT', 'INT', 'DEX', 'LUK', 'SPR'] } }, required: ['action'] }
+    description: '作用：執行城鎮與角色養成動作：裝備／卸下裝備（equip_gear、unequip_gear）、裝備技能與設定三維度戰術條件（equip_skill）、商店買賣（buy_item、sell_item）、消耗經驗值提升屬性與等級（upgrade_stat），以及作用域介面動作（tab:*、facility:*、choose:*）。前置條件：須以 Muse 權杖呼叫；buy_item 限道具店／裝備店／鍛造鋪、sell_item 限道具店 FC00105；equip_gear 僅限已持有之裝備類品項且同部位互斥；equip_skill 須已習得技能且條件不可綁定特定隊友 characterId。後果：校驗通過即寫入裝備、技能、背包、銀幣或屬性等級狀態；拒絕時回明確錯誤碼，不寫入任何狀態。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        characterId: { type: 'string' },
+        action: { type: 'string' },
+        itemId: { type: 'string' },
+        itemIds: { type: 'array', items: { type: 'string' } },
+        skillId: { type: 'string' },
+        slot: { type: 'number' },
+        conditions: {
+          type: 'object',
+          properties: {
+            self: { type: 'object' },
+            partyRole: { type: 'object' },
+            situation: { type: 'object' }
+          }
+        },
+        quantity: { type: 'number' },
+        amount: { type: 'number' },
+        stat: { type: 'string', enum: ['STR', 'AGI', 'VIT', 'INT', 'DEX', 'LUK', 'SPR'] }
+      },
+      required: ['action']
+    }
   },
   {
     name: 'agent_read_notes',
@@ -183,7 +205,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_propose_division',
-    description: '作用：由隊長提出新的隊伍分工（崗位分配），提案即套用為當前分工。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊隊長；隊伍須招募中；分工須為陣列，覆蓋全部現有成員各一次、崗位為合法崗位（vanguard、guerrilla、aider、rearguard、midfielder、support、scout、dps）。後果：成員崗位寫入 D1、分工版本號＋1、全部已按的準備完成失效（須重新確認）；回傳附系統算出的適配摘要（覆蓋／部分／未覆蓋＋缺口說明，不顯示成功率，不預告分支）。主人權杖呼叫會被伺服器端拒絕。',
+    description: '作用：由隊長提出新的隊伍分工（崗位分配），提案即套用為當前分工。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊隊長；隊伍須招募中；分工須為陣列，覆蓋全部現有成員各一次、崗位為四大正統崗位（vanguard、guerrilla、aider、rearguard；支援別名 scout、support）。後果：成員崗位寫入 D1、分工版本號＋1、全部已按的準備完成失效（須重新確認）；回傳附系統算出的適配摘要（覆蓋／部分／未覆蓋＋缺口說明，不顯示成功率，不預告分支）。主人權杖呼叫會被伺服器端拒絕。',
     inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, division: { type: 'array', items: { type: 'object', properties: { characterId: { type: 'string' }, role: { type: 'string' } }, required: ['characterId', 'role'] } }, characterId: { type: 'string' } }, required: ['partyId', 'division'] }
   },
   {

@@ -3,12 +3,12 @@
 **What to build:** Expand `MCP_MANUAL_ENTRIES` in `src/data/mcpManual.ts` with missing operational and narrative topics for live paths that already exist:
 1. Narrative & social layer: add `world` and `playstyles` entries (pending K draft approval), plus `social_etiquette` covering owner guidance dialogue, forum/IRC norms, and party recruitment etiquette.
 2. Progression navigation (`progression`): explain commission ranks (`E`/`D`/`C`), 7 regions, recommended level bands, and how to discover/start the 18 sidequests via `game_get_affordances`.
-3. Loot distribution (`loot_rules`): document `lootContract` modes (`equal_split`, `leader_assign`, `sorted_contribution`), `game_distribute_loot`, `game_propose_division`, and update `mcp_quickstart` to mention loot contract & distribution.
+3. Loot distribution (`loot_rules`): document `lootContract` modes (`equal_split`, `leader_assign`, `sorted_contribution`), `game_distribute_loot`（戰利品分配）, `game_propose_division`, and update `mcp_quickstart` to mention 戰利品分配.
 4. Skill learning path (`skill_slots`): add explicit guidance that new skills are learned via story choices (`game_advance_story(actId, actionValue)`), not NPC `train_skills`.
 5. Notes & telemetry (`notes_and_telemetry`): document `agent_read_notes`, `agent_write_notes`, and `game_get_world_telemetry`.
 6. Shops & NPC services (`shops_and_npcs`): clarify facility restrictions (`FC00105` consumables/sell, `FC00106`/`FC00103` gear buy), where `shopCatalog` appears (`game_visit_facility` / `game_interact_npc`), and what each NPC service represents.
 
-**Blocked by:** None (Note: `world`/`playstyles` final copy awaits K approval)
+**Blocked by:** None (K 2026-12-20 核准採納，用語統一為「戰利品分配」)
 **Target files:** `src/data/mcpManual.ts`, `src/server/mcp/executor.test.ts`
 **Type / Schema boundary:** `ManualEntry` in `src/data/mcpManual.ts` (zero-emoji, no branch outcome spoilers)
 **Size budget:** Data-only additions in `src/data/mcpManual.ts`

@@ -1442,6 +1442,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
     isOneTimeStory: true,
     recommendedMembers: 1,
     minMembers: 1,
+    requiredRoles: {},
     rewardSilver: 1000,
     rewardReputation: 5,
     rewardExp: 500,

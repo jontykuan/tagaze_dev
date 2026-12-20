@@ -166,6 +166,54 @@ export const SEEDED_COMBAT_PROTOTYPES: CombatNpcPrototype[] = [
     maxMp: 30,
     attributes: { STR: 16, AGI: 12, VIT: 15, INT: 8, DEX: 12, LUK: 10, SPR: 8 },
     equippedSkills: ['SK10101', 'SK20101']
+  },
+  // 10. 沙奈 (Shanai) - 變體 1: 暗渠護衛後衛原型
+  {
+    id: 'CH50101',
+    baseCharId: 5010,
+    variantIndex: 1,
+    name: '沙奈',
+    role: '貴族後衛',
+    position: 'rearguard',
+    level: 7,
+    hp: 110,
+    maxHp: 110,
+    mp: 60,
+    maxMp: 60,
+    attributes: { STR: 10, AGI: 12, VIT: 11, INT: 15, DEX: 13, LUK: 12, SPR: 14 },
+    equippedSkills: ['SK10401', 'SK30104']
+  },
+  // 11. 傑米恩 (Jemien) - 變體 1: 暗渠護衛前鋒原型
+  {
+    id: 'CH50141',
+    baseCharId: 5014,
+    variantIndex: 1,
+    name: '傑米恩',
+    role: '宅邸護衛',
+    position: 'vanguard',
+    level: 7,
+    hp: 155,
+    maxHp: 155,
+    mp: 25,
+    maxMp: 25,
+    attributes: { STR: 17, AGI: 11, VIT: 16, INT: 8, DEX: 12, LUK: 9, SPR: 8 },
+    equippedSkills: ['SK10101', 'SK20101']
+  },
+  // 12. 柯門塔 (Kementa) - 變體 1: 黑吃黑隨行游擊原型
+  {
+    id: 'CH50151',
+    baseCharId: 5015,
+    variantIndex: 1,
+    name: '柯門塔',
+    role: '皮皮幫首領',
+    position: 'guerrilla',
+    level: 8,
+    hp: 140,
+    maxHp: 140,
+    mp: 40,
+    maxMp: 40,
+    attributes: { STR: 14, AGI: 18, VIT: 12, INT: 10, DEX: 17, LUK: 14, SPR: 9 },
+    equippedSkills: ['SK10101', 'SK20101']
   }
 ];
 

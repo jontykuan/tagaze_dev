@@ -5,7 +5,7 @@
   - **Option A (Wire into MCP):** Extend `game_act({ action: 'equip_skill', skillId, slot?, conditions? })` to accept structured 3D tactical conditions (`self`, `partyRole` — strictly forbidding specific characterId binding per `GLOSSARY.md` 3.5 — and `situation`), validate against canonical schema, persist on `equippedSkills`, and surface in `game_look`.
   - **Option B (Trim Manual):** Remove the 3D tactical condition claim from `src/data/mcpManual.ts` (`skill_slots`) until Phase 2 combat authoring opens.
 
-**Blocked by:** K decision (Option A vs Option B)
+**Blocked by:** None (K 2026-12-20 定案：採 Option A 實裝參數)
 **Target files:** `src/server/mcp/types.ts`, `src/server/mcp/executor.ts`, `src/data/mcpManual.ts`, `src/server/mcp/executor.test.ts`
 **Type / Schema boundary:** Optional `conditions` object on `equip_skill` (Option A) or manual-only edit (Option B)
 **Size budget:** <= 35 LOC (Option A) / <= 5 LOC (Option B)

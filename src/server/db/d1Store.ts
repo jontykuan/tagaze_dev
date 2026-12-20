@@ -1056,6 +1056,14 @@ export class D1Store {
     return row ?? undefined;
   }
 
+  public async listRecentCommissionReports(limit = 30): Promise<CommissionReportRow[]> {
+    const res = await this.db
+      .prepare('SELECT * FROM "CommissionReport" ORDER BY "createdAt" DESC LIMIT ?')
+      .bind(limit)
+      .all<CommissionReportRow>();
+    return res.results ?? [];
+  }
+
   public async updateCommissionReportData(missionSessionId: string, data: CommissionReportData): Promise<void> {
     await this.db
       .prepare('UPDATE "CommissionReport" SET "reportJson" = ? WHERE "missionSessionId" = ?')

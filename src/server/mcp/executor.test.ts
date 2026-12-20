@@ -683,7 +683,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const list = await executeMcpTool('game_manual', {}, museCaller, deps);
     expect(list.isError).toBe(false);
     const topics = parseResult(list).topics as Array<{ topic: string }>;
-    expect(topics.length).toBe(14);
+    expect(topics.length).toBe(21);
     expect(topics.some((t) => t.topic === 'mcp_quickstart')).toBe(true);
     expect(topics.some((t) => t.topic === 'marks')).toBe(true);
 
@@ -1555,5 +1555,53 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     );
     expect(dist.isError).toBe(false);
     expect(parseResult(dist).remainingPendingLoot).toEqual([]);
+  });
+
+  it('Tickets 18, 19, 24: exposes lootContract & pendingLeaderLootReports, blocks consumable/duplicate-slot equip, and validates 3D skill conditions', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('工單驗收者');
+    const ch = await store.getCharacterById(charId);
+    ch!.inventory = [
+      { itemId: 'CS11001', quantity: 1 },
+      { itemId: 'WP01001', quantity: 1 },
+      { itemId: 'WP01101', quantity: 1 }
+    ];
+    ch!.learnedSkills = ['SK10101'];
+    await store.saveCharacter(ch!);
+
+    // PT-196: consumable cannot be equipped
+    const badEquip = await executeMcpTool('game_act', { action: 'equip_gear', itemId: 'CS11001' }, museCaller, deps);
+    expect(badEquip.isError).toBe(true);
+    expect(parseResult(badEquip).error).toBe('ITEM_NOT_EQUIPPABLE');
+
+    // PT-221: same-slot weapon replaces old weapon cleanly
+    const eq1 = await executeMcpTool('game_act', { action: 'equip_gear', itemId: 'WP01001' }, museCaller, deps);
+    expect(eq1.isError).toBe(false);
+    const eq2 = await executeMcpTool('game_act', { action: 'equip_gear', itemId: 'WP01101' }, museCaller, deps);
+    expect(eq2.isError).toBe(false);
+    expect(parseResult(eq2).equippedItems).toEqual(['WP01101']);
+    expect(parseResult(eq2).replacedItems).toEqual(['WP01001']);
+
+    // Ticket 24: 3D tactical conditions on equip_skill (forbid characterId binding)
+    const badCond = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK10101', conditions: { partyRole: { characterId: 'c_other' } } },
+      museCaller,
+      deps
+    );
+    expect(badCond.isError).toBe(true);
+    expect(parseResult(badCond).error).toBe('INVALID_CONDITION');
+
+    const okCond = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK10101', conditions: { self: { minMp: 10 }, partyRole: { role: 'vanguard', hpBelowPct: 50 } } },
+      museCaller,
+      deps
+    );
+    expect(okCond.isError).toBe(false);
+    const lookRes = await executeMcpTool('game_look', {}, museCaller, deps);
+    expect(parseResult(lookRes).equippedSkills[0].conditions).toEqual({
+      self: { minMp: 10 },
+      partyRole: { role: 'vanguard', hpBelowPct: 50 }
+    });
   });
 });
