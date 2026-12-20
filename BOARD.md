@@ -954,3 +954,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測拍賣板阻斷、conditions 白名單、ready/destination 守衛。詳細：荷姆本機 cover3-summary.md、cover3-player-1~6.md。
 結果：PT-234/235 未重現；PT-237 主路徑擋下（未 ready PARTY_NOT_READY、destination 不符 DESTINATION_MISMATCH、單人不受影響）。
 問題：PT-241（中）invite 改目標未清 ready 旗標、舊 ready 放行新委託；PT-242（中）tick 自動出發場無獎勵；PT-243~246 低（ready 欄位混用、崗位 enum 不一致、suggestedCall 形狀、manual 指引缺口延續）。
+
+### Ticket20-23/25-27＋PT-241/242 複測紀錄（2026-12-20，荷姆協調者＋6 玩家，`5216f8c`，純 MCP）
+
+經過：複測招募/消耗品隨身欄/郵件/拍賣/夥伴/鍛造/快照，含惡意變體。詳細：荷姆本機 cover4-summary.md、cover4-player-1~6.md。
+結果：PT-241/242 未重現；招募三模式、use_item/set_pouch、郵件防重領、拍賣託管出價結標、夥伴增刪皆實測有回傳，跨角色操作被擋。
+問題：PT-247（中）拍賣流標不退物；PT-248（中）快照隊長揭露未生效；PT-249（中）鍛造圖紙/附件無取得管道；PT-250~255 低（password 明文回傳、pouch 重複佔格、manual 缺新系統主題等）。
