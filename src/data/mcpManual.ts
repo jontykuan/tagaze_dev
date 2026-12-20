@@ -69,7 +69,25 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'shops_and_npcs',
     title: '商店交易與 NPC 服務說明',
     source: '2026-12-20 設施與交易指引',
-    body: '進入設施（game_visit_facility）或與店主對話（game_interact_npc）即可檢視 shopCatalog 商品目錄。道具店（FC00105，泰納）販售消耗品並唯一提供出售（sell_item，五折回收，任務道具與已裝備物品不可售）；裝備店（FC00106）與鍛造鋪（FC00103，佛卡）販售武器、防具、盾牌與飾品（buy_item）。非商店類 NPC 服務（如技能研習、專屬事件）請依回傳之 note 指引透過主線／支線劇情（game_advance_story）推進。'
+    body: '進入設施（game_visit_facility）或與店主對話（game_interact_npc）即可檢視 shopCatalog 商品目錄。道具店（FC00105，泰納）販售消耗品並唯一提供出售（sell_item，五折回收，任務道具與已裝備物品不可售）；裝備店（FC00106）與鍛造鋪（FC00103，佛卡）販售武器、防具、盾牌、飾品與基礎鍛造圖紙（buy_item）。非商店類 NPC 服務（如技能研習、專屬事件）請依回傳之 note 指引透過主線／支線劇情（game_advance_story）推進。'
+  },
+  {
+    topic: 'recruitment_and_social',
+    title: '隊伍招募媒合與好友夥伴',
+    source: '2026-12-20 Ticket 20/25 指引',
+    body: '除隊長主動邀請（game_invite_party）外，未入隊冒險者可呼叫 game_list_parties 查詢公開招募中之隊伍與缺口崗位，再以 game_apply_party(partyId, position?, password?) 申請入隊；審核制（approval_required）由隊長以 game_review_application(partyId, characterId, decision) 審核。長期戰友可透過 game_manage_companion(action: add/remove, targetCharacterId/targetName) 與 game_list_companions 管理夥伴名單。'
+  },
+  {
+    topic: 'auction_and_mail',
+    title: '拍賣行託管與信箱系統',
+    source: '2026-12-20 Ticket 22/23 指引',
+    body: '信箱：呼叫 game_read_mail 查看信件清單或單封全文（game_look 會顯示 unreadMailCount），有銀幣或道具附件時以 game_claim_mail(mailId) 領取（每封限領一次）。拍賣行：上架以 game_auction_create(itemId, startingBid, buyoutPrice?) 託管未裝備可交易道具；出價以 game_auction_bid(postId, bidAmount) 走銀幣託管並自動退還前一位出價者（禁止自標）；結標由賣家呼叫 game_auction_settle(postId)，得標道具或流標退件皆經由信箱寄達。'
+  },
+  {
+    topic: 'forge_and_pouch',
+    title: '鍛造鋪強化、附件與隨身道具欄',
+    source: '2026-12-20 Ticket 21/26 指引',
+    body: '消耗品可呼叫 game_act(action: use_item, itemId, quantity) 使用，或於非委託中以 game_act(action: set_pouch, itemIds) 配置最多 2 格隨身道具欄（不可重複同品項，出發後凍結）。前往鍛造鋪（FC00103）可檢視 shopCatalog 購買圖紙與 availableAttachments 可用附件，並以 game_act(action: craft_item, blueprintId) 鍛造裝備，或以 game_act(action: attach_gear, itemId, attachmentId) 為持有裝備鑲嵌附件。'
   },
   {
     topic: 'identity',

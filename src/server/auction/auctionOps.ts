@@ -134,7 +134,28 @@ export async function settleAuction(
   if (!post.highestBidderId) {
     post.isLocked = true;
     await store.savePost(post);
-    return { status: 200, body: { success: true, message: '[拍賣所] 標單過期，本件流標。' } };
+    if (post.auctionItemId) {
+      await store.sendMail({
+        id: `mail_auction_refund_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        characterId: post.authorId,
+        title: '[拍賣所] 拍賣流標退件',
+        content: `您的拍賣標單「${post.title}」無人出價流標，原託管道具已隨信退回，請透過信箱領取。`,
+        rewardSilver: 0,
+        rewardItemId: post.auctionItemId,
+        rewardItemQty: 1,
+        isRead: false,
+        isClaimed: false,
+        createdAt: new Date().toISOString()
+      });
+    }
+    return {
+      status: 200,
+      body: {
+        success: true,
+        returnedItemId: post.auctionItemId ?? null,
+        message: '[拍賣所] 標單過期，本件流標，託管道具已透過信箱退回賣家。'
+      }
+    };
   }
   const finalAmount = post.currentHighestBid || post.startingBid || 0;
   const winnerId = post.highestBidderId;

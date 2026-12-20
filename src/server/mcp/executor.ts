@@ -31,7 +31,7 @@ import type { RateLimiter } from '../../domain/security/rateLimiter';
 import { validateLootAssignments } from '../../domain/mission/lootDistributor';
 import { expRequiredForNextLevel } from '../../domain/character/levelUp';
 import { findCombatNpcPrototype } from '../../data/combatPrototypes';
-import { getAttachment } from '../../data/attachments';
+import { ATTACHMENT_DEFINITIONS, getAttachment } from '../../data/attachments';
 import { placeBid, settleAuction } from '../auction/auctionOps';
 
 export function buildStoryGuardContext(
@@ -120,6 +120,12 @@ function err(code: string, message: string, extra?: Record<string, unknown>): Mc
 
 function displayName(char: StoredCharacter): string {
   return char.playerName || (char as { name?: string }).name || '';
+}
+
+function sanitizePartyForResponse(party: Party): Party {
+  if (!party?.rule || !('password' in party.rule)) return party;
+  const { password: _hidden, ...safeRule } = party.rule as Party['rule'] & { password?: string };
+  return { ...party, rule: safeRule };
 }
 
 function charFlags(char: StoredCharacter): Record<string, unknown> {
@@ -550,13 +556,23 @@ export async function executeMcpTool(
             : (facility.id === 'FC00106' || facility.id === 'FC00103')
               ? {
                   shopCatalog: SEEDED_ITEMS.filter(
-                    (i) => ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) && i.priceSilver > 0
-                  ).slice(0, 30).map((i) => ({
+                    (i) =>
+                      (['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) ||
+                        (facility.id === 'FC00103' && (i.id === 'MT81003' || i.id === 'MT81004'))) &&
+                      i.priceSilver > 0
+                  ).slice(0, 32).map((i) => ({
                     itemId: i.id,
                     name: i.name,
                     itemType: i.itemType,
                     priceSilver: i.priceSilver
-                  }))
+                  })),
+                  ...(facility.id === 'FC00103'
+                    ? {
+                        availableAttachments: ATTACHMENT_DEFINITIONS.filter((att) => att.polarity === 'buff')
+                          .slice(0, 12)
+                          .map((att) => ({ id: att.id, name: att.name, description: att.description }))
+                      }
+                    : {})
                 }
               : {}),
           characterLocation: { currentRegion: regionName, currentFacilityId: facility.id }
@@ -696,13 +712,23 @@ export async function executeMcpTool(
             : (facility?.id === 'FC00106' || facility?.id === 'FC00103')
               ? {
                   shopCatalog: SEEDED_ITEMS.filter(
-                    (i) => ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) && i.priceSilver > 0
-                  ).slice(0, 30).map((i) => ({
+                    (i) =>
+                      (['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) ||
+                        (facility?.id === 'FC00103' && (i.id === 'MT81003' || i.id === 'MT81004'))) &&
+                      i.priceSilver > 0
+                  ).slice(0, 32).map((i) => ({
                     itemId: i.id,
                     name: i.name,
                     itemType: i.itemType,
                     priceSilver: i.priceSilver
-                  }))
+                  })),
+                  ...(facility?.id === 'FC00103'
+                    ? {
+                        availableAttachments: ATTACHMENT_DEFINITIONS.filter((att) => att.polarity === 'buff')
+                          .slice(0, 12)
+                          .map((att) => ({ id: att.id, name: att.name, description: att.description }))
+                      }
+                    : {})
                 }
               : {})
         });
@@ -1033,7 +1059,7 @@ export async function executeMcpTool(
         );
         return ok({
           success: true,
-          party: current,
+          party: sanitizePartyForResponse(current),
           added,
           failed,
           fitSummary: scopeFitSummary(fit, leaderId, current.leaderId)
@@ -1568,15 +1594,14 @@ export async function executeMcpTool(
         if (!owned) {
           if (target.snapshotVisible === false) {
             let allowedByApplicant = false;
-            if (caller.characterId) {
-              const viewerParty = await store.findActivePartyForCharacter(caller.characterId);
-              if (
-                viewerParty &&
-                viewerParty.leaderId === caller.characterId &&
-                (viewerParty.pendingApplicants ?? []).some((ap) => ap.characterId === target.id)
-              ) {
-                allowedByApplicant = true;
-              }
+            const viewerIds = await ownCharacterIds(caller, store);
+            if (viewerIds.length > 0) {
+              const recruitingParties = await store.listRecruitingParties();
+              allowedByApplicant = recruitingParties.some(
+                (p) =>
+                  viewerIds.includes(p.leaderId) &&
+                  (p.pendingApplicants ?? []).some((ap) => ap.characterId === target.id)
+              );
             }
             if (!allowedByApplicant) {
               return err('SNAPSHOT_HIDDEN', '對方已關閉快照，無法查看。');
@@ -2053,7 +2078,8 @@ export async function executeMcpTool(
           if (!itemDef) return err('ITEM_NOT_FOUND', `找不到道具 "${itemId}"。`);
           const allowedInShop = isItemShop
             ? itemDef.itemType === 'CONSUMABLE'
-            : ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(itemDef.itemType);
+            : (['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(itemDef.itemType) ||
+                (curFac === 'FC00103' && (itemDef.id === 'MT81003' || itemDef.id === 'MT81004')));
           if (!allowedInShop || !(itemDef.priceSilver > 0)) {
             return err('ITEM_NOT_FOR_SALE', `道具 "${itemId}" 非本店販售商品。`);
           }
@@ -2231,6 +2257,9 @@ export async function executeMcpTool(
           }
           if (rawIds.length > 2) {
             return err('POUCH_LIMIT_EXCEEDED', '隨身道具欄上限為 2 格。');
+          }
+          if (new Set(rawIds).size !== rawIds.length) {
+            return err('DUPLICATE_POUCH_ITEM', '隨身道具欄不可重複放入相同消耗品。');
           }
           const inv = target.inventory ?? [];
           for (const id of rawIds) {
@@ -2464,7 +2493,7 @@ export async function executeMcpTool(
         const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
         party.pendingInvites = [...(party.pendingInvites ?? []), invite];
         await store.saveParty(party);
-        return ok({ success: true, party, invite });
+        return ok({ success: true, party: sanitizePartyForResponse(party), invite });
       }
 
       case 'game_respond_party_invite': {
@@ -2500,7 +2529,7 @@ export async function executeMcpTool(
         }
         party.pendingInvites = (party.pendingInvites ?? []).filter((i) => i.inviteeId !== caller.characterId);
         await store.saveParty(party);
-        return ok({ success: true, party, decision: a.decision });
+        return ok({ success: true, party: sanitizePartyForResponse(party), decision: a.decision });
       }
 
       case 'game_leave_party': {
@@ -2638,7 +2667,7 @@ export async function executeMcpTool(
           { characterId: target.id, name: displayName(target), role: pos, isLeader: false, isReady: false }
         ];
         await store.saveParty(party);
-        return ok({ success: true, status: 'joined', party });
+        return ok({ success: true, status: 'joined', party: sanitizePartyForResponse(party) });
       }
 
       case 'game_review_application': {
@@ -2670,7 +2699,7 @@ export async function executeMcpTool(
         }
         party.pendingApplicants = (party.pendingApplicants ?? []).filter((ap) => ap.characterId !== applicantId);
         await store.saveParty(party);
-        return ok({ success: true, partyId: party.id, characterId: applicantId, decision, party });
+        return ok({ success: true, partyId: party.id, characterId: applicantId, decision, party: sanitizePartyForResponse(party) });
       }
 
       case 'game_read_mail': {
