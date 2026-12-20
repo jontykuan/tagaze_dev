@@ -942,3 +942,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：補測歷輪未測項，探測支線10102~10118/C級委託/設施NPC/拍賣天賦郵件夥伴轉生入口。詳細：荷姆本機 cover1-summary.md、cover1-player-1~6.md。
 結果：支線15/18可推進（3條卡素材量）；委託46支minLevel全1、C級可跑；設施11全可訪、NPC20全可互動但services僅5個；拍賣/天賦/郵件/夥伴/地區移動/轉生無MCP入口；序章外技能僅支線獎勵選項可學。
 問題：PT-223~232（分贓模式設定入口不可見——註：form_party lootContract先前爆破輪已驗證可設定，屬manual未寫；拍賣靜默失敗；技能解鎖文字不一致；押金退款無入口；CM40303~05人數/崗位矛盾無法出發等）。
+
+### Ticket15-19/24＋PT-223~227 複測紀錄（2026-12-20，荷姆協調者＋6 玩家，`ef4f0bd`，純 MCP）
+
+經過：複測 manual 21 主題、工具描述、look 可見性、裝備互斥、equip_skill 條件、PT-223/224/226/227。詳細：荷姆本機 cover2-summary.md、cover2-player-1~6.md。
+結果：manual/描述/可見性/互斥/條件儲存皆實測有回傳；PT-223/226/227 未重現；PT-224 部分（postType auction 擋下，auction_bids 一般文仍靜默降級）。
+問題：PT-233~240，中的 PT-234 拍賣板靜默降級、PT-235 conditions 內層無驗證、PT-237 未 ready dispatch 且委託與 destination 可不一致。
