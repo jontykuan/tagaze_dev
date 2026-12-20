@@ -1636,4 +1636,107 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(badRoleCond.isError).toBe(true);
     expect(parseResult(badRoleCond).error).toBe('INVALID_CONDITION');
   });
+
+  it('Tickets 20, 21, 22, 23, 25, 26, 27: recruitment, consumables/pouch, mail, auction, companions, forge, and snapshot toggle', async () => {
+    const { store, deps, museCaller: alice, charId: aliceId } = await setupMuse('工單全測甲');
+    const owner2 = await store.createUser('owner_t20@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const bobCreate = await executeMcpTool(
+      'game_create_character',
+      { playerName: '工單全測乙', race: 'human', gender: 'male' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const bobId = parseResult(bobCreate).character.id as string;
+    const bob = { role: 'muse' as const, museId: museId2, characterId: bobId };
+
+    // Ticket 27: snapshot toggle
+    const hideSnap = await executeMcpTool('game_act', { action: 'toggle_snapshot', enabled: false }, bob, deps);
+    expect(hideSnap.isError).toBe(false);
+    const blockedLook = await executeMcpTool('game_look', { characterId: bobId }, alice, deps);
+    expect(blockedLook.isError).toBe(true);
+    expect(parseResult(blockedLook).error).toBe('SNAPSHOT_HIDDEN');
+
+    // Ticket 20: list parties, apply (approval_required), leader sees applicant snapshot & approves
+    const form = await executeMcpTool(
+      'game_form_party',
+      { destination: 'CM40201', recruitmentMode: 'approval_required' },
+      alice,
+      deps
+    );
+    const partyId = parseResult(form).party.id as string;
+    const listed = await executeMcpTool('game_list_parties', {}, bob, deps);
+    expect(parseResult(listed).parties.some((p: any) => p.partyId === partyId)).toBe(true);
+    const apply = await executeMcpTool('game_apply_party', { partyId, position: 'guerrilla' }, bob, deps);
+    expect(parseResult(apply).status).toBe('pending_approval');
+    const leaderPeek = await executeMcpTool('game_look', { characterId: bobId }, alice, deps);
+    expect(leaderPeek.isError).toBe(false);
+    const review = await executeMcpTool('game_review_application', { partyId, characterId: bobId, decision: 'accept' }, alice, deps);
+    expect(review.isError).toBe(false);
+    expect(parseResult(review).party.members.length).toBe(2);
+
+    // Ticket 21: use_item & set_pouch
+    const aliceChar = await store.getCharacterById(aliceId);
+    aliceChar!.inventory = [
+      { itemId: 'CS11001', quantity: 2 },
+      { itemId: 'MT81003', quantity: 1 },
+      { itemId: 'WP01001', quantity: 1 }
+    ];
+    aliceChar!.silver = 1000;
+    await store.saveCharacter(aliceChar!);
+    const pouchErr = await executeMcpTool('game_act', { action: 'set_pouch', itemIds: ['CS11001', 'CS11001', 'CS11001'] }, alice, deps);
+    expect(parseResult(pouchErr).error).toBe('POUCH_LIMIT_EXCEEDED');
+    const pouchOk = await executeMcpTool('game_act', { action: 'set_pouch', itemIds: ['CS11001'] }, alice, deps);
+    expect(pouchOk.isError).toBe(false);
+    const useOk = await executeMcpTool('game_act', { action: 'use_item', itemId: 'CS11001', quantity: 1 }, alice, deps);
+    expect(useOk.isError).toBe(false);
+
+    // Ticket 22: read_mail & claim_mail
+    await store.sendMail({
+      id: 'mail_t22_1',
+      characterId: aliceId,
+      title: '測試信件',
+      content: '附件測試',
+      rewardSilver: 150,
+      isRead: false,
+      isClaimed: false,
+      createdAt: new Date().toISOString()
+    });
+    const mailList = await executeMcpTool('game_read_mail', {}, alice, deps);
+    expect(parseResult(mailList).mails.length).toBe(1);
+    const claim1 = await executeMcpTool('game_claim_mail', { mailId: 'mail_t22_1' }, alice, deps);
+    expect(claim1.isError).toBe(false);
+    const claim2 = await executeMcpTool('game_claim_mail', { mailId: 'mail_t22_1' }, alice, deps);
+    expect(parseResult(claim2).error).toBe('MAIL_ALREADY_CLAIMED');
+
+    // Ticket 23: auction create, bid, settle
+    const bobChar = await store.getCharacterById(bobId);
+    bobChar!.silver = 1000;
+    await store.saveCharacter(bobChar!);
+    const aucCreate = await executeMcpTool('game_auction_create', { itemId: 'WP01001', startingBid: 100 }, alice, deps);
+    expect(aucCreate.isError).toBe(false);
+    const aucPostId = parseResult(aucCreate).post.id as string;
+    const selfBid = await executeMcpTool('game_auction_bid', { postId: aucPostId, bidAmount: 150 }, alice, deps);
+    expect(parseResult(selfBid).error).toBe('SELF_BID_FORBIDDEN');
+    const bobBid = await executeMcpTool('game_auction_bid', { postId: aucPostId, bidAmount: 150 }, bob, deps);
+    expect(bobBid.isError).toBe(false);
+    const settle = await executeMcpTool('game_auction_settle', { postId: aucPostId }, alice, deps);
+    expect(settle.isError).toBe(false);
+
+    // Ticket 25: companions add & list
+    const addComp = await executeMcpTool('game_manage_companion', { action: 'add', targetName: '工單全測乙' }, alice, deps);
+    expect(addComp.isError).toBe(false);
+    const listComp = await executeMcpTool('game_list_companions', {}, alice, deps);
+    expect(parseResult(listComp).companions.some((c: any) => c.characterId === bobId)).toBe(true);
+
+    // Ticket 26: forge craft_item & attach_gear at FC00103
+    const craftOutside = await executeMcpTool('game_act', { action: 'craft_item', blueprintId: 'MT81003' }, alice, deps);
+    expect(parseResult(craftOutside).error).toBe('FACILITY_MISMATCH');
+    await executeMcpTool('game_visit_facility', { facilityId: 'FC00103' }, alice, deps);
+    const craftOk = await executeMcpTool('game_act', { action: 'craft_item', blueprintId: 'MT81003' }, alice, deps);
+    expect(craftOk.isError).toBe(false);
+    const craftedId = parseResult(craftOk).craftedItem.itemId as string;
+    const attachOk = await executeMcpTool('game_act', { action: 'attach_gear', itemId: craftedId, attachmentId: 'bless' }, alice, deps);
+    expect(attachOk.isError).toBe(false);
+  });
 });

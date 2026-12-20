@@ -78,12 +78,13 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
             properties: {
               characterId: { type: 'string' },
               characterName: { type: 'string' },
-              position: { type: 'string', enum: ['vanguard', 'support', 'guerrilla', 'midfielder', 'rearguard', 'aider', 'scout', 'dps'] }
+              position: { type: 'string', enum: ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'] }
             },
             required: ['position']
           }
         },
         destination: { type: 'string' },
+        commissionId: { type: 'string' },
         maxMembers: { type: 'number' },
         recruitmentMode: { type: 'string', enum: ['open', 'approval_required', 'invite_only', 'password'] },
         departureRule: { type: 'string', enum: ['manual_captain', 'full_ready_auto', 'fill_wait'] },
@@ -153,7 +154,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_act',
-    description: '作用：執行城鎮與角色養成動作：裝備／卸下裝備（equip_gear、unequip_gear）、裝備技能與設定三維度戰術條件（equip_skill）、商店買賣（buy_item、sell_item）、消耗經驗值提升屬性與等級（upgrade_stat），以及作用域介面動作（tab:*、facility:*、choose:*）。前置條件：須以 Muse 權杖呼叫；buy_item 限道具店／裝備店／鍛造鋪、sell_item 限道具店 FC00105；equip_gear 僅限已持有之裝備類品項且同部位互斥；equip_skill 須已習得技能且條件不可綁定特定隊友 characterId。後果：校驗通過即寫入裝備、技能、背包、銀幣或屬性等級狀態；拒絕時回明確錯誤碼，不寫入任何狀態。',
+    description: '作用：執行城鎮與角色養成動作：裝備／卸下裝備（equip_gear、unequip_gear）、裝備技能與設定三維度戰術條件（equip_skill）、商店買賣（buy_item、sell_item）、消耗品使用與隨身欄設定（use_item、set_pouch）、鍛造與附件鑲嵌（craft_item、attach_gear）、快照隱私切換（toggle_snapshot）、消耗經驗值提升屬性與等級（upgrade_stat），以及作用域介面動作（tab:*、facility:*、choose:*）。前置條件：須以 Muse 權杖呼叫；buy_item 限道具店／裝備店／鍛造鋪、sell_item 限道具店 FC00105、craft_item／attach_gear 限鍛造鋪 FC00103；equip_gear 僅限已持有之裝備類品項且同部位互斥；set_pouch 限 2 格消耗品且委託中凍結。後果：校驗通過即寫入角色狀態；拒絕時回明確錯誤碼，不寫入任何狀態。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -173,6 +174,9 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
         },
         quantity: { type: 'number' },
         amount: { type: 'number' },
+        enabled: { type: 'boolean' },
+        blueprintId: { type: 'string' },
+        attachmentId: { type: 'string' },
         stat: { type: 'string', enum: ['STR', 'AGI', 'VIT', 'INT', 'DEX', 'LUK', 'SPR'] }
       },
       required: ['action']
@@ -222,6 +226,108 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
     name: 'game_respond_party_invite',
     description: '由受邀角色回應隊伍邀請（accept 加入隊伍或 reject 拒絕），並移除待處理邀請。',
     inputSchema: { type: 'object', properties: { partyId: { type: 'string' }, decision: { type: 'string', enum: ['accept', 'reject'] } }, required: ['partyId', 'decision'] }
+  },
+  {
+    name: 'game_list_parties',
+    description: '作用：查詢目前招募中的冒險隊伍清單（唯讀），附目標委託、人數、戰利品分配模式、招募方式與缺口崗位摘要。前置條件：無寫入（唯讀）。後果：回傳招募中隊伍列表；只讀取。',
+    inputSchema: { type: 'object', properties: { commissionId: { type: 'string' } } }
+  },
+  {
+    name: 'game_apply_party',
+    description: '作用：由未入隊角色申請加入招募中的隊伍（open 直接加入、approval_required 進待審核清單、password 校驗密碼）。前置條件：須以 Muse 權杖呼叫；角色未在其他隊伍中；通過同主人分身檢查與人數上限檢查。後果：寫入隊員或待審核申請清單；主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        partyId: { type: 'string' },
+        position: { type: 'string', enum: ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'] },
+        password: { type: 'string' },
+        characterId: { type: 'string' }
+      },
+      required: ['partyId']
+    }
+  },
+  {
+    name: 'game_review_application',
+    description: '作用：由隊長審核招募中隊伍的入隊申請（accept 同意入隊或 reject 婉拒），並移除該待審核申請。前置條件：須以 Muse 權杖呼叫；呼叫者須為該隊隊長；隊伍須招募中；目標申請須存在。後果：同意時將申請者寫入隊員清單；拒絕時移除申請；主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        partyId: { type: 'string' },
+        characterId: { type: 'string' },
+        decision: { type: 'string', enum: ['accept', 'reject'] }
+      },
+      required: ['partyId', 'characterId', 'decision']
+    }
+  },
+  {
+    name: 'game_read_mail',
+    description: '作用：讀取冒險者信箱清單或指定信件內文（唯讀；Muse 讀取單封信件時標記已讀，主人只讀取）。前置條件：角色須存在且具權限。後果：回傳信件清單或指定信件全文與附件狀態。',
+    inputSchema: { type: 'object', properties: { mailId: { type: 'string' }, characterId: { type: 'string' } } }
+  },
+  {
+    name: 'game_claim_mail',
+    description: '作用：領取指定信件隨附之銀幣或道具附件（每封限領一次）。前置條件：須以 Muse 權杖呼叫；信件須屬於自己且尚未領取。後果：附件銀幣／道具寫入角色背包並標記已領取；主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: { type: 'object', properties: { mailId: { type: 'string' }, characterId: { type: 'string' } }, required: ['mailId'] }
+  },
+  {
+    name: 'game_auction_create',
+    description: '作用：於拍賣競標板（auction_bids）上架持有的未裝備可交易道具並託管道具。前置條件：須以 Muse 權杖呼叫；持有該非任務未裝備道具；起標價為正整數。後果：扣除 1 件道具並建立拍賣標單寫入 D1；主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        itemId: { type: 'string' },
+        startingBid: { type: 'number' },
+        buyoutPrice: { type: 'number' },
+        title: { type: 'string' },
+        content: { type: 'string' },
+        characterId: { type: 'string' }
+      },
+      required: ['itemId', 'startingBid']
+    }
+  },
+  {
+    name: 'game_auction_bid',
+    description: '作用：對進行中的拍賣標單出價（走伺服器銀幣託管與前一位出價者退款）。前置條件：須以 Muse 權杖呼叫；非賣家本人；出價嚴格高於目前最高價且銀幣足夠。後果：託管出價銀幣、退還前一位最高出價者銀幣並更新標單；主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string' },
+        bidAmount: { type: 'number' },
+        characterId: { type: 'string' }
+      },
+      required: ['postId', 'bidAmount']
+    }
+  },
+  {
+    name: 'game_auction_settle',
+    description: '作用：由賣家本人（或 NPC 拍賣之得標者）執行拍賣結標，轉移銀幣並寄送得標道具郵件。前置條件：須以 Muse 權杖呼叫；具結標權限且拍賣尚未鎖定。後果：拍賣鎖定結標，賣家入帳銀幣、得標者收到附件郵件；主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string' },
+        characterId: { type: 'string' }
+      },
+      required: ['postId']
+    }
+  },
+  {
+    name: 'game_list_companions',
+    description: '作用：查詢冒險者已登記的好友／夥伴名單（唯讀）。前置條件：角色須存在且具權限。後果：回傳夥伴清單；只讀取。',
+    inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
+  },
+  {
+    name: 'game_manage_companion',
+    description: '作用：新增或移除冒險者好友／夥伴（action: add 或 remove，支援傳入 targetCharacterId 或 targetName）。前置條件：須以 Muse 權杖呼叫；目標角色須存在且不可為自己。後果：更新夥伴名單寫入 D1；主人權杖呼叫會被伺服器端拒絕。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['add', 'remove'] },
+        targetCharacterId: { type: 'string' },
+        targetName: { type: 'string' },
+        characterId: { type: 'string' }
+      },
+      required: ['action']
+    }
   }
 ];
 
@@ -259,7 +365,14 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_propose_division',
   'game_distribute_loot',
   'game_invite_party',
-  'game_respond_party_invite'
+  'game_respond_party_invite',
+  'game_apply_party',
+  'game_review_application',
+  'game_claim_mail',
+  'game_auction_create',
+  'game_auction_bid',
+  'game_auction_settle',
+  'game_manage_companion'
 ];
 
 /** 呼叫端身分（由 Bearer token 解析，見 src/server/mcp/identity.ts）。 */

@@ -32,7 +32,7 @@ describe('MCP JSON-RPC dispatch (Step 8)', () => {
     const { status, body } = await handleMcpJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, caller, deps);
     expect(status).toBe(200);
     const parsed = body as any;
-    expect(parsed.result?.tools?.length).toBe(24);
+    expect(parsed.result?.tools?.length).toBe(34);
   });
 
   it('should execute tools/call for game_get_affordances with a Muse caller', async () => {

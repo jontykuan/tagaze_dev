@@ -143,7 +143,7 @@ export function validateStoryAdvance(
                 const injectedCount = (comm?.storyInjection?.requiredNpcIds ?? []).length;
                 const reqMin = Math.max(1, (comm?.minMembers ?? 2) - injectedCount);
                 if (!ctx.activePartyId) {
-                    return { call: { tool: 'game_form_party', args: { commissionId: commId } }, hint: '' };
+                    return { call: { tool: 'game_form_party', args: { destination: commId, commissionId: commId } }, hint: '' };
                 }
                 if (ctx.activePartyStatus === 'in_mission') {
                     return { hint: '（隊伍正在委託進行中，請等待結算完成）' };
