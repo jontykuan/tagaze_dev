@@ -966,3 +966,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測流標退件、隊長快照揭露、圖紙鍛造鑲嵌、password 遮蔽、pouch 重複、manual 24 主題。詳細：荷姆本機 cover5-summary.md、cover5-player-1~6.md。
 結果：PT-247/249 未重現（退件領回守恆、craft/attach 成功）；PT-248 部分（待審可見、入隊後隊長又被擋）。
 問題：PT-256（中）快照揭露窗口不對稱；PT-257（中）鍛造資訊事前不可見/素材無用途；PT-258~263 低（重複鑲嵌照扣費、schema 無 password 欄、quickstart 漏新 action、拍賣呈現、呼叫逾時已生效等）。
+
+### PT-256/257 複測紀錄（2026-12-20，荷姆協調者＋6 玩家，`9dca550`，純 MCP）
+
+經過：複測同隊快照互看、forgeCatalog、craft 素材扣除。詳細：荷姆本機 cover6-summary.md、cover6-player-1~6.md。
+結果：PT-256/257 未重現（待審/入隊/任務中/結算後隊長皆可見、離隊後再擋；forgeCatalog 欄位齊、素材不足明示缺口無部分扣除、成功守恆）。
+問題：PT-264~271 皆低（缺口無結構化欄位、attach 後 look 不顯示、manual 未提 forgeCatalog、單人石材卡 1/2 等）。
