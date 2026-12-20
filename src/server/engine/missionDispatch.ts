@@ -107,8 +107,9 @@ export async function dispatchParty(
   const commission = effectiveId ? SEEDED_COMMISSIONS.find((c) => c.id === effectiveId) : undefined;
   if (commission) {
     const settings = await store.getPartySettings(party.id);
+    const allMembersReady = party.members.length > 0 && party.members.every((m) => m.isReady === true);
     const check = validateCommissionDispatch(party, commission, {
-      isReady: settings.isReady,
+      isReady: settings.isReady || allMembersReady,
       requireReady: options?.requireReady ?? false
     });
     if (!check.allowed) {

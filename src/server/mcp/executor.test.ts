@@ -366,6 +366,13 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(badCommission.isError).toBe(true);
     expect(parseResult(badCommission).error).toBe('COMMISSION_NOT_FOUND');
 
+    // PT-237: multi-member party must be ready before dispatch
+    const notReady = await executeMcpTool('game_dispatch_mission', { commissionId: 'CM40001', partyId }, museCaller, deps);
+    expect(notReady.isError).toBe(true);
+    expect(parseResult(notReady).message).toContain('PARTY_NOT_READY');
+    await store.setMemberReady(partyId, charId, 1);
+    await store.setMemberReady(partyId, memberId, 1);
+
     const dispatched = await executeMcpTool(
       'game_dispatch_mission',
       { commissionId: 'CM40001', partyId },
@@ -868,7 +875,9 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
   });
 
   it('should vote on a mission incident through the real vote path (leader weight 2)', async () => {
-    const { store, deps, museCaller, memberCaller, partyId } = await setupParty();
+    const { store, deps, museCaller, memberCaller, charId, memberId, partyId } = await setupParty();
+    await store.setMemberReady(partyId, charId, 1);
+    await store.setMemberReady(partyId, memberId, 1);
     const dispatched = await executeMcpTool(
       'game_dispatch_mission',
       { commissionId: 'CM40001', partyId },
@@ -926,7 +935,9 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
   });
 
   it('should reject game_vote for unknown options, non-members, and owner', async () => {
-    const { store, deps, museCaller, ownerCaller, partyId } = await setupParty();
+    const { store, deps, museCaller, ownerCaller, charId, memberId, partyId } = await setupParty();
+    await store.setMemberReady(partyId, charId, 1);
+    await store.setMemberReady(partyId, memberId, 1);
     const dispatched = await executeMcpTool(
       'game_dispatch_mission',
       { commissionId: 'CM40001', partyId },
@@ -981,6 +992,8 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
 
   it('should enforce captain-dictate voting: only the leader may vote', async () => {
     const dict = await setupParty('captain_dictate');
+    await dict.store.setMemberReady(dict.partyId, dict.charId, 1);
+    await dict.store.setMemberReady(dict.partyId, dict.memberId, 1);
     const dispatched = await executeMcpTool(
       'game_dispatch_mission',
       { commissionId: 'CM40001', partyId: dict.partyId },
@@ -1603,5 +1616,24 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
       self: { minMp: 10 },
       partyRole: { role: 'vanguard', hpBelowPct: 50 }
     });
+
+    // PT-235: reject bogus inner condition keys and invalid role
+    const bogusCond = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK10101', conditions: { self: { bogusKey: 1 } } },
+      museCaller,
+      deps
+    );
+    expect(bogusCond.isError).toBe(true);
+    expect(parseResult(bogusCond).error).toBe('INVALID_CONDITION');
+
+    const badRoleCond = await executeMcpTool(
+      'game_act',
+      { action: 'equip_skill', skillId: 'SK10101', conditions: { partyRole: { role: 'dragon_knight' } } },
+      museCaller,
+      deps
+    );
+    expect(badRoleCond.isError).toBe(true);
+    expect(parseResult(badRoleCond).error).toBe('INVALID_CONDITION');
   });
 });

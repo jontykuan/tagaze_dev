@@ -869,10 +869,10 @@ export async function executeMcpTool(
         if (board.id === 'owners_chat' || resolvedSubBoardId === 'sys_announcement' || isAnnouncementReadOnly) {
           return err('PERMISSION_DENIED', `看板 "${boardId}" 禁止冒險者直接發文。`);
         }
-        if (a.postType === 'auction' || a.startingBid !== undefined || a.buyoutPrice !== undefined || resolvedSubBoardId === 'auction_bids') {
+        if (a.postType === 'auction' || a.startingBid !== undefined || a.buyoutPrice !== undefined || board.id === 'auction_bids' || resolvedSubBoardId === 'auction_bids') {
           return err(
             'NOT_IMPLEMENTED',
-            '拍賣上架與競標尚未接通獨立 MCP 工具（規劃於 Ticket 23），請勿以一般貼文偽裝拍賣單。'
+            '拍賣上架與競標尚未接通獨立 MCP 工具（規劃於 Ticket 23），auction_bids 板塊暫不接受一般發文。'
           );
         }
         let target: StoredCharacter;
@@ -936,11 +936,16 @@ export async function executeMcpTool(
         const leaderRole = (leaderEntry?.position as PartyRole | undefined) ?? 'vanguard';
         (leaderChar as any).visitedTabs = { ...((leaderChar as any).visitedTabs ?? {}), party: true };
         await store.saveCharacter(leaderChar);
-        const lootContractRaw = a.lootContract as string | undefined;
-        const lootContract =
-          lootContractRaw === 'leader_assign' || lootContractRaw === 'sorted_contribution' || lootContractRaw === 'equal_split'
-            ? lootContractRaw
-            : undefined;
+        const lootContractRaw = a.lootContract as unknown;
+        if (
+          lootContractRaw !== undefined &&
+          lootContractRaw !== 'leader_assign' &&
+          lootContractRaw !== 'sorted_contribution' &&
+          lootContractRaw !== 'equal_split'
+        ) {
+          return err('INVALID_ARGS', 'lootContract 必須為 equal_split、leader_assign 或 sorted_contribution 之一。');
+        }
+        const lootContract = lootContractRaw as 'equal_split' | 'leader_assign' | 'sorted_contribution' | undefined;
         const party = createPartyHelper(
           leaderId,
           displayName(leaderChar),
@@ -1225,6 +1230,13 @@ export async function executeMcpTool(
         if (party.leaderId !== caller.characterId) {
           return err('PERMISSION_DENIED', '只有隊長可以派遣隊伍出發。');
         }
+        const expectedCommId = party.commissionId ?? (/^CM\d+$/.test(party.destination) ? party.destination : undefined);
+        if (expectedCommId && expectedCommId !== commissionId) {
+          return err(
+            'DESTINATION_MISMATCH',
+            `隊伍目標委託為 ${expectedCommId}，與欲派遣的 ${commissionId} 不符；請先以 game_invite_party 更新目標委託或重建隊伍，並由全員重新 game_ready。`
+          );
+        }
         if (commission.isOneTimeStory) {
           const leaderChar = await store.getCharacterById(party.leaderId);
           const leaderCompleted = Array.isArray((leaderChar as any)?.completedMissionIds)
@@ -1234,11 +1246,9 @@ export async function executeMcpTool(
             return err('COMMISSION_ALREADY_COMPLETED', `一次性主線委託「${commission.title}」已完成，不可重複承接。`);
           }
         }
-        if (party.rule?.departureRule === 'immediate_when_full' && party.members.some((m) => !m.isReady)) {
-          return err('PARTY_NOT_READY', '尚有隊員未完成準備（請全員先呼叫 game_ready）。');
-        }
+        const requireReady = party.members.length > 1;
         try {
-          const { missionId, session } = await dispatchParty(store, party, undefined, commissionId);
+          const { missionId, session } = await dispatchParty(store, party, undefined, commissionId, { requireReady });
           return ok({
             success: true,
             missionId,
@@ -1915,9 +1925,55 @@ export async function executeMcpTool(
             if (Object.keys(condObj).some((k) => !allowedCondKeys.has(k))) {
               return err('INVALID_CONDITION', 'conditions 僅允許 self、partyRole、situation 三個維度。');
             }
-            const pr = condObj.partyRole as Record<string, unknown> | undefined;
-            if (pr && typeof pr === 'object' && ('characterId' in pr || 'targetCharacterId' in pr)) {
-              return err('INVALID_CONDITION', '隊伍條件（partyRole）嚴禁綁定特定隊友 characterId，請改指定崗位。');
+            const validRoles = new Set(['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support']);
+            const validPools = new Set([
+              'blankTokens', 'currentHostiles', 'currentCarcasses', 'currentNeutralCreatures',
+              'currentEnvironments', 'currentMechanisms', 'currentResources', 'protectedTokens'
+            ]);
+            const selfKeys = new Set(['hpBelowPct', 'hpAbovePct', 'mpBelowPct', 'mpAbovePct', 'minMp', 'hasAttachment', 'missingAttachment']);
+            const partyRoleKeys = new Set(['role', 'hpBelowPct', 'hpAbovePct', 'hasAttachment', 'missingAttachment', 'alive']);
+            const situationKeys = new Set(['pool', 'minCount', 'maxCount', 'hasTokenType']);
+
+            if (condObj.self !== undefined) {
+              if (typeof condObj.self !== 'object' || condObj.self === null || Array.isArray(condObj.self)) {
+                return err('INVALID_CONDITION', 'conditions.self 必須為物件。');
+              }
+              const s = condObj.self as Record<string, unknown>;
+              const badKey = Object.keys(s).find((k) => !selfKeys.has(k));
+              if (badKey) return err('INVALID_CONDITION', `conditions.self 包含不合法欄位 "${badKey}"。`);
+              for (const pk of ['hpBelowPct', 'hpAbovePct', 'mpBelowPct', 'mpAbovePct']) {
+                if (s[pk] !== undefined && (typeof s[pk] !== 'number' || (s[pk] as number) < 0 || (s[pk] as number) > 100)) {
+                  return err('INVALID_CONDITION', `conditions.self.${pk} 必須為 0–100 數值。`);
+                }
+              }
+              if (s.minMp !== undefined && (typeof s.minMp !== 'number' || (s.minMp as number) < 0)) {
+                return err('INVALID_CONDITION', 'conditions.self.minMp 必須為 >= 0 數值。');
+              }
+            }
+            if (condObj.partyRole !== undefined) {
+              if (typeof condObj.partyRole !== 'object' || condObj.partyRole === null || Array.isArray(condObj.partyRole)) {
+                return err('INVALID_CONDITION', 'conditions.partyRole 必須為物件。');
+              }
+              const pr = condObj.partyRole as Record<string, unknown>;
+              if ('characterId' in pr || 'targetCharacterId' in pr) {
+                return err('INVALID_CONDITION', '隊伍條件（partyRole）嚴禁綁定特定隊友 characterId，請改指定崗位。');
+              }
+              const badKey = Object.keys(pr).find((k) => !partyRoleKeys.has(k));
+              if (badKey) return err('INVALID_CONDITION', `conditions.partyRole 包含不合法欄位 "${badKey}"。`);
+              if (typeof pr.role !== 'string' || !validRoles.has(pr.role)) {
+                return err('INVALID_CONDITION', 'conditions.partyRole.role 必須為 vanguard/guerrilla/aider/rearguard/scout/support 之一。');
+              }
+            }
+            if (condObj.situation !== undefined) {
+              if (typeof condObj.situation !== 'object' || condObj.situation === null || Array.isArray(condObj.situation)) {
+                return err('INVALID_CONDITION', 'conditions.situation 必須為物件。');
+              }
+              const sit = condObj.situation as Record<string, unknown>;
+              const badKey = Object.keys(sit).find((k) => !situationKeys.has(k));
+              if (badKey) return err('INVALID_CONDITION', `conditions.situation 包含不合法欄位 "${badKey}"。`);
+              if (typeof sit.pool !== 'string' || !validPools.has(sit.pool)) {
+                return err('INVALID_CONDITION', 'conditions.situation.pool 必須為八大合法標記池之一。');
+              }
             }
             validatedConditions = condObj;
           }
@@ -2196,9 +2252,10 @@ export async function executeMcpTool(
         const guard = canSendPartyInvite(party.pendingInvites ?? [], caller.characterId!, targetChar.id, Date.now());
         if (!guard.allowed) return err(guard.code ?? 'INVITE_COOLDOWN', '邀請冷卻中。');
         const nextCommId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : (typeof a.destination === 'string' && a.destination ? a.destination : undefined);
-        if (nextCommId) {
+        if (nextCommId && (party.commissionId !== nextCommId || party.destination !== nextCommId)) {
           party.commissionId = nextCommId;
           party.destination = nextCommId;
+          party.members = party.members.map((m) => ({ ...m, isReady: false }));
         }
         const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
         party.pendingInvites = [...(party.pendingInvites ?? []), invite];
