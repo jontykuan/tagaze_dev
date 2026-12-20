@@ -128,6 +128,64 @@ function sanitizePartyForResponse(party: Party): Party {
   return { ...party, rule: safeRule };
 }
 
+interface ForgeRecipeInfo {
+  blueprintId: string;
+  blueprintName: string;
+  resultItemId: string;
+  resultItemName: string;
+  resultItemType: string;
+  craftFeeSilver: number;
+  materials: Array<{ itemId: string; name: string; quantity: number }>;
+}
+
+function buildForgeRecipes(): ForgeRecipeInfo[] {
+  const recipes: ForgeRecipeInfo[] = [];
+  for (const bp of SEEDED_ITEMS) {
+    if (!bp.id.startsWith('MT81') || !bp.name.includes('圖紙')) continue;
+    const craftedName = bp.name.replace(/圖紙$/, '');
+    const res = SEEDED_ITEMS.find((i) => i.name === craftedName && i.id !== bp.id);
+    if (!res) continue;
+    const mats =
+      (bp.tier ?? 1) >= 3
+        ? [
+            { itemId: 'MT11001', name: SEEDED_ITEMS.find((i) => i.id === 'MT11001')?.name ?? '黑鐵礦石', quantity: 2 },
+            { itemId: 'MT21007', name: SEEDED_ITEMS.find((i) => i.id === 'MT21007')?.name ?? '硬木', quantity: 2 }
+          ]
+        : [
+            { itemId: 'MT11002', name: SEEDED_ITEMS.find((i) => i.id === 'MT11002')?.name ?? '石材', quantity: 2 }
+          ];
+    recipes.push({
+      blueprintId: bp.id,
+      blueprintName: bp.name,
+      resultItemId: res.id,
+      resultItemName: res.name,
+      resultItemType: res.itemType,
+      craftFeeSilver: Math.max(100, Math.floor((bp.priceSilver || 200) * 0.5)),
+      materials: mats
+    });
+  }
+  return recipes;
+}
+
+function buildForgeCatalog() {
+  return {
+    recipes: buildForgeRecipes(),
+    attachFeeSilver: 100,
+    availableAttachments: ATTACHMENT_DEFINITIONS.filter((att) => att.polarity === 'buff')
+      .slice(0, 12)
+      .map((att) => ({
+        id: att.id,
+        slug: att.slug,
+        name: att.name,
+        category: att.category,
+        polarity: att.polarity,
+        maxStacks: att.maxStacks,
+        defaultDurationTicks: att.defaultDurationTicks,
+        effect: att.description
+      }))
+  };
+}
+
 function charFlags(char: StoredCharacter): Record<string, unknown> {
   return ((char as unknown as { flags?: Record<string, unknown> }).flags ?? {}) as Record<string, unknown>;
 }
@@ -567,11 +625,7 @@ export async function executeMcpTool(
                     priceSilver: i.priceSilver
                   })),
                   ...(facility.id === 'FC00103'
-                    ? {
-                        availableAttachments: ATTACHMENT_DEFINITIONS.filter((att) => att.polarity === 'buff')
-                          .slice(0, 12)
-                          .map((att) => ({ id: att.id, name: att.name, description: att.description }))
-                      }
+                    ? { forgeCatalog: buildForgeCatalog() }
                     : {})
                 }
               : {}),
@@ -723,11 +777,7 @@ export async function executeMcpTool(
                     priceSilver: i.priceSilver
                   })),
                   ...(facility?.id === 'FC00103'
-                    ? {
-                        availableAttachments: ATTACHMENT_DEFINITIONS.filter((att) => att.polarity === 'buff')
-                          .slice(0, 12)
-                          .map((att) => ({ id: att.id, name: att.name, description: att.description }))
-                      }
+                    ? { forgeCatalog: buildForgeCatalog() }
                     : {})
                 }
               : {})
@@ -1593,17 +1643,28 @@ export async function executeMcpTool(
         }
         if (!owned) {
           if (target.snapshotVisible === false) {
-            let allowedByApplicant = false;
+            let allowedByParty = false;
             const viewerIds = await ownCharacterIds(caller, store);
             if (viewerIds.length > 0) {
               const recruitingParties = await store.listRecruitingParties();
-              allowedByApplicant = recruitingParties.some(
+              allowedByParty = recruitingParties.some(
                 (p) =>
-                  viewerIds.includes(p.leaderId) &&
-                  (p.pendingApplicants ?? []).some((ap) => ap.characterId === target.id)
+                  (viewerIds.includes(p.leaderId) &&
+                    (p.pendingApplicants ?? []).some((ap) => ap.characterId === target.id)) ||
+                  (p.members.some((m) => viewerIds.includes(m.characterId)) &&
+                    p.members.some((m) => m.characterId === target.id))
               );
+              if (!allowedByParty) {
+                for (const vid of viewerIds) {
+                  const activeP = await store.findActivePartyForCharacter(vid);
+                  if (activeP && activeP.members.some((m) => m.characterId === target.id)) {
+                    allowedByParty = true;
+                    break;
+                  }
+                }
+              }
             }
-            if (!allowedByApplicant) {
+            if (!allowedByParty) {
               return err('SNAPSHOT_HIDDEN', '對方已關閉快照，無法查看。');
             }
           }
@@ -2282,46 +2343,59 @@ export async function executeMcpTool(
           }
           const blueprintId = (a.blueprintId as string | undefined) ?? (a.itemId as string | undefined);
           if (!blueprintId) return err('INVALID_ARGS', 'blueprintId 為必填。');
-          const bpDef = SEEDED_ITEMS.find((i) => i.id === blueprintId);
-          if (!bpDef || !bpDef.name.includes('圖紙')) {
-            return err('INVALID_BLUEPRINT', `無效的鍛造圖紙 "${blueprintId}"。`);
-          }
-          const craftedName = bpDef.name.replace(/圖紙$/, '');
-          const resultDef = SEEDED_ITEMS.find((i) => i.name === craftedName && i.id !== blueprintId);
-          if (!resultDef) {
-            return err('INVALID_BLUEPRINT', `找不到圖紙 "${blueprintId}" 對應的成品裝備。`);
+          const recipe = buildForgeRecipes().find((r) => r.blueprintId === blueprintId);
+          if (!recipe) {
+            return err('INVALID_BLUEPRINT', `無效的鍛造圖紙 "${blueprintId}"（請於鍛造鋪 FC00103 檢視 forgeCatalog.recipes）。`);
           }
           const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
-          const bpOwned = inv.reduce((s, e) => (e.itemId === blueprintId ? s + (e.quantity ?? 1) : s), 0);
-          if (bpOwned < 1) {
-            return err('INSUFFICIENT_MATERIALS', `背包中缺少鍛造圖紙 "${blueprintId}"。`);
+          const countInInv = (id: string) => inv.reduce((s, e) => (e.itemId === id ? s + (e.quantity ?? 1) : s), 0);
+          if (countInInv(blueprintId) < 1) {
+            return err('INSUFFICIENT_MATERIALS', `背包中缺少鍛造圖紙 "${blueprintId}"（${recipe.blueprintName}）。`);
           }
-          const craftFee = Math.max(100, Math.floor((bpDef.priceSilver || 200) * 0.5));
-          if ((target.silver ?? 0) < craftFee) {
-            return err('INSUFFICIENT_SILVER', `鍛造費用不足：需要 ${craftFee} 銀幣，目前僅有 ${target.silver ?? 0}。`);
-          }
-          let consumed = false;
-          const nextInv: Array<{ itemId: string; quantity: number }> = [];
-          for (const e of inv) {
-            if (!consumed && e.itemId === blueprintId) {
-              consumed = true;
-              if ((e.quantity ?? 1) > 1) nextInv.push({ ...e, quantity: (e.quantity ?? 1) - 1 });
-              continue;
+          for (const mat of recipe.materials) {
+            const have = countInInv(mat.itemId);
+            if (have < mat.quantity) {
+              return err(
+                'INSUFFICIENT_MATERIALS',
+                `鍛造素材不足：需要 ${mat.name}(${mat.itemId}) x${mat.quantity}，目前僅有 ${have}。`
+              );
             }
-            nextInv.push(e);
           }
-          const existingRes = nextInv.find((e) => e.itemId === resultDef.id);
+          if ((target.silver ?? 0) < recipe.craftFeeSilver) {
+            return err('INSUFFICIENT_SILVER', `鍛造費用不足：需要 ${recipe.craftFeeSilver} 銀幣，目前僅有 ${target.silver ?? 0}。`);
+          }
+          const consumeItem = (list: Array<{ itemId: string; quantity: number }>, id: string, qty: number) => {
+            let rem = qty;
+            const out: Array<{ itemId: string; quantity: number }> = [];
+            for (const e of list) {
+              if (rem > 0 && e.itemId === id) {
+                const q = e.quantity ?? 1;
+                if (q <= rem) { rem -= q; continue; }
+                out.push({ ...e, quantity: q - rem });
+                rem = 0;
+              } else {
+                out.push(e);
+              }
+            }
+            return out;
+          };
+          let nextInv = consumeItem(inv, blueprintId, 1);
+          for (const mat of recipe.materials) {
+            nextInv = consumeItem(nextInv, mat.itemId, mat.quantity);
+          }
+          const existingRes = nextInv.find((e) => e.itemId === recipe.resultItemId);
           if (existingRes) existingRes.quantity = (existingRes.quantity ?? 1) + 1;
-          else nextInv.push({ itemId: resultDef.id, quantity: 1 });
-          target.silver = (target.silver ?? 0) - craftFee;
+          else nextInv.push({ itemId: recipe.resultItemId, quantity: 1 });
+          target.silver = (target.silver ?? 0) - recipe.craftFeeSilver;
           target.inventory = nextInv;
           await store.saveCharacter(target);
           return ok({
             success: true,
             action,
             blueprintId,
-            craftedItem: { itemId: resultDef.id, name: resultDef.name },
-            cost: craftFee,
+            consumedMaterials: recipe.materials,
+            craftedItem: { itemId: recipe.resultItemId, name: recipe.resultItemName },
+            cost: recipe.craftFeeSilver,
             silver: target.silver
           });
         }

@@ -1674,12 +1674,16 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const review = await executeMcpTool('game_review_application', { partyId, characterId: bobId, decision: 'accept' }, alice, deps);
     expect(review.isError).toBe(false);
     expect(parseResult(review).party.members.length).toBe(2);
+    // PT-256: leader can still see accepted teammate's snapshot
+    const memberPeek = await executeMcpTool('game_look', { characterId: bobId }, alice, deps);
+    expect(memberPeek.isError).toBe(false);
 
     // Ticket 21: use_item & set_pouch
     const aliceChar = await store.getCharacterById(aliceId);
     aliceChar!.inventory = [
       { itemId: 'CS11001', quantity: 2 },
       { itemId: 'MT81003', quantity: 1 },
+      { itemId: 'MT11002', quantity: 2 },
       { itemId: 'WP01001', quantity: 1 }
     ];
     aliceChar!.silver = 1000;
