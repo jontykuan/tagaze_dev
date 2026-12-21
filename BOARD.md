@@ -1046,3 +1046,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 settlementMetrics/單人 F/E 出發。詳細：荷姆本機 cover15-summary.md、cover15-player-1~6.md。
 結果：PT-305/306 未重現（metrics 全欄位進報告、單人七支全結算、單人石材→鍛造走通）。
 問題：PT-311（中）組隊呈現矛盾 requiredRoles 三處不一致；PT-312（中）settlementLines/[結算評級] 缺席；PT-313~319 低。
+
+### PT-311/312 複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `5dc8219`，純 MCP）
+
+經過：複測三處 requiredRoles 一致與 settlementLines。詳細：荷姆本機 cover16-summary.md、cover16-player-1~6.md；cover15 明細 brief 同步留檔。
+結果：PT-311/312 未重現（七支單人委託三處一致無缺崗位、CM40101 三處 {rearguard:1}、F/E/D 結算皆含 settlementLines 首行 [結算評級]）。
+問題：PT-320（低）成員視角 fitSummary requirements=[]、look.party 無 rule；PT-321（低）invite 未帶 partyId 誤回 PERMISSION_DENIED、role 參數靜默忽略；PT-322（低）CM40304 不在 manual 單人清單、affordances 文案泛稱 F/E 可單人。延續 PT-314~318。
