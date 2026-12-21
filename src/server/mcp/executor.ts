@@ -1192,6 +1192,22 @@ export async function executeMcpTool(
           !rawDepartureRule || rawDepartureRule === 'manual_by_leader' || rawDepartureRule === 'manual_captain'
             ? 'manual_captain'
             : rawDepartureRule;
+        const commissionId =
+          typeof a.commissionId === 'string' && a.commissionId
+            ? a.commissionId
+            : (/^CM\d+$/.test(destination) ? destination : undefined);
+        const targetComm = commissionId
+          ? SEEDED_COMMISSIONS.find((c) => c.id === commissionId)
+          : SEEDED_COMMISSIONS.find((c) => c.id === destination || c.title === destination);
+        const commMinMembers = targetComm?.minMembers ?? 2;
+        const rawPartyReq = (
+          targetComm?.requiredRoles ??
+          targetComm?.storyInjection?.lockedPositionsQuota ??
+          (commMinMembers <= 1 ? {} : { vanguard: 1, guerrilla: 1 })
+        ) as Record<string, number>;
+        const partyRequiredRoles = Object.fromEntries(
+          Object.entries(rawPartyReq).filter(([, v]) => Number(v) > 0)
+        );
         const party = createPartyHelper(
           leaderId,
           displayName(leaderChar),
@@ -1203,15 +1219,11 @@ export async function executeMcpTool(
             minLevel: a.minLevel as number | undefined,
             ...(validatedPassword ? { password: validatedPassword } : {}),
             allowedCharacterIds: a.allowedCharacterIds as string[] | undefined,
-            requiredRoles: { vanguard: 1, guerrilla: 1 },
+            requiredRoles: partyRequiredRoles,
             ...(lootContract ? { lootContract } : {})
           },
           destination
         );
-        const commissionId =
-          typeof a.commissionId === 'string' && a.commissionId
-            ? a.commissionId
-            : (/^CM\d+$/.test(destination) ? destination : undefined);
         if (commissionId) party.commissionId = commissionId;
         await store.createParty(party, {
           captainDominantBias: a.captainDominantBias as string | undefined,
@@ -1920,7 +1932,11 @@ export async function executeMcpTool(
           try {
             const parsed = JSON.parse(latestReportRow.reportJson || '{}') as Record<string, any>;
             const tickEntries: string[] = Array.isArray(parsed.ticks)
-              ? parsed.ticks.flatMap((t: any) => (Array.isArray(t?.entries) ? t.entries : []))
+              ? parsed.ticks.flatMap((t: any) =>
+                  Array.isArray(t?.logs)
+                    ? t.logs
+                    : (Array.isArray(t?.entries) ? t.entries : [])
+                )
               : (Array.isArray(parsed.logs) ? parsed.logs : []);
             const settlementLines = tickEntries
               .filter((l) => typeof l === 'string' && (l.includes('[結算]') || l.includes('[結算評級]')))

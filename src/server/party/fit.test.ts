@@ -183,4 +183,26 @@ describe('fit (Step 6 division fit, K 2026-12-11 11:01)', () => {
     expect(sizeReq).toBeDefined();
     expect(sizeReq?.label).toBe('建議人數 3 名');
   });
+
+  it('PT-311: solo commission (CM40401) requires no extra roles and covers recommended size with 1 member', () => {
+    const comm = findCommissionForDestination('CM40401');
+    expect(comm?.minMembers).toBe(1);
+    expect(comm?.recommendedMembers).toBe(1);
+
+    const soloParty = makeParty({
+      destination: 'CM40401',
+      commissionId: 'CM40401',
+      members: [{ characterId: 'char_leader', name: '隊長', role: 'vanguard', isLeader: true }]
+    });
+    const summary = computeFit(
+      soloParty,
+      [{ characterId: 'char_leader', role: 'vanguard' }],
+      [{ characterId: 'char_leader', name: '隊長', role: 'vanguard', level: 1 }],
+      comm
+    );
+    expect(summary.requirements.filter((r) => r.id.startsWith('role:'))).toEqual([]);
+    const sizeReq = summary.requirements.find((r) => r.id === 'size');
+    expect(sizeReq?.coverage).toBe('covered');
+    expect(sizeReq?.label).toBe('建議人數 1 名');
+  });
 });

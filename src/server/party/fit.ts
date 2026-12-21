@@ -71,6 +71,7 @@ export interface CommissionFitInput {
   requiredRoles?: Record<string, number>;
   lockedPositionsQuota?: Record<string, number>;
   requiredNpcIds?: string[];
+  minMembers?: number;
   minLevel?: number;
   levelRequirement?: number;
   recommendedMembers?: number;
@@ -120,6 +121,7 @@ export function findCommissionForDestination(
     requiredRoles: found.requiredRoles as Record<string, number> | undefined,
     lockedPositionsQuota: (found as { storyInjection?: { lockedPositionsQuota?: Record<string, number> } }).storyInjection?.lockedPositionsQuota,
     requiredNpcIds: found.storyInjection?.requiredNpcIds,
+    minMembers: found.minMembers,
     minLevel: found.minLevel,
     levelRequirement: found.levelRequirement,
     recommendedMembers: found.recommendedMembers
@@ -140,7 +142,10 @@ function roleRequirements(
   const fromCommission =
     commission?.requiredRoles ?? commission?.lockedPositionsQuota;
   if (fromCommission && Object.keys(fromCommission).length > 0) {
-    return fromCommission;
+    return Object.fromEntries(Object.entries(fromCommission).filter(([, v]) => Number(v) > 0));
+  }
+  if (commission && typeof commission.minMembers === 'number' && commission.minMembers <= 1) {
+    return {};
   }
   return (party.rule.requiredRoles ?? {}) as Record<string, number>;
 }

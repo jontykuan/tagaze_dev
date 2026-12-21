@@ -229,4 +229,68 @@ describe('Owner-Muse Pairing E2E & PT-20 GM Allowlist', () => {
     expect(altBid.isError).toBe(true);
     expect(altBid.parsed.error).toBe('SAME_OWNER_ALT_FORBIDDEN');
   });
+
+  it('PT-311 & PT-312: aligns solo party requiredRoles/fit and surfaces [結算評級]/[結算] in lastMissionReport.settlementLines', async () => {
+    const db = createTestD1();
+    const env = makeEnv(db);
+
+    const reg = await apiPost(env, '/api/auth/register', { email: 'pt311@example.com', password: 'password123' });
+    const ownerToken = reg.body.token as string;
+    await apiPost(env, '/api/auth/muse-token/apply', { token: KEY_WILD }, ownerToken);
+    const created = await mcpCall(env, 'game_create_character', { playerName: '單刷測試員', race: 'human', gender: 'male' }, KEY_WILD);
+    expect(created.isError).toBe(false);
+
+    // PT-311: forming a party for solo commission CM40401 must have empty requiredRoles and no missing role in fitSummary
+    const formed = await mcpCall(env, 'game_form_party', { destination: 'CM40401', recruitmentMode: 'open' }, KEY_WILD);
+    expect(formed.isError).toBe(false);
+    expect(formed.parsed.party.rule.requiredRoles).toEqual({});
+    expect(formed.parsed.fitSummary.requirements.filter((r: any) => r.id.startsWith('role:'))).toEqual([]);
+    const sizeReq = formed.parsed.fitSummary.requirements.find((r: any) => r.id === 'size');
+    expect(sizeReq?.coverage).toBe('covered');
+
+    // PT-312: save a real splitLogsByTick-shaped report (ticks[].logs) and verify game_look extracts settlementLines
+    const store = new D1Store(db);
+    await store.saveCommissionReport({
+      id: 'report_pt312',
+      missionSessionId: 'm_pt312',
+      partyId: formed.parsed.party.id,
+      destination: 'CM40401',
+      status: 'completed',
+      reportJson: JSON.stringify({
+        missionId: 'm_pt312',
+        completedTick: 3,
+        maxTicks: 3,
+        settlementMetrics: {
+          perMemberSilver: 140,
+          perMemberExp: 105,
+          partyMultiplier: 1.0,
+          achievementRate: 1.0,
+          achievementCap: 1.0,
+          distinctRoles: 1,
+          bonusLootDraws: 0,
+          tierLabel: 'low_tier_friendly',
+          summaryNote: 'F級委託｜1人/1崗位（協作 1.00x）｜達成率 100%（上限 100%）'
+        },
+        ticks: [
+          {
+            tick: 3,
+            logs: [
+              '=== 第 3 時間帶 ===',
+              '[結算評級] F級委託｜1人/1崗位（協作 1.00x）｜達成率 100%（上限 100%）',
+              '[結算] 單刷測試員 獲得 銀幣 140、經驗 105 EXP。'
+            ]
+          }
+        ]
+      }),
+      createdAt: new Date().toISOString()
+    });
+
+    const look = await mcpCall(env, 'game_look', {}, KEY_WILD);
+    expect(look.isError).toBe(false);
+    const report = look.parsed.lastMissionReport;
+    expect(report?.settlementMetrics?.partyMultiplier).toBe(1.0);
+    expect(Array.isArray(report?.settlementLines)).toBe(true);
+    expect(report.settlementLines.some((l: string) => l.includes('[結算評級]'))).toBe(true);
+    expect(report.settlementLines.some((l: string) => l.includes('[結算]'))).toBe(true);
+  });
 });
