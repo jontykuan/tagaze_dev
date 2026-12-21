@@ -1766,5 +1766,104 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const rule = parseResult(okForm).party.rule;
     expect(rule.password).toBeUndefined();
     expect(rule.hasPassword).toBe(true);
+
+    // PT-278: hasPassword exposed in game_list_parties and game_look
+    const listRes = await executeMcpTool('game_list_parties', {}, museCaller, deps);
+    expect(listRes.isError).toBe(false);
+    expect(parseResult(listRes).parties[0].hasPassword).toBe(true);
+    const lookRes = await executeMcpTool('game_look', {}, museCaller, deps);
+    expect(lookRes.isError).toBe(false);
+    expect(parseResult(lookRes).party.hasPassword).toBe(true);
+    expect(parseResult(lookRes).party.recruitmentMode).toBe('password');
+  });
+
+  it('PT-279 & PT-280: rejects password on non-password modes and exposes pendingApplicants to leader in game_look', async () => {
+    const { deps, museCaller: leader, store } = await setupMuse('招募隊長測試');
+    const badOpen = await executeMcpTool(
+      'game_form_party',
+      { destination: 'CM40201', recruitmentMode: 'open', password: 'ignored' },
+      leader,
+      deps
+    );
+    expect(badOpen.isError).toBe(true);
+    expect(parseResult(badOpen).error).toBe('INVALID_ARGS');
+
+    const formRes = await executeMcpTool(
+      'game_form_party',
+      { destination: 'CM40201', recruitmentMode: 'approval_required' },
+      leader,
+      deps
+    );
+    expect(formRes.isError).toBe(false);
+    const partyId = parseResult(formRes).party.id as string;
+
+    const owner2 = await store.createUser('owner_280@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const bobCreate = await executeMcpTool(
+      'game_create_character',
+      { playerName: '申請者測試', race: 'human', gender: 'male' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const bob = { role: 'muse' as const, museId: museId2, characterId: parseResult(bobCreate).character.id as string };
+    const applyRes = await executeMcpTool('game_apply_party', { partyId, position: 'scout' }, bob, deps);
+    expect(applyRes.isError).toBe(false);
+
+    const leaderLook = await executeMcpTool('game_look', {}, leader, deps);
+    expect(leaderLook.isError).toBe(false);
+    const applicants = parseResult(leaderLook).party.pendingApplicants as Array<{ characterId: string; name: string }>;
+    expect(Array.isArray(applicants)).toBe(true);
+    expect(applicants.length).toBe(1);
+    expect(applicants[0].characterId).toBe(bob.characterId);
+  });
+
+  it('Ticket 28: unlocks racial talents with capacity/duplicate guards and exposes talents in full look and snapshot', async () => {
+    const { deps, museCaller: alice, store } = await setupMuse('天賦測試者');
+    const owner2 = await store.createUser('owner_t28@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
+    const bobCreate = await executeMcpTool(
+      'game_create_character',
+      { playerName: '天賦觀察者', race: 'human', gender: 'male' },
+      { role: 'muse', museId: museId2 },
+      deps
+    );
+    const bob = { role: 'muse' as const, museId: museId2, characterId: parseResult(bobCreate).character.id as string };
+
+    const lookBefore = await executeMcpTool('game_look', {}, alice, deps);
+    expect(lookBefore.isError).toBe(false);
+    const beforeData = parseResult(lookBefore);
+    expect(beforeData.talents.capacityMax).toBeGreaterThanOrEqual(5);
+    expect(beforeData.talents.unlocked.length).toBe(0);
+    expect(beforeData.talents.available.length).toBeGreaterThan(0);
+    const firstTalentId = beforeData.talents.available[0].id as string;
+
+    const unlockRes = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: firstTalentId }, alice, deps);
+    expect(unlockRes.isError).toBe(false);
+    expect(parseResult(unlockRes).unlockedTalents).toContain(firstTalentId);
+
+    const dupRes = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: firstTalentId }, alice, deps);
+    expect(dupRes.isError).toBe(true);
+    expect(parseResult(dupRes).error).toBe('TALENT_ALREADY_UNLOCKED');
+
+    const snapRes = await executeMcpTool('game_look', { characterId: alice.characterId }, bob, deps);
+    expect(snapRes.isError).toBe(false);
+    const snap = parseResult(snapRes).character;
+    expect(snap.talents.some((t: any) => t.id === firstTalentId)).toBe(true);
+
+    // Exhaust capacity to trigger TALENT_CAPACITY_EXCEEDED
+    const char = await store.getCharacterById(alice.characterId!);
+    char!.attributes.VIT = 0;
+    char!.attributes.SPR = 0; // capacityMax = 5
+    await store.saveCharacter(char!);
+    const lookCap = await executeMcpTool('game_look', {}, alice, deps);
+    const candidates = (parseResult(lookCap).talents.available as Array<{ id: string; isPassivePass?: boolean }>)
+      .filter((t) => !t.isPassivePass);
+    for (let i = 0; i < 4; i++) {
+      const r = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: candidates[i].id }, alice, deps);
+      expect(r.isError).toBe(false);
+    }
+    const overflow = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: candidates[4].id }, alice, deps);
+    expect(overflow.isError).toBe(true);
+    expect(parseResult(overflow).error).toBe('TALENT_CAPACITY_EXCEEDED');
   });
 });

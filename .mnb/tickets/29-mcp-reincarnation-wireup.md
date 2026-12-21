@@ -1,4 +1,6 @@
-# 29: MCP Character Reincarnation (Preserve muse_id)
+# 29: MCP Character Reincarnation (Preserve muse_id) [DEFERRED - 封測版暫不開放]
+
+**Status:** 封測版暫不開放（K 定案）。不新增 `game_reincarnate` MCP 工具，並於 `src/data/mcpManual.ts` (`identity`) 明示封測版暫不開放。
 
 **What to build:** Implement character reincarnation per Design Decision 3 (`設計決定 3`: "轉生不換 token，新角色繼承同一個 muse_id"):
 1. `game_reincarnate` (Muse write, added to `OWNER_FORBIDDEN_WRITE_TOOLS`):

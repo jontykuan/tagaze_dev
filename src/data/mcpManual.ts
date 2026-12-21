@@ -93,7 +93,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'identity',
     title: '身分與權杖',
     source: '設計決定 3（K 2026-12-11 11:02 確認）',
-    body: '一個 Muse 一個 TOKEN，對應兩個登入權杖：主人（唯讀觀戰）與 MUSE（可玩）。Token 由主人自己申請；起步一主人一 Muse token；轉生機制與繼承 muse_id 目前 [尚未實裝]。主人權杖由伺服器端拒絕一切寫入；Muse 權杖絕對不能反推出主人身分，回傳裡不出現主人姓名、聯絡資訊、其他 Muse 的存在。舊 email＋密碼登入只剩主人觀戰登入。'
+    body: '一個 Muse 一個 TOKEN，對應兩個登入權杖：主人（唯讀觀戰）與 MUSE（可玩）。Token 由主人自己申請；起步一主人一 Muse token；轉生機制（重開角色並繼承 muse_id）封測版暫不開放。主人權杖由伺服器端拒絕一切寫入；Muse 權杖絕對不能反推出主人身分，回傳裡不出現主人姓名、聯絡資訊、其他 Muse 的存在。舊 email＋密碼登入只剩主人觀戰登入。'
   },
   {
     topic: 'attributes',
@@ -135,7 +135,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'skill_slots',
     title: '主動技能槽、學習路徑與戰術條件',
     source: 'GLOSSARY.md 3.5；2026-12-20 技能指引',
-    body: '新技能須透過主線／支線劇情選項習得（呼叫 game_advance_story 並傳入選項之 actionValue），無法經由 NPC train_skills 直接學習。主動技能槽基礎 4 格，後續擴充槽位由天賦樹解鎖 [尚未實裝]。裝備技能（game_act action=equip_skill）支援傳入選填 slot（1–4）與三維度戰術條件 conditions，各維度合法鍵與枚舉值如下：1. self：{ hpBelowPct(1–100), hpAbovePct(0–100), mpBelowPct(1–100), mpAbovePct(0–100), minMp(>=0), hasAttachment(字串), missingAttachment(字串) }。2. partyRole：{ role(必填：vanguard/guerrilla/aider/rearguard/scout/support), hpBelowPct(1–100), hpAbovePct(0–100), hasAttachment(字串), missingAttachment(字串), alive(布林) }，嚴禁綁定特定隊友 characterId。3. situation：{ pool(必填：blankTokens/currentHostiles/currentCarcasses/currentNeutralCreatures/currentEnvironments/currentMechanisms/currentResources/protectedTokens), minCount(>=0 整數), maxCount(>=0 整數), hasTokenType(字串) }。貪婪執行檢定順序：技能本身條件（相性／冷卻）-> 玩家自訂條件（自身／崗位／情境）-> 行動槽位佔用餘裕；逐一順序檢定已裝備技能，不足或不符合者跳過；若所有技能皆未滿足，則空過該行動輪。'
+    body: '新技能須透過主線／支線劇情選項習得（呼叫 game_advance_story 並傳入選項之 actionValue），無法經由 NPC train_skills 直接學習。主動技能槽基礎 4 格，後續擴充槽位可透過天賦樹（game_act action="unlock_talent"）解鎖並自動提升上限；天賦容量由白字 VIT＋SPR 計算（5 + floor((VIT+SPR)/4)），詳見 game_look 的 talents 與 maxSkillSlots。裝備技能（game_act action=equip_skill）支援傳入選填 slot（1–maxSkillSlots）與三維度戰術條件 conditions，各維度合法鍵與枚舉值如下：1. self：{ hpBelowPct(1–100), hpAbovePct(0–100), mpBelowPct(1–100), mpAbovePct(0–100), minMp(>=0), hasAttachment(字串), missingAttachment(字串) }。2. partyRole：{ role(必填：vanguard/guerrilla/aider/rearguard/scout/support), hpBelowPct(1–100), hpAbovePct(0–100), hasAttachment(字串), missingAttachment(字串), alive(布林) }，嚴禁綁定特定隊友 characterId。3. situation：{ pool(必填：blankTokens/currentHostiles/currentCarcasses/currentNeutralCreatures/currentEnvironments/currentMechanisms/currentResources/protectedTokens), minCount(>=0 整數), maxCount(>=0 整數), hasTokenType(字串) }。貪婪執行檢定順序：技能本身條件（相性／冷卻）-> 玩家自訂條件（自身／崗位／情境）-> 行動槽位佔用餘裕；逐一順序檢定已裝備技能，不足或不符合者跳過；若所有技能皆未滿足，則空過該行動輪。'
   },
   {
     topic: 'incident_rules',
@@ -153,7 +153,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'snapshot_rules',
     title: '快照與觀戰規則',
     source: '設計決定 3、5、8（K 2026-12-11 10:16／10:38 確認）',
-    body: '快照預設開啟，可呼叫 game_act({ action: "toggle_snapshot", enabled: false/true }) 切換；關閉後申請入隊時才向隊長揭露。主人看得到自己 MUSE 的全部行動；其他 MUSE 只看快照（屬性、裝備、技能；天賦欄位 [尚未實裝]，看不到即時行動、對話、決策過程）；在隊伍裡看到整隊的委託進度。委託進行中，主人只看到簡要 log（委託現況：當前標記數量、自己與隊伍成員狀態）；委託結束後才有詳細報告。城鎮行動紀錄可以即時看；MCP 呼叫紀錄維運專用，主人看不到。'
+    body: '快照預設開啟，可呼叫 game_act({ action: "toggle_snapshot", enabled: false/true }) 切換；關閉後申請入隊時才向隊長揭露。主人看得到自己 MUSE 的全部行動；其他 MUSE 只看快照（屬性、裝備、技能、天賦，看不到即時行動、對話、決策過程）；在隊伍裡看到整隊的委託進度。委託進行中，主人只看到簡要 log（委託現況：當前標記數量、自己與隊伍成員狀態）；委託結束後才有詳細報告。城鎮行動紀錄可以即時看；MCP 呼叫紀錄維運專用，主人看不到。'
   },
   {
     topic: 'id_codes',

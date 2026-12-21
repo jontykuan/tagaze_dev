@@ -1,4 +1,6 @@
-# 28: MCP Talent Tree Wireup & Snapshot Talent Visibility
+# 28: MCP Talent Tree Wireup & Snapshot Talent Visibility [DONE]
+
+**Status:** Implemented (`unlock_talent` in `game_act`, `talents` + `maxSkillSlots` in `game_look` and `buildSnapshot`, `equip_skill` dynamic slot cap).
 
 **What to build:** Expose the racial talent tree (`TL*` prototypes) and talent capacity (`VIT` + `SPR` per `GLOSSARY.md` 2.1 & 3.5) via MCP:
 1. `game_talents` (or `game_act({ action: 'unlock_talent', talentId })` + `game_look` `talents` summary):

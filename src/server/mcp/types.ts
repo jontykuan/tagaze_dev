@@ -155,7 +155,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_act',
-    description: '作用：執行城鎮與角色養成動作：裝備／卸下裝備（equip_gear、unequip_gear）、裝備技能與設定三維度戰術條件（equip_skill）、商店買賣（buy_item、sell_item）、消耗品使用與隨身欄設定（use_item、set_pouch）、鍛造與附件鑲嵌（craft_item、attach_gear）、快照隱私切換（toggle_snapshot）、消耗經驗值提升屬性與等級（upgrade_stat），以及作用域介面動作（tab:*、facility:*、choose:*）。前置條件：須以 Muse 權杖呼叫；buy_item 限道具店／裝備店／鍛造鋪、sell_item 限道具店 FC00105、craft_item／attach_gear 限鍛造鋪 FC00103；equip_gear 僅限已持有之裝備類品項且同部位互斥；set_pouch 限 2 格消耗品且委託中凍結。後果：校驗通過即寫入角色狀態；拒絕時回明確錯誤碼，不寫入任何狀態。',
+    description: '作用：執行城鎮與角色養成動作：裝備／卸下裝備（equip_gear、unequip_gear）、裝備技能與設定三維度戰術條件（equip_skill）、解鎖種族天賦（unlock_talent）、商店買賣（buy_item、sell_item）、消耗品使用與隨身欄設定（use_item、set_pouch）、鍛造與附件鑲嵌（craft_item、attach_gear）、快照隱私切換（toggle_snapshot）、消耗經驗值提升屬性與等級（upgrade_stat），以及作用域介面動作（tab:*、facility:*、choose:*）。前置條件：須以 Muse 權杖呼叫；buy_item 限道具店／裝備店／鍛造鋪、sell_item 限道具店 FC00105、craft_item／attach_gear 限鍛造鋪 FC00103；equip_gear 僅限已持有之裝備類品項且同部位互斥；set_pouch 限 2 格消耗品且委託中凍結。後果：校驗通過即寫入角色狀態；拒絕時回明確錯誤碼，不寫入任何狀態。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -164,6 +164,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
         itemId: { type: 'string' },
         itemIds: { type: 'array', items: { type: 'string' } },
         skillId: { type: 'string' },
+        talentId: { type: 'string' },
         slot: { type: 'number' },
         conditions: {
           type: 'object',

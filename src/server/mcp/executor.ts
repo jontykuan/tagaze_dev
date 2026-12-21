@@ -4,7 +4,7 @@ import type { McpCaller } from './types';
 import type { D1Store } from '../db/d1Store';
 import type { StoredCharacter } from '../db/fileDb';
 import { verifyPassword, generateAuthToken } from '../utils/cryptoAuth';
-import { calculateDerivedStats, RACE_PROFILES } from '../../domain/character/character';
+import { calculateDerivedStats, getMaxSkillSlots, RACE_PROFILES } from '../../domain/character/character';
 import type { RaceType, Gender, BackgroundType } from '../../domain/character/types';
 import { isNicknameAvailable } from '../../domain/social/characterIdGenerator';
 import { checkActionAffordance } from '../../domain/affordance/actionPermissionGate';
@@ -33,6 +33,8 @@ import { expRequiredForNextLevel } from '../../domain/character/levelUp';
 import { findCombatNpcPrototype } from '../../data/combatPrototypes';
 import { ATTACHMENT_DEFINITIONS, getAttachment } from '../../data/attachments';
 import { placeBid, settleAuction } from '../auction/auctionOps';
+import { MASTER_TALENTS, TALENTS_BY_ID, getTalentsByRace } from '../../data/talents/masterTalents';
+import { calculateTalentCapacity, canActivateTalent, calculateLiberatedExtraSkillSlots } from '../../domain/talent/talentCapacityEngine';
 
 export function buildStoryGuardContext(
   target: StoredCharacter,
@@ -261,9 +263,57 @@ function requireMuse(caller: McpCaller): McpExecutionResult | null {
   return err('AUTH_REQUIRED', '[AUTH_REQUIRED] A valid Muse token or owner token is required.');
 }
 
-/** 快照欄位（K 定案：屬性、裝備、技能；天賦無角色列資料來源，故不編）。 */
+function getUnlockedTalentIds(char: StoredCharacter): string[] {
+  const fromFlags = (char as any).flags?.unlockedTalents;
+  if (Array.isArray(fromFlags)) return fromFlags.filter((id: unknown): id is string => typeof id === 'string');
+  const top = (char as any).unlockedTalents;
+  return Array.isArray(top) ? top.filter((id: unknown): id is string => typeof id === 'string') : [];
+}
+
+function buildTalentSummary(char: StoredCharacter) {
+  const race = char.race ?? 'human';
+  const raceTalents = getTalentsByRace(race);
+  const unlockedIds = getUnlockedTalentIds(char);
+  const unlockedSet = new Set(unlockedIds);
+  const activeTalents = unlockedIds
+    .map((id) => TALENTS_BY_ID.get(id))
+    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+  const capacityMax = calculateTalentCapacity(char.attributes?.VIT ?? 0, char.attributes?.SPR ?? 0);
+  const capacityUsed = activeTalents.filter((t) => !t.isPassivePass).length;
+  const extraSkillSlots = calculateLiberatedExtraSkillSlots(unlockedIds, MASTER_TALENTS);
+  const maxSkillSlots = getMaxSkillSlots(char.level ?? 1, extraSkillSlots);
+  const available = raceTalents
+    .filter((t) => !unlockedSet.has(t.id) && (!t.synthesizedFrom || t.synthesizedFrom.every((req) => unlockedSet.has(req))))
+    .slice(0, 10)
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      tier: t.tier ?? 1,
+      ...(t.isPassivePass ? { isPassivePass: true } : {}),
+      ...(t.exclusiveGroup ? { exclusiveGroup: t.exclusiveGroup } : {})
+    }));
+  return {
+    unlocked: activeTalents.map((t) => ({
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      ...(t.isPassivePass ? { isPassivePass: true } : {})
+    })),
+    capacityUsed,
+    capacityMax,
+    maxSkillSlots,
+    available
+  };
+}
+
+/** 快照欄位（K 定案：屬性、裝備、技能、天賦）。 */
 function buildSnapshot(char: StoredCharacter): Record<string, unknown> {
   const combat = freezeCombatSnapshot(char as unknown as Record<string, unknown> & { combatStats?: unknown });
+  const unlockedTalents = getUnlockedTalentIds(char)
+    .map((id) => TALENTS_BY_ID.get(id))
+    .filter((t): t is NonNullable<typeof t> => Boolean(t))
+    .map((t) => ({ id: t.id, name: t.name }));
   return {
     characterId: char.id,
     name: displayName(char),
@@ -274,6 +324,7 @@ function buildSnapshot(char: StoredCharacter): Record<string, unknown> {
     equippedItems: combat.equippedItems,
     equippedSkills: combat.equippedSkills,
     learnedSkills: (char as { learnedSkills?: unknown }).learnedSkills ?? [],
+    talents: unlockedTalents,
     snapshotVisible: char.snapshotVisible !== false
   };
 }
@@ -1012,9 +1063,7 @@ export async function executeMcpTool(
           }
           validatedPassword = a.password.trim();
         } else if (a.password !== undefined) {
-          if (typeof a.password !== 'string') {
-            return err('INVALID_ARGS', 'password 必須為字串。');
-          }
+          return err('INVALID_ARGS', '僅 recruitmentMode 為 password 時可設定 password。');
         }
         const leaderId = (a.leaderId as string | undefined) ?? caller.characterId;
         if (!leaderId) return err('NO_CHARACTER', '尚未建角，無法擔任隊長。');
@@ -1830,6 +1879,7 @@ export async function executeMcpTool(
         });
         const mailsForLook = await store.getMailsForCharacter(target.id);
         const unreadMailCount = mailsForLook.filter((m) => !m.isRead).length;
+        const talentSummary = buildTalentSummary(target);
         const payload: Record<string, unknown> = {
           view: 'full',
           viewport: viewportWithReport,
@@ -1844,8 +1894,15 @@ export async function executeMcpTool(
             reputation: target.reputation ?? 0,
             snapshotVisible: target.snapshotVisible !== false,
             unreadMailCount,
+            maxSkillSlots: talentSummary.maxSkillSlots,
             attributes: target.attributes,
             combatStats: derived
+          },
+          talents: {
+            unlocked: talentSummary.unlocked,
+            capacityUsed: talentSummary.capacityUsed,
+            capacityMax: talentSummary.capacityMax,
+            available: talentSummary.available
           },
           inventory: inventorySummary,
           pouchItems: Array.isArray((target as any).flags?.pouchItems) ? (target as any).flags.pouchItems : [],
@@ -1917,10 +1974,23 @@ export async function executeMcpTool(
             partyId: party.id,
             status: party.status,
             destination: party.destination,
+            recruitmentMode: party.rule?.type ?? 'open',
+            hasPassword: Boolean(party.rule?.password),
             lootContract: party.rule?.lootContract ?? 'equal_split',
             divisionVersion: settings.divisionVersion,
             isReady: settings.isReady,
             ...(partyInjectedNpcs.length > 0 ? { injectedNpcs: partyInjectedNpcs } : {}),
+            ...(party.leaderId === target.id
+              ? {
+                  pendingApplicants: (party.pendingApplicants ?? []).map((ap) => ({
+                    characterId: ap.characterId,
+                    name: ap.name,
+                    role: ap.role,
+                    level: ap.level,
+                    appliedAt: ap.appliedAt
+                  }))
+                }
+              : {}),
             members: party.members.map((mem) => {
               const isMemReady =
                 (mem as { readyDivisionVersion?: number }).readyDivisionVersion === settings.divisionVersion ||
@@ -2116,18 +2186,22 @@ export async function executeMcpTool(
             }
             validatedConditions = condObj;
           }
+          const maxSkillSlots = getMaxSkillSlots(
+            target.level ?? 1,
+            calculateLiberatedExtraSkillSlots(getUnlockedTalentIds(target), MASTER_TALENTS)
+          );
           const skills = (target.equippedSkills ?? []).map((s: any) => ({ ...s }));
           const existingIdx = skills.findIndex((s) => s.skillId === skillId);
           const requestedSlot = a.slot !== undefined ? Number(a.slot) : undefined;
-          if (requestedSlot !== undefined && (!Number.isInteger(requestedSlot) || requestedSlot < 1 || requestedSlot > 4)) {
-            return err('INVALID_ARGS', 'slot 必須為 1 至 4 的整數。');
+          if (requestedSlot !== undefined && (!Number.isInteger(requestedSlot) || requestedSlot < 1 || requestedSlot > maxSkillSlots)) {
+            return err('INVALID_ARGS', `slot 必須為 1 至 ${maxSkillSlots} 的整數。`);
           }
           if (existingIdx >= 0) {
             if (requestedSlot !== undefined) skills[existingIdx].slot = requestedSlot;
             if (validatedConditions !== undefined) skills[existingIdx].conditions = validatedConditions;
           } else {
-            if (skills.length >= 4 && requestedSlot === undefined) {
-              return err('SKILL_SLOTS_FULL', '主動技能槽已滿（基礎 4 格），請指定欲覆蓋的 slot（1–4）。');
+            if (skills.length >= maxSkillSlots && requestedSlot === undefined) {
+              return err('SKILL_SLOTS_FULL', `主動技能槽已滿（上限 ${maxSkillSlots} 格），請指定欲覆蓋的 slot（1–${maxSkillSlots}）。`);
             }
             const nextSlot = requestedSlot ?? (skills.length + 1);
             const filtered = skills.filter((s) => s.slot !== nextSlot);
@@ -2458,6 +2532,49 @@ export async function executeMcpTool(
             silver: target.silver
           });
         }
+        if (action === 'unlock_talent') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const talentId = typeof a.talentId === 'string' ? a.talentId.trim() : '';
+          if (!talentId) return err('INVALID_ARGS', 'talentId 為必填。');
+          const talentDef = TALENTS_BY_ID.get(talentId);
+          if (!talentDef) return err('TALENT_NOT_FOUND', `找不到天賦 "${talentId}"。`);
+          const race = target.race ?? 'human';
+          const raceTalent = getTalentsByRace(race).find((t) => t.id === talentDef.id);
+          if (!raceTalent) return err('TALENT_RACE_MISMATCH', `種族 "${race}" 無法解鎖天賦 "${talentDef.name}" (${talentDef.id})。`);
+          const unlockedIds = getUnlockedTalentIds(target);
+          if (unlockedIds.includes(talentDef.id)) {
+            return err('TALENT_ALREADY_UNLOCKED', `天賦 "${talentDef.name}" (${talentDef.id}) 已解鎖。`);
+          }
+          const unlockedSet = new Set(unlockedIds);
+          if (Array.isArray(raceTalent.synthesizedFrom) && raceTalent.synthesizedFrom.some((req) => !unlockedSet.has(req))) {
+            const missing = raceTalent.synthesizedFrom.filter((req) => !unlockedSet.has(req));
+            return err('TALENT_PREREQUISITE_NOT_MET', `前置天賦尚未解鎖：${missing.join(', ')}。`, { missingPrerequisites: missing });
+          }
+          const activeTalents = unlockedIds
+            .map((id) => TALENTS_BY_ID.get(id))
+            .filter((t): t is NonNullable<typeof t> => Boolean(t));
+          const capacityMax = calculateTalentCapacity(target.attributes?.VIT ?? 0, target.attributes?.SPR ?? 0);
+          const check = canActivateTalent(activeTalents, raceTalent, capacityMax);
+          if (!check.allowed) {
+            if (check.reason === 'EXCLUSIVE_CONFLICT') {
+              return err('TALENT_EXCLUSIVE_CONFLICT', `天賦 "${talentDef.name}" 與已解鎖之互斥群組 "${raceTalent.exclusiveGroup}" 衝突。`);
+            }
+            return err('TALENT_CAPACITY_EXCEEDED', `天賦容量不足（目前上限 ${capacityMax} 格），請先提升 VIT 或 SPR。`);
+          }
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
+          flagsObj.unlockedTalents = [...unlockedIds, talentDef.id];
+          await store.saveCharacter(target);
+          const nextSummary = buildTalentSummary(target);
+          return ok({
+            success: true,
+            action,
+            talent: { id: talentDef.id, name: talentDef.name, description: talentDef.description },
+            unlockedTalents: flagsObj.unlockedTalents,
+            talentCapacityUsed: nextSummary.capacityUsed,
+            talentCapacityMax: nextSummary.capacityMax,
+            maxSkillSlots: nextSummary.maxSkillSlots
+          });
+        }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);
         if (!gateRes.allowed) {
           const freshViewport = formatCompressedViewport({
@@ -2703,6 +2820,7 @@ export async function executeMcpTool(
               destination: p.destination,
               commissionId: p.commissionId ?? p.destination,
               recruitmentMode: p.rule?.type ?? 'open',
+              hasPassword: Boolean(p.rule?.password),
               lootContract: p.rule?.lootContract ?? 'equal_split',
               memberCount: p.members.length,
               maxMembers: p.rule?.maxMembers ?? 8,
