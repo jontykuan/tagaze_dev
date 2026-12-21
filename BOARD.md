@@ -984,3 +984,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 password 模式驗證/hasPassword/apply 校驗。詳細：荷姆本機 cover8-summary.md、cover8-player-1~6.md。
 結果：PT-272 未重現（非法密碼七案全 INVALID_ARGS 未建隊、合法 hasPassword=true 無明文、apply 錯碼擋正確碼入隊）。
 問題：PT-278~280 皆低（hasPassword 只在建隊回傳出現、open 帶 password 靜默接受、pending 申請者不呈現延續）。
+
+### Ticket28 天賦樹＋PT-278~280 複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `0187344`，純 MCP）
+
+經過：複測 unlock_talent/look talents/快照/PT-278~280。詳細：荷姆本機 cover9-summary.md、cover9-player-1~6.md。
+結果：解鎖與錯誤碼（重複/不存在/種族/容量）實測有回傳；PT-278/279 未重現；PT-280 欄位存在但有申請者內容未觀察到。
+問題：PT-281（中）天賦加成未反映 attributes/combatStats；PT-282（中）available 固定 10 項窗口、後段含技能槽天賦看不到；PT-283（中）前置/互斥檢查疑似未生效；PT-284~286 低。
