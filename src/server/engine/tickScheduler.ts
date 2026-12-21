@@ -2,6 +2,8 @@ import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import { TickPipeline } from '../../domain/engine/pipeline';
 import type { ParticipantPlan, TickContext, ActionType, JobRole, PersonalScore } from '../../domain/engine/types';
 import { calculateDerivedStats } from '../../domain/character/character';
+import { calculateEffectiveCharacterStats } from '../../domain/talent/effectiveStats';
+import { TALENTS_BY_ID } from '../../data/talents/masterTalents';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import type { Party } from '../../domain/mission/types';
 import type { TokenCounts } from '../../domain/pool/types';
@@ -219,7 +221,9 @@ export class TickScheduler {
       else if (member.role === 'dps') actionName = 'combat';
 
       const mappedRole: JobRole = (member.role === 'scout' ? 'guerrilla' : member.role === 'dps' ? 'guerrilla' : member.role === 'support' ? 'support' : 'vanguard') as JobRole;
-      const derived = char?.attributes ? calculateDerivedStats(char) : undefined;
+      const effective = char?.attributes ? calculateEffectiveCharacterStats(char, TALENTS_BY_ID) : undefined;
+      const derived = effective?.combatStats;
+      const effAttrs = effective?.effectiveAttributes ?? char?.attributes;
 
       return {
         characterId: member.characterId,
@@ -228,18 +232,18 @@ export class TickScheduler {
         actions: shouldWork ? [actionName, 'work'] : [actionName],
         attackStats: derived ? { melee: mid(derived.meleeAtk), ranged: mid(derived.rangedAtk), magic: mid(derived.magicAtk) } : undefined,
         drawCapacity: 2,
-        hp: char?.combatStats?.maxHp ?? 100,
-        maxHp: char?.combatStats?.maxHp ?? 100,
-        mp: char?.combatStats?.maxMp ?? 50,
-        maxMp: char?.combatStats?.maxMp ?? 50,
+        hp: derived?.maxHp ?? char?.combatStats?.maxHp ?? 100,
+        maxHp: derived?.maxHp ?? char?.combatStats?.maxHp ?? 100,
+        mp: derived?.maxMp ?? char?.combatStats?.maxMp ?? 50,
+        maxMp: derived?.maxMp ?? char?.combatStats?.maxMp ?? 50,
         stats: {
-          STR: char?.attributes.STR || 10,
-          AGI: char?.attributes.AGI || 10,
-          VIT: char?.attributes.VIT || 10,
-          INT: char?.attributes.INT || 10,
-          DEX: char?.attributes.DEX || 10,
-          LUK: char?.attributes.LUK || 10,
-          SPR: char?.attributes.SPR || 10
+          STR: effAttrs?.STR || 10,
+          AGI: effAttrs?.AGI || 10,
+          VIT: effAttrs?.VIT || 10,
+          INT: effAttrs?.INT || 10,
+          DEX: effAttrs?.DEX || 10,
+          LUK: effAttrs?.LUK || 10,
+          SPR: effAttrs?.SPR || 10
         }
       };
     });

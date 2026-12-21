@@ -35,6 +35,7 @@ import { ATTACHMENT_DEFINITIONS, getAttachment } from '../../data/attachments';
 import { placeBid, settleAuction } from '../auction/auctionOps';
 import { MASTER_TALENTS, TALENTS_BY_ID, getTalentsByRace } from '../../data/talents/masterTalents';
 import { calculateTalentCapacity, canActivateTalent, calculateLiberatedExtraSkillSlots } from '../../domain/talent/talentCapacityEngine';
+import { calculateEffectiveCharacterStats, getTalentPrerequisites, getUnlockedTalentIds } from '../../domain/talent/effectiveStats';
 
 export function buildStoryGuardContext(
   target: StoredCharacter,
@@ -263,14 +264,10 @@ function requireMuse(caller: McpCaller): McpExecutionResult | null {
   return err('AUTH_REQUIRED', '[AUTH_REQUIRED] A valid Muse token or owner token is required.');
 }
 
-function getUnlockedTalentIds(char: StoredCharacter): string[] {
-  const fromFlags = (char as any).flags?.unlockedTalents;
-  if (Array.isArray(fromFlags)) return fromFlags.filter((id: unknown): id is string => typeof id === 'string');
-  const top = (char as any).unlockedTalents;
-  return Array.isArray(top) ? top.filter((id: unknown): id is string => typeof id === 'string') : [];
-}
-
-function buildTalentSummary(char: StoredCharacter) {
+function buildTalentSummary(
+  char: StoredCharacter,
+  opts?: { offset?: number; limit?: number; tier?: string | number }
+) {
   const race = char.race ?? 'human';
   const raceTalents = getTalentsByRace(race);
   const unlockedIds = getUnlockedTalentIds(char);
@@ -282,34 +279,59 @@ function buildTalentSummary(char: StoredCharacter) {
   const capacityUsed = activeTalents.filter((t) => !t.isPassivePass).length;
   const extraSkillSlots = calculateLiberatedExtraSkillSlots(unlockedIds, MASTER_TALENTS);
   const maxSkillSlots = getMaxSkillSlots(char.level ?? 1, extraSkillSlots);
-  const available = raceTalents
-    .filter((t) => !unlockedSet.has(t.id) && (!t.synthesizedFrom || t.synthesizedFrom.every((req) => unlockedSet.has(req))))
-    .slice(0, 10)
-    .map((t) => ({
-      id: t.id,
-      name: t.name,
-      description: t.description,
-      tier: t.tier ?? 1,
-      ...(t.isPassivePass ? { isPassivePass: true } : {}),
-      ...(t.exclusiveGroup ? { exclusiveGroup: t.exclusiveGroup } : {})
-    }));
+  const rawTier = opts?.tier !== undefined && opts.tier !== '' ? String(opts.tier) : undefined;
+  const allAvailable = raceTalents
+    .filter((t) => !unlockedSet.has(t.id))
+    .filter((t) => getTalentPrerequisites(t, TALENTS_BY_ID).every((req) => unlockedSet.has(req)))
+    .filter((t) => !rawTier || String(t.tier ?? 1) === rawTier)
+    .sort((a, b) => {
+      const aExtra = Number((a.modifiers as any)?.extraSkillSlots ?? 0);
+      const bExtra = Number((b.modifiers as any)?.extraSkillSlots ?? 0);
+      if (bExtra !== aExtra) return bExtra - aExtra;
+      return 0;
+    });
+  const offset = typeof opts?.offset === 'number' && Number.isFinite(opts.offset) && opts.offset >= 0 ? Math.floor(opts.offset) : 0;
+  const limit = typeof opts?.limit === 'number' && Number.isFinite(opts.limit) && opts.limit >= 1
+    ? Math.min(30, Math.floor(opts.limit))
+    : 10;
+  const available = allAvailable
+    .slice(offset, offset + limit)
+    .map((t) => {
+      const prereqs = getTalentPrerequisites(t, TALENTS_BY_ID);
+      return {
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        tier: t.tier ?? 1,
+        ...(t.isPassivePass ? { isPassivePass: true } : {}),
+        ...(t.exclusiveGroup ? { exclusiveGroup: t.exclusiveGroup } : {}),
+        ...(prereqs.length > 0 ? { prerequisites: prereqs } : {})
+      };
+    });
   return {
     unlocked: activeTalents.map((t) => ({
       id: t.id,
       name: t.name,
       description: t.description,
-      ...(t.isPassivePass ? { isPassivePass: true } : {})
+      ...(t.isPassivePass ? { isPassivePass: true } : {}),
+      ...(t.exclusiveGroup ? { exclusiveGroup: t.exclusiveGroup } : {})
     })),
     capacityUsed,
     capacityMax,
+    capacityNote: '天賦容量依白字 VIT+SPR 計算（不含天賦加成）；isPassivePass 天賦不佔容量。',
     maxSkillSlots,
-    available
+    available,
+    availableTotal: allAvailable.length,
+    offset,
+    limit,
+    hasMore: offset + available.length < allAvailable.length
   };
 }
 
 /** 快照欄位（K 定案：屬性、裝備、技能、天賦）。 */
 function buildSnapshot(char: StoredCharacter): Record<string, unknown> {
-  const combat = freezeCombatSnapshot(char as unknown as Record<string, unknown> & { combatStats?: unknown });
+  const effective = calculateEffectiveCharacterStats(char, TALENTS_BY_ID);
+  const combat = freezeCombatSnapshot({ ...char, combatStats: effective.combatStats } as unknown as Record<string, unknown> & { combatStats?: unknown });
   const unlockedTalents = getUnlockedTalentIds(char)
     .map((id) => TALENTS_BY_ID.get(id))
     .filter((t): t is NonNullable<typeof t> => Boolean(t))
@@ -319,8 +341,9 @@ function buildSnapshot(char: StoredCharacter): Record<string, unknown> {
     name: displayName(char),
     level: char.level ?? 1,
     race: char.race ?? null,
-    attributes: (char as { attributes?: unknown }).attributes ?? null,
-    combatStats: combat.stats,
+    attributes: effective.baseAttributes,
+    effectiveAttributes: effective.effectiveAttributes,
+    combatStats: effective.combatStats,
     equippedItems: combat.equippedItems,
     equippedSkills: combat.equippedSkills,
     learnedSkills: (char as { learnedSkills?: unknown }).learnedSkills ?? [],
@@ -1734,7 +1757,8 @@ export async function executeMcpTool(
           }
           return ok({ view: 'snapshot', character: buildSnapshot(target) });
         }
-        const derived = calculateDerivedStats(target);
+        const effectiveStats = calculateEffectiveCharacterStats(target, TALENTS_BY_ID);
+        const derived = effectiveStats.combatStats;
         const facilityId = (target as unknown as { currentFacilityId?: string }).currentFacilityId;
         const facility = facilityId ? SEEDED_FACILITIES.find((f) => f.id === facilityId) : undefined;
         const locationText = `${target.currentRegion || '聖都安迦羅'} - ${facility ? facility.name : '中央廣場'}`;
@@ -1879,7 +1903,11 @@ export async function executeMcpTool(
         });
         const mailsForLook = await store.getMailsForCharacter(target.id);
         const unreadMailCount = mailsForLook.filter((m) => !m.isRead).length;
-        const talentSummary = buildTalentSummary(target);
+        const talentSummary = buildTalentSummary(target, {
+          offset: typeof a.talentOffset === 'number' ? a.talentOffset : undefined,
+          limit: typeof a.talentLimit === 'number' ? a.talentLimit : undefined,
+          tier: a.talentTier !== undefined ? String(a.talentTier) : undefined
+        });
         const payload: Record<string, unknown> = {
           view: 'full',
           viewport: viewportWithReport,
@@ -1895,14 +1923,24 @@ export async function executeMcpTool(
             snapshotVisible: target.snapshotVisible !== false,
             unreadMailCount,
             maxSkillSlots: talentSummary.maxSkillSlots,
-            attributes: target.attributes,
+            attributes: effectiveStats.baseAttributes,
+            effectiveAttributes: effectiveStats.effectiveAttributes,
+            talentBonus: {
+              flat: effectiveStats.talentBreakdown.flatBonus,
+              converted: effectiveStats.talentBreakdown.convertedBonus
+            },
             combatStats: derived
           },
           talents: {
             unlocked: talentSummary.unlocked,
             capacityUsed: talentSummary.capacityUsed,
             capacityMax: talentSummary.capacityMax,
-            available: talentSummary.available
+            capacityNote: talentSummary.capacityNote,
+            available: talentSummary.available,
+            availableTotal: talentSummary.availableTotal,
+            offset: talentSummary.offset,
+            limit: talentSummary.limit,
+            hasMore: talentSummary.hasMore
           },
           inventory: inventorySummary,
           pouchItems: Array.isArray((target as any).flags?.pouchItems) ? (target as any).flags.pouchItems : [],
@@ -2546,9 +2584,10 @@ export async function executeMcpTool(
             return err('TALENT_ALREADY_UNLOCKED', `天賦 "${talentDef.name}" (${talentDef.id}) 已解鎖。`);
           }
           const unlockedSet = new Set(unlockedIds);
-          if (Array.isArray(raceTalent.synthesizedFrom) && raceTalent.synthesizedFrom.some((req) => !unlockedSet.has(req))) {
-            const missing = raceTalent.synthesizedFrom.filter((req) => !unlockedSet.has(req));
-            return err('TALENT_PREREQUISITE_NOT_MET', `前置天賦尚未解鎖：${missing.join(', ')}。`, { missingPrerequisites: missing });
+          const requiredPrereqs = getTalentPrerequisites(raceTalent, TALENTS_BY_ID);
+          const missingPrereqs = requiredPrereqs.filter((req) => !unlockedSet.has(req));
+          if (missingPrereqs.length > 0) {
+            return err('TALENT_PREREQUISITE_NOT_MET', `前置天賦尚未解鎖：${missingPrereqs.join(', ')}。`, { missingPrerequisites: missingPrereqs });
           }
           const activeTalents = unlockedIds
             .map((id) => TALENTS_BY_ID.get(id))
@@ -2559,10 +2598,12 @@ export async function executeMcpTool(
             if (check.reason === 'EXCLUSIVE_CONFLICT') {
               return err('TALENT_EXCLUSIVE_CONFLICT', `天賦 "${talentDef.name}" 與已解鎖之互斥群組 "${raceTalent.exclusiveGroup}" 衝突。`);
             }
-            return err('TALENT_CAPACITY_EXCEEDED', `天賦容量不足（目前上限 ${capacityMax} 格），請先提升 VIT 或 SPR。`);
+            return err('TALENT_CAPACITY_EXCEEDED', `天賦容量不足（目前上限 ${capacityMax} 格，依白字 VIT+SPR 計算），請先提升 VIT 或 SPR。`);
           }
           const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
           flagsObj.unlockedTalents = [...unlockedIds, talentDef.id];
+          const updatedEffective = calculateEffectiveCharacterStats(target, TALENTS_BY_ID);
+          target.combatStats = updatedEffective.combatStats;
           await store.saveCharacter(target);
           const nextSummary = buildTalentSummary(target);
           return ok({
@@ -2572,7 +2613,9 @@ export async function executeMcpTool(
             unlockedTalents: flagsObj.unlockedTalents,
             talentCapacityUsed: nextSummary.capacityUsed,
             talentCapacityMax: nextSummary.capacityMax,
-            maxSkillSlots: nextSummary.maxSkillSlots
+            maxSkillSlots: nextSummary.maxSkillSlots,
+            effectiveAttributes: updatedEffective.effectiveAttributes,
+            combatStats: updatedEffective.combatStats
           });
         }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);

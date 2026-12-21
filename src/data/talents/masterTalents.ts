@@ -8593,6 +8593,56 @@ export const MASTER_TALENTS: readonly MasterTalent[] = [
         }
       }
     }
+  },
+  {
+    "id": "TL01098",
+    "canonicalId": "TL01098",
+    "legacyId": "t_tactics_1",
+    "name": "戰術心智 I",
+    "description": "常駐解放（不佔天賦槽），主動技能槽上限 +1。",
+    "unlock": {
+      "counters": {
+        "skills_triggered": 20
+      }
+    },
+    "modifiers": {
+      "extraSkillSlots": 1
+    },
+    "tier": 1,
+    "isPassivePass": true,
+    "races": [
+      "human",
+      "highlander",
+      "half_elf",
+      "halfling",
+      "swamp_kin",
+      "beast_kin"
+    ]
+  },
+  {
+    "id": "TL02098",
+    "canonicalId": "TL02098",
+    "legacyId": "t_tactics_2",
+    "name": "戰術心智 II",
+    "description": "常駐解放（不佔天賦槽），需先解鎖戰術心智 I，主動技能槽上限再 +1。",
+    "unlock": {
+      "counters": {
+        "skills_triggered": 60
+      }
+    },
+    "modifiers": {
+      "extraSkillSlots": 1
+    },
+    "tier": 2,
+    "isPassivePass": true,
+    "races": [
+      "human",
+      "highlander",
+      "half_elf",
+      "halfling",
+      "swamp_kin",
+      "beast_kin"
+    ]
   }
 ];
 

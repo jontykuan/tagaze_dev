@@ -99,6 +99,7 @@ export interface TalentModifier {
   readonly missingHpDamageScalingRate?: number;
   readonly lowHpTargetDamageBonusRate?: number;
   readonly allyNextActionDamageBuffRate?: number;
+  readonly extraSkillSlots?: number;
 }
 
 export interface RaceTalentConfig {

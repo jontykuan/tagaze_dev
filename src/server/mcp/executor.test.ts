@@ -1835,7 +1835,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(beforeData.talents.capacityMax).toBeGreaterThanOrEqual(5);
     expect(beforeData.talents.unlocked.length).toBe(0);
     expect(beforeData.talents.available.length).toBeGreaterThan(0);
-    const firstTalentId = beforeData.talents.available[0].id as string;
+    const firstTalentId = (beforeData.talents.available as Array<{ id: string; isPassivePass?: boolean }>).find((t) => !t.isPassivePass)!.id;
 
     const unlockRes = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: firstTalentId }, alice, deps);
     expect(unlockRes.isError).toBe(false);
@@ -1865,5 +1865,66 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const overflow = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: candidates[4].id }, alice, deps);
     expect(overflow.isError).toBe(true);
     expect(parseResult(overflow).error).toBe('TALENT_CAPACITY_EXCEEDED');
+  });
+
+  it('PT-281/282/283: reflects talent stat bonuses in look/snapshot, supports pagination & extra skill slots, and enforces tier prerequisites & exclusive groups', async () => {
+    const { deps, museCaller: alice, store } = await setupMuse('天賦驗證甲');
+
+    // PT-283: Tier II (TL02001 力量 II) & Tier III (TL03002 敏捷 III) blocked without prerequisite
+    const skipTier2 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL02001' }, alice, deps);
+    expect(skipTier2.isError).toBe(true);
+    expect(parseResult(skipTier2).error).toBe('TALENT_PREREQUISITE_NOT_MET');
+    const skipTier3 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL03002' }, alice, deps);
+    expect(skipTier3.isError).toBe(true);
+    expect(parseResult(skipTier3).error).toBe('TALENT_PREREQUISITE_NOT_MET');
+
+    // PT-281: Unlocking TL01001 (力量 I: STR +1) increases effectiveAttributes.STR and meleeAtk.max
+    const beforeLook = parseResult(await executeMcpTool('game_look', {}, alice, deps));
+    const baseStr = beforeLook.character.effectiveAttributes.STR as number;
+    const baseMeleeMax = beforeLook.character.combatStats.meleeAtk.max as number;
+    const unlockStr1 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL01001' }, alice, deps);
+    expect(unlockStr1.isError).toBe(false);
+    expect(parseResult(unlockStr1).effectiveAttributes.STR).toBe(baseStr + 1);
+    const afterLook = parseResult(await executeMcpTool('game_look', {}, alice, deps));
+    expect(afterLook.character.effectiveAttributes.STR).toBe(baseStr + 1);
+    expect(afterLook.character.combatStats.meleeAtk.max).toBeGreaterThan(baseMeleeMax);
+
+    // Now TL02001 (力量 II) is allowed because TL01001 is unlocked
+    const unlockStr2 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL02001' }, alice, deps);
+    expect(unlockStr2.isError).toBe(false);
+    expect(parseResult(unlockStr2).effectiveAttributes.STR).toBe(baseStr + 3);
+
+    // PT-282: Pagination works and TL01098 (戰術心智 I) expands maxSkillSlots from 4 -> 5
+    const page1 = parseResult(await executeMcpTool('game_look', { talentOffset: 0, talentLimit: 5 }, alice, deps));
+    const page2 = parseResult(await executeMcpTool('game_look', { talentOffset: 5, talentLimit: 5 }, alice, deps));
+    expect(page1.talents.available.length).toBe(5);
+    expect(page2.talents.available.length).toBe(5);
+    expect(page1.talents.available[0].id).not.toBe(page2.talents.available[0].id);
+    expect(page1.talents.availableTotal).toBeGreaterThan(10);
+
+    const unlockSlot1 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL01098' }, alice, deps);
+    expect(unlockSlot1.isError).toBe(false);
+    expect(parseResult(unlockSlot1).maxSkillSlots).toBe(5);
+    const aliceChar = await store.getCharacterById(alice.characterId!);
+    aliceChar!.learnedSkills = ['SK10101', 'SK10102', 'SK10103', 'SK10104', 'SK10105'];
+    await store.saveCharacter(aliceChar!);
+    const equipSlot5 = await executeMcpTool('game_act', { action: 'equip_skill', skillId: 'SK10105', slot: 5 }, alice, deps);
+    expect(equipSlot5.isError).toBe(false);
+
+    // PT-283: Exclusive group conflict enforced (highlander_conversion: TL21008 力之美 vs TL21009 體技心)
+    const ownerHl = await store.createUser('owner_hl@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: hlMuseId } = await claimMuseToken(store, ownerHl.id, KEY_2, ALL_KEYS);
+    const hlCreate = await executeMcpTool(
+      'game_create_character',
+      { playerName: '高地互斥測', race: 'highlander', gender: 'male' },
+      { role: 'muse', museId: hlMuseId },
+      deps
+    );
+    const hlCaller = { role: 'muse' as const, museId: hlMuseId, characterId: parseResult(hlCreate).character.id as string };
+    const ex1 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL21008' }, hlCaller, deps);
+    expect(ex1.isError).toBe(false);
+    const ex2 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL21009' }, hlCaller, deps);
+    expect(ex2.isError).toBe(true);
+    expect(parseResult(ex2).error).toBe('TALENT_EXCLUSIVE_CONFLICT');
   });
 });
