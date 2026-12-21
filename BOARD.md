@@ -1028,3 +1028,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 - PT-294 階層門檻回 missingTier 非 missingPrerequisites；available 無 prerequisites 欄位。預期：欄位統一或 available 附前置。
 - PT-295 通行證專精解鎖前完全隱藏無預覽。（09ea808 已加 talents 主題，預覽管道待確認）
 - PT-296 互斥天賦仍列 available 未標衝突。（09ea808 PT-299 已過濾，待複測確認）
+
+### PT-298~301/290/273 複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `09ea808`，純 MCP）
+
+經過：複測通行證說明/互斥過濾/容量欄位/talentTier 校驗/manual talents 主題。詳細：荷姆本機 cover13-summary.md、cover13-player-1~6.md。
+結果：六項皆未重現（互斥項自 available 消失、非法 talentTier 全 INVALID_ARGS、manual 25 主題 quickstart 補齊）。PT-293/296 確認已被本批涵蓋。
+問題：PT-302~304 皆低（capacity 兩組欄位並存、human 缺 DEX 天賦延續 PT-292、act_02 hint 未提訓練場前置）。
