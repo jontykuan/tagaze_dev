@@ -275,6 +275,9 @@ function buildTalentSummary(
   const activeTalents = unlockedIds
     .map((id) => TALENTS_BY_ID.get(id))
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
+  const unlockedExclusiveGroups = new Set(
+    activeTalents.map((t) => t.exclusiveGroup).filter((g): g is string => typeof g === 'string' && g.length > 0)
+  );
   const capacityMax = calculateTalentCapacity(char.attributes?.VIT ?? 0, char.attributes?.SPR ?? 0);
   const capacityUsed = activeTalents.filter((t) => !t.isPassivePass).length;
   const extraSkillSlots = calculateLiberatedExtraSkillSlots(unlockedIds, MASTER_TALENTS);
@@ -282,6 +285,7 @@ function buildTalentSummary(
   const rawTier = opts?.tier !== undefined && opts.tier !== '' ? String(opts.tier) : undefined;
   const allAvailable = raceTalents
     .filter((t) => !unlockedSet.has(t.id))
+    .filter((t) => !t.exclusiveGroup || !unlockedExclusiveGroups.has(t.exclusiveGroup))
     .filter((t) => evaluateTalentPrerequisites(t, unlockedIds, TALENTS_BY_ID).met)
     .filter((t) => !rawTier || String(t.tier ?? 1) === rawTier)
     .sort((a, b) => {
@@ -1913,6 +1917,12 @@ export async function executeMcpTool(
         if (a.talentLimit !== undefined && (typeof a.talentLimit !== 'number' || !Number.isInteger(a.talentLimit) || a.talentLimit < 1 || a.talentLimit > 30)) {
           return err('INVALID_ARGS', 'talentLimit 必須為 1 至 30 的整數。');
         }
+        if (a.talentTier !== undefined) {
+          const tierStr = String(a.talentTier);
+          if (tierStr !== '1' && tierStr !== '2' && tierStr !== '3' && tierStr !== 'fusion') {
+            return err('INVALID_ARGS', 'talentTier 必須為 1、2、3 或 fusion。');
+          }
+        }
         const talentSummary = buildTalentSummary(target, {
           offset: a.talentOffset as number | undefined,
           limit: a.talentLimit as number | undefined,
@@ -2628,6 +2638,8 @@ export async function executeMcpTool(
             action,
             talent: { id: talentDef.id, name: talentDef.name, description: talentDef.description },
             unlockedTalents: flagsObj.unlockedTalents,
+            capacityUsed: nextSummary.capacityUsed,
+            capacityMax: nextSummary.capacityMax,
             talentCapacityUsed: nextSummary.capacityUsed,
             talentCapacityMax: nextSummary.capacityMax,
             maxSkillSlots: nextSummary.maxSkillSlots,

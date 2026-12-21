@@ -6565,7 +6565,7 @@ export const MASTER_TALENTS: readonly MasterTalent[] = [
     "canonicalId": "TL01027",
     "legacyId": "t_channeling_pass",
     "name": "降靈術",
-    "description": "降靈通行證（常駐解放，不佔天賦槽），解鎖降靈術之動物靈融合與侍奉。",
+    "description": "降靈通行證（常駐解放，不佔天賦槽），解鎖降靈術之動物靈融合與侍奉；二階／三階主靈仍須先解鎖至少 1 個非通行證一階／二階天賦。",
     "unlock": {
       "counters": {
         "mp_consumed": 300
@@ -6600,7 +6600,7 @@ export const MASTER_TALENTS: readonly MasterTalent[] = [
     "canonicalId": "TL41008",
     "legacyId": "t_halfling_thousand_faces",
     "name": "千面",
-    "description": "侏儒千面通行證（常駐解放，不佔天賦槽），解鎖千面五向轉化專精。",
+    "description": "侏儒千面通行證（常駐解放，不佔天賦槽），解鎖千面五向轉化專精；二階千面專精仍須先解鎖至少 1 個非通行證一階天賦。",
     "unlock": {
       "counters": {
         "attacks_evaded": 30

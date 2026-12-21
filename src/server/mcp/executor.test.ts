@@ -690,7 +690,7 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const list = await executeMcpTool('game_manual', {}, museCaller, deps);
     expect(list.isError).toBe(false);
     const topics = parseResult(list).topics as Array<{ topic: string }>;
-    expect(topics.length).toBe(24);
+    expect(topics.length).toBe(25);
     expect(topics.some((t) => t.topic === 'mcp_quickstart')).toBe(true);
     expect(topics.some((t) => t.topic === 'marks')).toBe(true);
 
@@ -1987,5 +1987,18 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL02001' }, bkCaller, deps)).isError).toBe(false);
     const t3Allowed = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL63001' }, bkCaller, deps);
     expect(t3Allowed.isError).toBe(false);
+    // PT-300: capacityUsed / capacityMax mirrored on unlock_talent response
+    const t3Data = parseResult(t3Allowed);
+    expect(t3Data.capacityUsed).toBe(t3Data.talentCapacityUsed);
+    expect(t3Data.capacityMax).toBe(t3Data.talentCapacityMax);
+
+    // PT-299: conflicting exclusiveGroup talents are removed from available
+    const afterExclLook = parseResult(await executeMcpTool('game_look', { talentTier: '3', talentLimit: 30 }, bkCaller, deps));
+    expect((afterExclLook.talents.available as Array<{ id: string }>).some((t) => t.id === 'TL63002')).toBe(false);
+
+    // PT-301: invalid talentTier returns INVALID_ARGS instead of silent empty
+    const badTier = await executeMcpTool('game_look', { talentTier: '99' }, bkCaller, deps);
+    expect(badTier.isError).toBe(true);
+    expect(parseResult(badTier).error).toBe('INVALID_ARGS');
   });
 });
