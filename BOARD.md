@@ -1002,3 +1002,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 tier2/3 前置門檻、快照 talentBonus、分頁參數驗證。詳細：荷姆本機 cover11-summary.md、cover11-player-1~6.md。
 結果：PT-287/288/289 未重現（無後綴鏈/獨立二階/通行證專精皆擋、快照含 talentBonus、非法分頁參數全 INVALID_ARGS）。
 問題：PT-297（中，疑似）beast_kin 主靈 tier3 直解是否被階層門檻擋未實測；PT-293~296 低。
+
+### PT-297 複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `81abd9f`，純 MCP）
+
+經過：複測 beast_kin 主靈階層門檻與 halfling 通行證專精。詳細：荷姆本機 cover12-summary.md、cover12-player-1~6.md。
+結果：PT-297 未重現（只解通行證 tier2/tier3 主靈隱藏且直解被擋、補階後可解、互斥擋下、無死鎖）。
+問題：PT-298~301 皆低（通行證說明未提階層門檻、互斥仍列 available、欄位不同名、talentTier 靜默回空）。
