@@ -1008,3 +1008,23 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 beast_kin 主靈階層門檻與 halfling 通行證專精。詳細：荷姆本機 cover12-summary.md、cover12-player-1~6.md。
 結果：PT-297 未重現（只解通行證 tier2/tier3 主靈隱藏且直解被擋、補階後可解、互斥擋下、無死鎖）。
 問題：PT-298~301 皆低（通行證說明未提階層門檻、互斥仍列 available、欄位不同名、talentTier 靜默回空）。
+
+### 低項批次明細附錄（2026-12-21，荷姆自 cover6/7/9/10/11 彙整，供 AGY 修復；含已被 09ea808 涵蓋者標註）
+
+- PT-267 單人素材卡點：單人 CM40001 一次性給石材x1，其餘石材來源需≥2人，單人鍛造卡1/2。預期：單人可重複取得基礎素材，或 manual 明示需組隊。
+- PT-268 崗位名不一致：CM40006 affordances vanguard+guerrilla vs form_party vanguard+scout；CM40201 openRoles scout vs dispatch 錯誤 guerrilla。預期：全域統一四崗位名。
+- PT-269 ready/isReady 形狀不一致：隊長有 ready/readyDivisionVersion、成員僅 isReady，ready:true 與 isReady:false 並存。預期：統一欄位名與語意。
+- PT-270 departureRule manual_captain 傳入仍全員 ready 自動出發，補 dispatch 回 DISPATCH_FAILED。預期：manual 模式等隊長 dispatch。
+- PT-271/275 act_10000_05 後 read_mail 0封，與工具說明祝賀信不一致；act_06 稱四NPC成同伴但 list_companions 空、邀請 CHARACTER_NOT_FOUND；act_05 閘門僅讀空看板；act_06 無地點閘門。預期：寄信或改文案、同伴入列或改文案。
+- PT-274 序章提示不一致：act_03 提示裝備技能時 learnedSkills 空；act_04 無 suggestedCall；「平原救援」vs CM40201 採集標題；fitSummary「非硬性」vs dispatch 硬擋；別名混用。預期：提示與實際狀態一致。
+- PT-276 password schema 無說明/必填條件；自申自隊措辭「其他隊伍」；departureRule 回傳 manual_by_leader vs schema manual_captain。預期：schema 說明與 enum 對齊。
+- PT-277 craft 缺鍛造費回傳未提費用；consumedMaterials 未列圖紙與 missingMaterials 不對稱。預期：錯誤訊息含費用、兩欄位對稱。
+- PT-284 manual 無 talent 主題、quickstart 未列 unlock_talent/recruitmentMode、look 描述未提 snapshot talents。（09ea808 已加 talents 主題與 quickstart，殘留 look 描述/recruitmentMode 待確認）
+- PT-285 form_party 回傳 rule.type vs list/look recruitmentMode 形狀不一致。預期：統一。
+- PT-286 RATE_LIMIT_EXCEEDED 無冷卻秒數。預期：附 retryAfterMs。
+- PT-291 結算報告無傷害欄位；STR 天賦連動 magicAtk.min/physicalDef 無換算說明。預期：報告加傷害或 manual 說明換算。
+- PT-292 human 無 DEX 平加天賦（跳 TL01005），是否刻意未確認。
+- PT-293 talentTier null/99 靜默回空。（09ea808 PT-301 已嚴格校驗，待複測確認）
+- PT-294 階層門檻回 missingTier 非 missingPrerequisites；available 無 prerequisites 欄位。預期：欄位統一或 available 附前置。
+- PT-295 通行證專精解鎖前完全隱藏無預覽。（09ea808 已加 talents 主題，預覽管道待確認）
+- PT-296 互斥天賦仍列 available 未標衝突。（09ea808 PT-299 已過濾，待複測確認）
