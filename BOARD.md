@@ -978,3 +978,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 PT-258/264/265/219/259/260/266＋序章冒煙。詳細：荷姆本機 cover7-summary.md、cover7-player-1~6.md。
 結果：六低項皆未重現；序章 00~06 全完成、CM40201 結算正常，未見合併回歸。
 問題：PT-272（中）password 模式不帶/空/數字型別 password 靜默建隊成功；PT-273~277 低（quickstart 漏列 7 工具、序章提示不一致、祝賀信未到延續等）。
+
+### PT-272 複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `a26a465`，純 MCP）
+
+經過：複測 password 模式驗證/hasPassword/apply 校驗。詳細：荷姆本機 cover8-summary.md、cover8-player-1~6.md。
+結果：PT-272 未重現（非法密碼七案全 INVALID_ARGS 未建隊、合法 hasPassword=true 無明文、apply 錯碼擋正確碼入隊）。
+問題：PT-278~280 皆低（hasPassword 只在建隊回傳出現、open 帶 password 靜默接受、pending 申請者不呈現延續）。
