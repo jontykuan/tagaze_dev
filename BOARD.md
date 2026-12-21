@@ -1034,3 +1034,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測通行證說明/互斥過濾/容量欄位/talentTier 校驗/manual talents 主題。詳細：荷姆本機 cover13-summary.md、cover13-player-1~6.md。
 結果：六項皆未重現（互斥項自 available 消失、非法 talentTier 全 INVALID_ARGS、manual 25 主題 quickstart 補齊）。PT-293/296 確認已被本批涵蓋。
 問題：PT-302~304 皆低（capacity 兩組欄位並存、human 缺 DEX 天賦延續 PT-292、act_02 hint 未提訓練場前置）。
+
+### 經濟重平衡＋PT-20 配對閘門複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `50e28ae`，純 MCP）
+
+經過：複測結算梯度/settlementMetrics/PT-20 閘門/低項抽查。詳細：荷姆本機 cover14-summary.md、cover14-player-1~6.md。
+結果：四人四崗位 D 每人基準1.82倍、C 1.96倍；PT-20 未配對 TOKEN_NOT_PAIRED、重複認領 409、配對後正常；guerrilla 統一、manual_captain 不自動出發、祝賀信寄達。
+問題：PT-305（中）settlementMetrics 未進報告、affordances 文案舊版；PT-306（中）單人梯度不可達（F/E min2、D min≥3）；PT-307~310 低。
