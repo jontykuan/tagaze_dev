@@ -35,7 +35,7 @@ import { ATTACHMENT_DEFINITIONS, getAttachment } from '../../data/attachments';
 import { placeBid, settleAuction } from '../auction/auctionOps';
 import { MASTER_TALENTS, TALENTS_BY_ID, getTalentsByRace } from '../../data/talents/masterTalents';
 import { calculateTalentCapacity, canActivateTalent, calculateLiberatedExtraSkillSlots } from '../../domain/talent/talentCapacityEngine';
-import { calculateEffectiveCharacterStats, getTalentPrerequisites, getUnlockedTalentIds } from '../../domain/talent/effectiveStats';
+import { calculateEffectiveCharacterStats, evaluateTalentPrerequisites, getTalentPrerequisites, getUnlockedTalentIds } from '../../domain/talent/effectiveStats';
 
 export function buildStoryGuardContext(
   target: StoredCharacter,
@@ -282,7 +282,7 @@ function buildTalentSummary(
   const rawTier = opts?.tier !== undefined && opts.tier !== '' ? String(opts.tier) : undefined;
   const allAvailable = raceTalents
     .filter((t) => !unlockedSet.has(t.id))
-    .filter((t) => getTalentPrerequisites(t, TALENTS_BY_ID).every((req) => unlockedSet.has(req)))
+    .filter((t) => evaluateTalentPrerequisites(t, unlockedIds, TALENTS_BY_ID).met)
     .filter((t) => !rawTier || String(t.tier ?? 1) === rawTier)
     .sort((a, b) => {
       const aExtra = Number((a.modifiers as any)?.extraSkillSlots ?? 0);
@@ -343,6 +343,10 @@ function buildSnapshot(char: StoredCharacter): Record<string, unknown> {
     race: char.race ?? null,
     attributes: effective.baseAttributes,
     effectiveAttributes: effective.effectiveAttributes,
+    talentBonus: {
+      flat: effective.talentBreakdown.flatBonus,
+      converted: effective.talentBreakdown.convertedBonus
+    },
     combatStats: effective.combatStats,
     equippedItems: combat.equippedItems,
     equippedSkills: combat.equippedSkills,
@@ -1903,9 +1907,15 @@ export async function executeMcpTool(
         });
         const mailsForLook = await store.getMailsForCharacter(target.id);
         const unreadMailCount = mailsForLook.filter((m) => !m.isRead).length;
+        if (a.talentOffset !== undefined && (typeof a.talentOffset !== 'number' || !Number.isInteger(a.talentOffset) || a.talentOffset < 0)) {
+          return err('INVALID_ARGS', 'talentOffset 必須為非負整數。');
+        }
+        if (a.talentLimit !== undefined && (typeof a.talentLimit !== 'number' || !Number.isInteger(a.talentLimit) || a.talentLimit < 1 || a.talentLimit > 30)) {
+          return err('INVALID_ARGS', 'talentLimit 必須為 1 至 30 的整數。');
+        }
         const talentSummary = buildTalentSummary(target, {
-          offset: typeof a.talentOffset === 'number' ? a.talentOffset : undefined,
-          limit: typeof a.talentLimit === 'number' ? a.talentLimit : undefined,
+          offset: a.talentOffset as number | undefined,
+          limit: a.talentLimit as number | undefined,
           tier: a.talentTier !== undefined ? String(a.talentTier) : undefined
         });
         const payload: Record<string, unknown> = {
@@ -2583,11 +2593,18 @@ export async function executeMcpTool(
           if (unlockedIds.includes(talentDef.id)) {
             return err('TALENT_ALREADY_UNLOCKED', `天賦 "${talentDef.name}" (${talentDef.id}) 已解鎖。`);
           }
-          const unlockedSet = new Set(unlockedIds);
-          const requiredPrereqs = getTalentPrerequisites(raceTalent, TALENTS_BY_ID);
-          const missingPrereqs = requiredPrereqs.filter((req) => !unlockedSet.has(req));
-          if (missingPrereqs.length > 0) {
-            return err('TALENT_PREREQUISITE_NOT_MET', `前置天賦尚未解鎖：${missingPrereqs.join(', ')}。`, { missingPrerequisites: missingPrereqs });
+          const prereqEval = evaluateTalentPrerequisites(raceTalent, unlockedIds, TALENTS_BY_ID);
+          if (!prereqEval.met) {
+            if (prereqEval.missingIds.length > 0) {
+              return err('TALENT_PREREQUISITE_NOT_MET', `前置天賦尚未解鎖：${prereqEval.missingIds.join(', ')}。`, { missingPrerequisites: prereqEval.missingIds });
+            }
+            if (prereqEval.missingTier) {
+              return err(
+                'TALENT_PREREQUISITE_NOT_MET',
+                `需先解鎖至少 ${prereqEval.missingTier.required} 個第 ${prereqEval.missingTier.tier} 階天賦（目前 ${prereqEval.missingTier.current}）。`,
+                { missingTier: prereqEval.missingTier }
+              );
+            }
           }
           const activeTalents = unlockedIds
             .map((id) => TALENTS_BY_ID.get(id))

@@ -1927,4 +1927,40 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(ex2.isError).toBe(true);
     expect(parseResult(ex2).error).toBe('TALENT_EXCLUSIVE_CONFLICT');
   });
+
+  it('PT-287/288/289: blocks tier2 exceptions (TL02011/TL12003/TL12004) without prereqs, includes talentBonus in snapshot, and rejects invalid pagination args', async () => {
+    const { deps, museCaller: alice, store } = await setupMuse('前置例外測試');
+    // PT-287: TL02011 (點金手 II) requires TL01011 (點金手); TL12003/TL12004 require at least 1 tier-1 talent
+    for (const tid of ['TL02011', 'TL12003', 'TL12004']) {
+      const r = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: tid }, alice, deps);
+      expect(r.isError).toBe(true);
+      expect(parseResult(r).error).toBe('TALENT_PREREQUISITE_NOT_MET');
+    }
+    // Unlock TL01011 -> now TL02011 and TL12003 are both allowed
+    expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL01011' }, alice, deps)).isError).toBe(false);
+    expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL02011' }, alice, deps)).isError).toBe(false);
+    expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL12003' }, alice, deps)).isError).toBe(false);
+
+    // PT-288: snapshot includes talentBonus
+    const ownerObs = await store.createUser('owner_288@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: obsMuseId } = await claimMuseToken(store, ownerObs.id, KEY_2, ALL_KEYS);
+    const obsCreate = await executeMcpTool(
+      'game_create_character',
+      { playerName: '快照觀察者288', race: 'human', gender: 'male' },
+      { role: 'muse', museId: obsMuseId },
+      deps
+    );
+    const obs = { role: 'muse' as const, museId: obsMuseId, characterId: parseResult(obsCreate).character.id as string };
+    const snap = parseResult(await executeMcpTool('game_look', { characterId: alice.characterId }, obs, deps));
+    expect(snap.character.talentBonus).toBeDefined();
+    expect(snap.character.talentBonus.flat).toBeDefined();
+
+    // PT-289: invalid talentOffset / talentLimit rejected with INVALID_ARGS
+    const badOffset = await executeMcpTool('game_look', { talentOffset: -1 }, alice, deps);
+    expect(badOffset.isError).toBe(true);
+    expect(parseResult(badOffset).error).toBe('INVALID_ARGS');
+    const badLimit = await executeMcpTool('game_look', { talentLimit: 99 }, alice, deps);
+    expect(badLimit.isError).toBe(true);
+    expect(parseResult(badLimit).error).toBe('INVALID_ARGS');
+  });
 });
