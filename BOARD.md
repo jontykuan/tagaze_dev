@@ -990,3 +990,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 unlock_talent/look talents/快照/PT-278~280。詳細：荷姆本機 cover9-summary.md、cover9-player-1~6.md。
 結果：解鎖與錯誤碼（重複/不存在/種族/容量）實測有回傳；PT-278/279 未重現；PT-280 欄位存在但有申請者內容未觀察到。
 問題：PT-281（中）天賦加成未反映 attributes/combatStats；PT-282（中）available 固定 10 項窗口、後段含技能槽天賦看不到；PT-283（中）前置/互斥檢查疑似未生效；PT-284~286 低。
+
+### PT-281~283 複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `36e35d5`，純 MCP）
+
+經過：複測天賦加成/分頁/技能槽解放/前置互斥。詳細：荷姆本機 cover10-summary.md、cover10-player-1~6.md。
+結果：PT-281/282 未重現（effective STR 與 meleeAtk 隨天賦上升、分頁正常、TL01098/02098 解鎖 maxSkillSlots 5/6）；PT-283 主路徑擋下。
+問題：PT-287（中）tier2 例外可跳前置（TL02011/TL12003/TL12004）；PT-288~292 低（snapshot 無 talentBonus、分頁參數靜默正規化、manual 無 talent 主題等）。
