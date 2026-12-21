@@ -69,4 +69,13 @@ describe('validateCommissionDispatch', () => {
     expect(result.allowed).toBe(false);
     expect(result.errorCode).toBe('PARTY_NOT_READY');
   });
+
+  it('PT-306: allows 1-member solo dispatch on F/E solo-friendly commissions (CM40401, CM40204) even when party rule has default requiredRoles', () => {
+    const cm40401 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40401') as MasterCommission;
+    const cm40204 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40204') as MasterCommission;
+    const soloParty = makeParty(['vanguard']);
+    soloParty.rule.requiredRoles = { vanguard: 1, guerrilla: 1 };
+    expect(validateCommissionDispatch(soloParty, cm40401).allowed).toBe(true);
+    expect(validateCommissionDispatch(soloParty, cm40204).allowed).toBe(true);
+  });
 });

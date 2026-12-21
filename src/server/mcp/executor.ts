@@ -604,12 +604,13 @@ export async function executeMcpTool(
           semanticDescription: '安迦羅聖都（上城區／下城區／城郊暗渠）。',
           availableActions,
           blockedActions,
-          commissionRewardSplitRule: '總獎池依人數加權均分（每多 1 人總池 +25%）；素材採每人保底發放',
+          commissionRewardSplitRule: '每人基準獎池×多崗位協作×達成率：F/E 級低階委託（minMembers=1 可單人）單人不扣減，D/C 級隨不同崗位數拉開倍率與達成率上限（同崗位封頂 0.75x/0.65x），3–4 崗位達標加發超額戰利品（依 lootContract 分配）',
           commissionsTotal: filteredCommissions.length,
           commissionsOffset: commOffset,
           commissionsLimit: commLimit,
           availableCommissions: pagedCommissions.map((c) => {
-            const rawReq = (c.requiredRoles ?? c.storyInjection?.lockedPositionsQuota ?? { vanguard: 1, guerrilla: 1 }) as Record<string, number>;
+            const minMembers = c.minMembers ?? 2;
+            const rawReq = (c.requiredRoles ?? c.storyInjection?.lockedPositionsQuota ?? (minMembers <= 1 ? {} : { vanguard: 1, guerrilla: 1 })) as Record<string, number>;
             const requiredRoles = Object.fromEntries(Object.entries(rawReq).filter(([, v]) => Number(v) > 0));
             const lootPreview = (c.lootTable ?? []).map((l) => {
               const itemDef = SEEDED_ITEMS.find((it) => it.id === l.itemId);
@@ -623,7 +624,6 @@ export async function executeMcpTool(
               .map((id) => findCombatNpcPrototype(id))
               .filter((p): p is NonNullable<typeof p> => Boolean(p))
               .map((p) => ({ id: p.id, name: p.name, role: p.role, position: p.position }));
-            const minMembers = c.minMembers ?? 2;
             return {
               commissionId: c.id,
               title: c.title,
@@ -1922,7 +1922,9 @@ export async function executeMcpTool(
             const tickEntries: string[] = Array.isArray(parsed.ticks)
               ? parsed.ticks.flatMap((t: any) => (Array.isArray(t?.entries) ? t.entries : []))
               : (Array.isArray(parsed.logs) ? parsed.logs : []);
-            const settlementLines = tickEntries.filter((l) => typeof l === 'string' && l.includes('[結算]')).slice(-6);
+            const settlementLines = tickEntries
+              .filter((l) => typeof l === 'string' && (l.includes('[結算]') || l.includes('[結算評級]')))
+              .slice(-8);
             const votesSummary = Array.isArray(parsed.votes) && parsed.votes.length > 0
               ? parsed.votes.map((v: any) => {
                   const opts = Array.isArray(v.options) ? v.options : [];
@@ -1945,6 +1947,7 @@ export async function executeMcpTool(
               ...(typeof parsed.completedTick === 'number' ? { completedTick: parsed.completedTick } : {}),
               ...(typeof parsed.maxTicks === 'number' ? { maxTicks: parsed.maxTicks } : {}),
               ...(parsed.settlementMarkers && typeof parsed.settlementMarkers === 'object' ? { settlementMarkers: parsed.settlementMarkers } : {}),
+              ...(parsed.settlementMetrics && typeof parsed.settlementMetrics === 'object' ? { settlementMetrics: parsed.settlementMetrics } : {}),
               ...(Array.isArray(parsed.rewardsSummary) && parsed.rewardsSummary.length > 0 ? { rewardsSummary: parsed.rewardsSummary } : {}),
               ...(settlementLines.length > 0 ? { settlementLines } : {}),
               ...(votesSummary.length > 0 ? { votesCount: votesSummary.length, votesSummary } : {}),

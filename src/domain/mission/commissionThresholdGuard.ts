@@ -18,7 +18,10 @@ export function validateCommissionDispatch(
   const totalCount = playerCount + injectedNpcIds.length;
   const minMembers = commission.minMembers ?? 1;
   const maxMembers = party.rule?.maxMembers ?? 8;
-  const reqs = commission.requiredRoles ?? commission.storyInjection?.lockedPositionsQuota ?? party.rule?.requiredRoles ?? {};
+  const reqs =
+    commission.requiredRoles ??
+    commission.storyInjection?.lockedPositionsQuota ??
+    (minMembers <= 1 ? {} : (party.rule?.requiredRoles ?? {}));
   const counts: Record<string, number> = {};
   for (const m of party.members) {
     const k = normalizeRole(m.role);
