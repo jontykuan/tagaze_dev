@@ -1040,3 +1040,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測結算梯度/settlementMetrics/PT-20 閘門/低項抽查。詳細：荷姆本機 cover14-summary.md、cover14-player-1~6.md。
 結果：四人四崗位 D 每人基準1.82倍、C 1.96倍；PT-20 未配對 TOKEN_NOT_PAIRED、重複認領 409、配對後正常；guerrilla 統一、manual_captain 不自動出發、祝賀信寄達。
 問題：PT-305（中）settlementMetrics 未進報告、affordances 文案舊版；PT-306（中）單人梯度不可達（F/E min2、D min≥3）；PT-307~310 低。
+
+### PT-305/306 複測紀錄（2026-12-21，荷姆協調者＋6 玩家，main `c234544`，純 MCP）
+
+經過：複測 settlementMetrics/單人 F/E 出發。詳細：荷姆本機 cover15-summary.md、cover15-player-1~6.md。
+結果：PT-305/306 未重現（metrics 全欄位進報告、單人七支全結算、單人石材→鍛造走通）。
+問題：PT-311（中）組隊呈現矛盾 requiredRoles 三處不一致；PT-312（中）settlementLines/[結算評級] 缺席；PT-313~319 低。
