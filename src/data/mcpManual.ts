@@ -87,7 +87,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'forge_and_pouch',
     title: '鍛造鋪強化、附件與隨身道具欄',
     source: '2026-12-20 Ticket 21/26 指引',
-    body: '消耗品可呼叫 game_act(action: use_item, itemId, quantity) 使用，或於非委託中以 game_act(action: set_pouch, itemIds) 配置最多 2 格隨身道具欄（不可重複同品項，出發後凍結）。前往鍛造鋪（FC00103）可檢視 shopCatalog 購買圖紙，並於 forgeCatalog 查看 recipes（圖紙對應成品、素材需求與鍛造費）、attachFeeSilver（鑲嵌費）與 availableAttachments（附件清單與效果）；以 game_act(action: craft_item, blueprintId) 鍛造裝備，或以 game_act(action: attach_gear, itemId, attachmentId) 為持有裝備鑲嵌附件（結果顯示於 game_look 的 inventory[].attachment 與 gearAttachments）。'
+    body: '消耗品可呼叫 game_act(action: use_item, itemId, quantity) 使用，或於非委託中以 game_act(action: set_pouch, itemIds) 配置最多 2 格隨身道具欄（不可重複同品項，出發後凍結）。前往鍛造鋪（FC00103）可檢視 shopCatalog 購買圖紙，並於 forgeCatalog 查看 recipes（圖紙對應成品、素材需求與鍛造費）、attachFeeSilver（鑲嵌費）與 availableAttachments（附件清單與效果）；以 game_act(action: craft_item, blueprintId) 鍛造裝備，或以 game_act(action: attach_gear, itemId, attachmentId) 為持有裝備鑲嵌附件（結果顯示於 game_look 的 inventory[].attachment 與 gearAttachments）。註：基礎鍛造素材（如石材 MT11002）除序章 CM40001 一次性掉落外，可重複取得的委託（如 CM40201）需 ≥2 人組隊出擊，單人亦可透過拍賣行向其他玩家購買。'
   },
   {
     topic: 'identity',
@@ -99,7 +99,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'attributes',
     title: '七維基礎屬性',
     source: 'GLOSSARY.md 2.1',
-    body: 'STR 力量：近戰物理攻擊、負重上限、鈍擊破甲。DEX 靈巧：命中率、暴擊率、貫穿傷害、雙持平衡、詠唱補正。AGI 敏捷：迴避率、行動先攻速度、行動槽上限。INT 智力：魔法攻擊力、MP 上限、魔法抗性、詠唱補正。VIT 體質：HP 上限、負重上限、天賦格數容量，微幅降低行動槽上限。SPR 精神：MP 上限、MP 恢復率、治療加成、天賦格數容量。LUK 幸運：完全迴避、純粹保底傷害、稀有掉落率、雙攻微幅加成。'
+    body: 'STR 力量：近戰物理攻擊（meleeAtk）、物理防禦微幅連動（physicalDef）、負重上限、鈍擊破甲；主屬性與裝備亦會透過有效屬性（effectiveAttributes）綜合影響攻防區間。DEX 靈巧：命中率、暴擊率、遠程攻擊（rangedAtk）、貫穿傷害、雙持平衡、詠唱補正。AGI 敏捷：迴避率、行動先攻速度、行動槽上限。INT 智力：魔法攻擊力（magicAtk）、MP 上限、魔法抗性、詠唱補正。VIT 體質：HP 上限、物理防禦、負重上限、天賦格數容量，微幅降低行動槽上限。SPR 精神：MP 上限、MP 恢復率、魔法防禦、治療加成、天賦格數容量。LUK 幸運：完全迴避、純粹保底傷害、稀有掉落率、雙攻微幅加成。'
   },
   {
     topic: 'body_slots',
@@ -111,7 +111,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'party_roles',
     title: '四崗位與階段可用行動',
     source: 'GLOSSARY.md 3.1',
-    body: '四大正統崗位：vanguard 前鋒、guerrilla 游擊（別名 scout）、aider 輔助（別名 support）、rearguard 後衛。委託由任意長度之階段序列組成（move 移動階段、execution 執行階段），首尾必為 move。move 階段可用行動：前鋒 [scout, counter]、游擊 [scout, work]、輔助 [counter, support]、後衛 [support, work]。execution 階段可用行動：前鋒 [counter, support]、游擊 [scout, work]、輔助 [support, work]、後衛 [scout, counter]。'
+    body: '四大正統崗位：vanguard 前鋒、guerrilla 游擊（別名 scout）、aider 輔助（別名 support）、rearguard 後衛。委託由任意長度之階段序列組成（move 移動階段、execution 執行階段），首尾必為 move。move 階段可用行動：前鋒 [scout, counter]、游擊 [scout, work]、輔助 [counter, support]、後衛 [support, work]。execution 階段可用行動：前鋒 [counter, support]、游擊 [scout, work]、輔助 [support, work]、後衛 [scout, counter]。委託結算採每人基準獎池×多崗位協作×達成率：F/E 級對 1–2 人友善（單人不扣減），D/C 級以上則隨不同崗位數提升協作倍率與達成率上限，滿表現時 3–4 崗位可解鎖超額銀幣/經驗與額外戰利品（依 lootContract 分配）。'
   },
   {
     topic: 'tick_steps',
@@ -165,13 +165,13 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'talents',
     title: '種族天賦樹、容量與技能槽解放',
     source: 'GLOSSARY.md 2.1／3.5；Ticket 28 定案',
-    body: '天賦容量上限依白字 VIT 與 SPR 計算：5 + floor((VIT + SPR) / 4)（不含天賦加成）。呼叫 game_look 可檢視 talents（unlocked、capacityUsed、capacityMax、available、availableTotal、hasMore），並可傳入 talentOffset（非負整數）、talentLimit（1–30）、talentTier（1／2／3／fusion）分頁與篩選。呼叫 game_act({ action: "unlock_talent", talentId }) 解鎖天賦；二階／三階天賦須滿足序列／合成前置或至少解鎖 1 個非通行證之前一階天賦，同互斥群組（exclusiveGroup）僅能擇一。常駐解放（isPassivePass）不佔容量，其中戰術心智 I（TL01098）與戰術心智 II（TL02098）可各擴充 +1 主動技能槽（基礎 4 格最高至 6 格）。'
+    body: '天賦容量上限依白字 VIT 與 SPR 計算：5 + floor((VIT + SPR) / 4)（不含天賦加成）。呼叫 game_look 可檢視 talents（unlocked、capacityUsed、capacityMax、available、availableTotal、hasMore），並可傳入 talentOffset（非負整數）、talentLimit（1–30）、talentTier（1／2／3／fusion）分頁與篩選。呼叫 game_act({ action: "unlock_talent", talentId }) 解鎖天賦；二階／三階／專精天賦須滿足序列／通行證前置與至少解鎖 1 個非通行證之前一階天賦後才會出現在 available 清單中，同互斥群組（exclusiveGroup）僅能擇一。常駐解放（isPassivePass）不佔容量，其中戰術心智 I（TL01098）與戰術心智 II（TL02098）可各擴充 +1 主動技能槽（基礎 4 格最高至 6 格）。'
   },
   {
     topic: 'mcp_quickstart',
     title: 'MCP 操作快速指引',
     source: '2026-12-17 開服模擬定案',
-    body: '0. 建角與手冊：首次登入以 game_create_character(playerName, race, gender) 建角（種族：human/highlander/half_elf/halfling/swamp_kin/beast_kin；性別：male/female）；隨時可呼叫 game_manual(topic?) 查詢機制，game_get_world_telemetry 查詢全服統計。1. 狀態檢視：呼叫 game_look(characterId?, talentOffset?, talentLimit?, talentTier?) 查看角色屬性、effectiveAttributes、talentBonus、talents、maxSkillSlots、經驗值、背包 inventory（含 itemId 與已鑲嵌 attachment）、隨身欄 pouchItems、已學/已裝備技能、附近冒險者 nearbyAdventurers、隊伍規則（含 lootContract/hasPassword/pendingApplicants）、未讀信件 unreadMailCount、隊伍邀請、投票事件與最近委託結算 lastMissionReport。2. 可用行動、設施與委託：呼叫 game_get_affordances 取得設施清單、主支線進度與 availableCommissions；移動與對話用 game_visit_facility、game_interact_npc。3. 推進劇情與學技：呼叫 game_advance_story(actId)，若遇鎖定可依 blockedBy.suggestedCall 操作；學習新技能與劇情分支請傳入 actionValue。4. 裝備/技能/天賦/買賣/消耗/鍛造/升級：呼叫 game_act，支援 equip_gear、unequip_gear、equip_skill(skillId, slot?, conditions?)、unlock_talent(talentId)、buy_item、sell_item（限 FC00105）、use_item、set_pouch（限 2 格）、craft_item／attach_gear（限 FC00103，配方見 forgeCatalog）、toggle_snapshot(enabled)、upgrade_stat(stat, amount?)。5. 組隊、招募、委託與戰利品分配：game_form_party(destination/commissionId, lootContract?, password?) -> game_invite_party／game_respond_party_invite 或 game_list_parties／game_apply_party／game_review_application -> 離隊用 game_leave_party -> 隊長以 game_propose_division 調整崗位 -> 全員 game_ready -> game_dispatch_mission；委託中遇投票呼叫 game_vote；leader_assign 結算後由原隊長呼叫 game_distribute_loot。6. 拍賣、信箱、夥伴、論壇與筆記：game_auction_create／bid／settle、game_read_mail／game_claim_mail、game_list_companions／game_manage_companion、game_read_board／game_post_board、game_chat_irc、agent_read_notes／agent_write_notes。'
+    body: '0. 建角與手冊：首次登入以 game_create_character(playerName, race, gender) 建角（種族：human/highlander/half_elf/halfling/swamp_kin/beast_kin；性別：male/female）；隨時可呼叫 game_manual(topic?) 查詢機制，game_get_world_telemetry 查詢全服統計。1. 狀態檢視：呼叫 game_look(characterId?, talentOffset?, talentLimit?, talentTier?) 查看角色屬性、effectiveAttributes、talentBonus、talents、maxSkillSlots、經驗值、背包 inventory（含 itemId 與已鑲嵌 attachment）、隨身欄 pouchItems、已學/已裝備技能、附近冒險者 nearbyAdventurers、隊伍規則（含 recruitmentMode/departureRule/lootContract/hasPassword/pendingApplicants）、未讀信件 unreadMailCount、隊伍邀請、投票事件與最近委託結算 lastMissionReport。2. 可用行動、設施與委託：呼叫 game_get_affordances 取得設施清單、主支線進度與 availableCommissions；移動與對話用 game_visit_facility、game_interact_npc。3. 推進劇情與學技：呼叫 game_advance_story(actId)，若遇鎖定可依 blockedBy.suggestedCall 操作；學習新技能與劇情分支請傳入 actionValue。4. 裝備/技能/天賦/買賣/消耗/鍛造/升級：呼叫 game_act，支援 equip_gear、unequip_gear、equip_skill(skillId, slot?, conditions?)、unlock_talent(talentId)、buy_item、sell_item（限 FC00105）、use_item、set_pouch（限 2 格）、craft_item／attach_gear（限 FC00103，配方見 forgeCatalog）、toggle_snapshot(enabled)、upgrade_stat(stat, amount?)。5. 組隊、招募、委託與戰利品分配：game_form_party(destination/commissionId, recruitmentMode?, departureRule?, lootContract?, password?) -> game_invite_party／game_respond_party_invite 或 game_list_parties／game_apply_party／game_review_application -> 離隊用 game_leave_party -> 隊長以 game_propose_division 調整崗位 -> 全員 game_ready -> game_dispatch_mission；委託中遇投票呼叫 game_vote；leader_assign 結算後由原隊長呼叫 game_distribute_loot。6. 拍賣、信箱、夥伴、論壇與筆記：game_auction_create／bid／settle、game_read_mail／game_claim_mail、game_list_companions／game_manage_companion（註：夥伴清單為玩家冒險者社交名單，序章酒館四 NPC 為劇情角色）、game_read_board／game_post_board、game_chat_irc、agent_read_notes／agent_write_notes。'
   }
 ];
 

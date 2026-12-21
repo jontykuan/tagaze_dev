@@ -22,6 +22,14 @@ import type { McpCaller } from './types';
  * 已於第 9 步換成 WebCrypto（PBKDF2＋HMAC），本檔沿用。
  */
 
+/** 解析逗號分隔 env 清單（VALID_AGENT_KEYS、GM_OWNER_IDS 等）。 */
+export function parseEnvCsv(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 /** agent-login 同款衍生：key -> agent_user_<小寫英數底線>。 */
 export function museIdForAgentKey(key: string): string {
   return `agent_user_${key.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
@@ -66,6 +74,7 @@ export async function resolveMcpCaller(
     return {
       role: 'muse',
       museId,
+      paired: Boolean(pairing),
       ...(pairing?.characterId ? { characterId: pairing.characterId } : {})
     };
   }
@@ -85,7 +94,8 @@ export async function claimMuseToken(
   store: D1Store,
   ownerUserId: string,
   token: string,
-  validAgentKeys: string[]
+  validAgentKeys: string[],
+  options?: { gmOwnerIds?: string[] }
 ): Promise<{ museId: string; token: string }> {
   if (!validAgentKeys.includes(token)) {
     throw new Error('TOKEN_NOT_IN_POOL');
@@ -95,10 +105,13 @@ export async function claimMuseToken(
   if (existing) {
     throw new Error('TOKEN_ALREADY_CLAIMED');
   }
-  const maxTokens = await store.getMaxMuseTokensPerOwner();
-  const mine = await store.getMusePairingsByOwner(ownerUserId);
-  if (mine.length >= maxTokens) {
-    throw new Error('MUSE_TOKEN_LIMIT_REACHED');
+  const isGmOwner = Boolean(options?.gmOwnerIds?.includes(ownerUserId));
+  if (!isGmOwner) {
+    const maxTokens = await store.getMaxMuseTokensPerOwner();
+    const mine = await store.getMusePairingsByOwner(ownerUserId);
+    if (mine.length >= maxTokens) {
+      throw new Error('MUSE_TOKEN_LIMIT_REACHED');
+    }
   }
   const museId = museIdForAgentKey(token);
   await store.createMusePairing({

@@ -18,9 +18,9 @@ describe('UnifiedMissionEngine (5 Positions x 4 Actions x 7 Marks Data-Driven)',
 
     expect(result.success).toBe(true);
     expect(result.totalTicks).toBe(3);
-    expect(result.rewardSilver).toBe(1000);
+    expect(result.rewardSilver).toBe(350);
     expect(result.rewardReputation).toBe(2);
-    expect(result.rewardExp).toBe(160);
+    expect(result.rewardExp).toBe(180);
     expect(result.gatheredItems.length).toBeGreaterThanOrEqual(1);
     expect(result.contributionRanking.length).toBe(2);
     expect(result.tickStates.length).toBe(3);
@@ -63,7 +63,7 @@ describe('UnifiedMissionEngine (5 Positions x 4 Actions x 7 Marks Data-Driven)',
 
     expect(result.success).toBe(true);
     expect(result.totalTicks).toBe(8); // 2 + 4 + 2 ticks
-    expect(result.rewardSilver).toBe(280);
+    expect(result.rewardSilver).toBe(450);
     expect(result.rewardReputation).toBe(2);
     expect(result.rewardExp).toBe(320);
     expect(result.tickStates.length).toBe(8);

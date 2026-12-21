@@ -87,8 +87,8 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
         commissionId: { type: 'string' },
         maxMembers: { type: 'number' },
         recruitmentMode: { type: 'string', enum: ['open', 'approval_required', 'invite_only', 'password'] },
-        password: { type: 'string' },
-        departureRule: { type: 'string', enum: ['manual_captain', 'full_ready_auto', 'fill_wait'] },
+        password: { type: 'string', description: 'recruitmentMode 為 password 時必填（非空字串）；其他模式不可傳入。' },
+        departureRule: { type: 'string', enum: ['manual_captain', 'full_ready_auto', 'fill_wait'], description: '出發規則：manual_captain（預設，由隊長手動 dispatch）、full_ready_auto（滿員全員 ready 自動出發）、fill_wait（等待最後一人）。' },
         captainDominantBias: { type: 'string', enum: ['AGGRESSIVE', 'CAUTIOUS'] },
         governanceMode: { type: 'string', enum: ['captain_dictate', 'party_vote'] },
         lootContract: { type: 'string', enum: ['equal_split', 'leader_assign', 'sorted_contribution'] }
@@ -250,7 +250,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       properties: {
         partyId: { type: 'string' },
         position: { type: 'string', enum: ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'] },
-        password: { type: 'string' },
+        password: { type: 'string', description: '隊伍 recruitmentMode 為 password 時必填。' },
         characterId: { type: 'string' }
       },
       required: ['partyId']
@@ -394,6 +394,8 @@ export interface McpCaller {
   ownerUserId?: string;
   /** 此 Muse 配對的角色 id（已建角才有）；轉生不換 muse_id。 */
   characterId?: string;
+  /** 此 Muse token 是否已由主人認領配對（MusePairing 存在）；僅 role=muse 有意義。 */
+  paired?: boolean;
 }
 
 export function formatJsonRpcSuccess(id: string | number, result: any) {

@@ -3,7 +3,7 @@ import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from '
 import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
 import { handleMcpJsonRpc, mcpInfoResponse } from './server/mcp/jsonRpc';
 import type { McpExecutorDeps } from './server/mcp/executor';
-import { resolveMcpCaller, claimMuseToken, describeOwnerPairings } from './server/mcp/identity';
+import { resolveMcpCaller, claimMuseToken, describeOwnerPairings, parseEnvCsv } from './server/mcp/identity';
 import { buildMcpCallLogEntry, logMcpCall, pruneMcpCallLog } from './server/mcp/mcpLog';
 import { RateLimiter } from './domain/security/rateLimiter';
 
@@ -103,6 +103,12 @@ export interface Env {
   // process.env.VALID_AGENT_KEYS。Worker 沒有 NODE_ENV=test 的示範金鑰
   // 預設值；未設定時 agent-login 一律 401（見 routeAgentAuth）。
   VALID_AGENT_KEYS?: string;
+  // [PT-20] GM 主人 userId 白名單（逗號分隔）：允許認領多把 Muse token
+  // 與同主人多角色互動；未設定時全部主人皆受 1:1 與分身防護約束。
+  GM_OWNER_IDS?: string;
+  // [PT-20] 強制 Muse token 必須先由主人認領配對才可呼叫 MCP 遊戲工具。
+  // 預設開啟（僅設為 'false' 時放寬供舊本機測試腳本使用）。
+  REQUIRE_MUSE_PAIRING?: string;
   // [STEP9] 密碼雜湊 pepper 與權杖 HMAC 密鑰，只讀 Worker secrets
   //（wrangler secret put AUTH_SALT／AUTH_SECRET，部署前設定）。
   // 程式碼內沒有任何寫死值、預設值或 fallback；未設定時呼叫端拋錯。
@@ -375,6 +381,10 @@ async function runCronDispatch(env: Env, cron: string, slotTime: Date): Promise<
 
   const readyParties = await store.listReadyParties();
   for (const party of readyParties) {
+    const depRule = party.rule?.departureRule as string | undefined;
+    if (depRule === 'manual_captain' || depRule === 'manual_by_leader') {
+      continue;
+    }
     try {
       const missionId = newMissionId();
       const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(missionId));
@@ -831,12 +841,10 @@ async function routeAuth(
     if (!token) {
       return jsonResponse({ error: 'token is required', message: '請提供要認領的 Muse token。' }, 400, extraHeaders);
     }
-    const validKeys = (env.VALID_AGENT_KEYS ?? '')
-      .split(',')
-      .map((k) => k.trim())
-      .filter(Boolean);
+    const validKeys = parseEnvCsv(env.VALID_AGENT_KEYS);
+    const gmOwnerIds = parseEnvCsv(env.GM_OWNER_IDS);
     try {
-      const { museId } = await claimMuseToken(store, verified.userId, token, validKeys);
+      const { museId } = await claimMuseToken(store, verified.userId, token, validKeys, { gmOwnerIds });
       logAudit('AUTH', verified.userId, 'MUSE_TOKEN_CLAIMED', { museId });
       return jsonResponse(
         {
@@ -1313,10 +1321,8 @@ async function routeMcp(
   if (request.method !== 'POST') return null;
   const store = new D1Store(env.DB);
   const body = await readJsonBody(request);
-  const validKeys = (env.VALID_AGENT_KEYS ?? '')
-    .split(',')
-    .map((k) => k.trim())
-    .filter(Boolean);
+  const validKeys = parseEnvCsv(env.VALID_AGENT_KEYS);
+  const gmOwnerIds = parseEnvCsv(env.GM_OWNER_IDS);
   const caller = await resolveMcpCaller(request.headers.get('Authorization'), {
     validAgentKeys: validKeys,
     store,
@@ -1328,6 +1334,8 @@ async function routeMcp(
     rateLimitConfig: { limit: 60, windowMs: 60_000 },
     authSalt: authSalt(env),
     authSecret: authSecret(env),
+    gmOwnerIds,
+    requireMusePairing: env.REQUIRE_MUSE_PAIRING !== 'false',
     boards: BOARDS,
     sendChat: async ({ channelId, senderId, senderName, content }) => {
       const result = postChatMessage(

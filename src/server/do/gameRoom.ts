@@ -13,6 +13,7 @@ import { processChatContent } from '../../domain/chat/chat';
 import { handleVote } from './voteHandler';
 import { resolveVotingEvent, type VotingEvent } from '../../domain/event/voting';
 import { distributeCommissionLoot } from '../../domain/mission/lootDistributor';
+import { calculateCommissionSettlement, type CommissionSettlementResult } from '../../domain/mission/commissionSettlement';
 import { applyExpAndAutoLevel } from '../../domain/character/levelUp';
 import { buildBriefSnapshot, buildCommissionReport } from './spectatorLog';
 import { jsonResponse, isWebSocketUpgrade, missionIdFromPath, eventIdFromPath } from './doUtil';
@@ -351,7 +352,7 @@ export class GameRoom {
           createdAt: v.createdAt,
           expiresAt: v.expiresAt
         };
-        const res = resolveVotingEvent(domainEvt, v.captainDominantBias);
+        const res = resolveVotingEvent(domainEvt, v.captainDominantBias as 'AGGRESSIVE' | 'CAUTIOUS' | undefined);
         await store.saveVotingEvent({ ...v, status: 'resolved', resolvedOptionId: res.selectedOptionId });
         const chosen = domainEvt.options.find((o) => o.id === res.selectedOptionId);
         session.logs.push(
@@ -361,6 +362,7 @@ export class GameRoom {
     }
 
     let pendingLeaderLoot: { itemId: string; quantity: number }[] = [];
+    let settlementMetrics: CommissionSettlementResult | undefined;
     const rewardsSummary: Array<{
       characterId: string;
       name: string;
@@ -375,19 +377,46 @@ export class GameRoom {
       const playerChars = [...characters.values()].filter((ch) => !(ch as { isNpc?: boolean }).isNpc);
       const partySize = Math.max(1, playerChars.length);
       const lootContract = party.rule?.lootContract ?? 'equal_split';
-      const lootItems = (commission.lootTable ?? []).map((l) => ({
+      const remainingHostileOrUnknown = session.pool
+        .getAllTokens()
+        .filter((t) => {
+          const tt = (t as { type?: string }).type;
+          return tt === 'enemy_initiative' || tt === 'enemy_normal' || tt === 'whiteboard';
+        }).length;
+      const memberRoles = party.members
+        .filter((m) => playerChars.some((ch) => ch.id === m.characterId))
+        .map((m) => m.role ?? 'vanguard');
+      settlementMetrics = calculateCommissionSettlement({
+        rank: commission.rank ?? 'E',
+        baseSilver: commission.rewardSilver ?? 0,
+        baseExp: commission.rewardExp ?? 0,
+        partySize,
+        memberRoles,
+        remainingHostileOrUnknown,
+        settlementTokens: result.settlementTokens
+      });
+      const baseLootTable = commission.lootTable ?? [];
+      const lootItems = baseLootTable.map((l) => ({
         itemId: l.itemId,
         quantity: l.minQty * partySize
       }));
+      if (settlementMetrics.bonusLootDraws > 0 && baseLootTable.length > 0) {
+        for (let b = 0; b < settlementMetrics.bonusLootDraws; b++) {
+          const entry = baseLootTable[b % baseLootTable.length];
+          const existing = lootItems.find((li) => li.itemId === entry.itemId);
+          if (existing) existing.quantity += 1;
+          else lootItems.push({ itemId: entry.itemId, quantity: 1 });
+        }
+      }
       const lootRes = distributeCommissionLoot(
         lootContract,
         playerChars.map((c) => c.id),
         lootItems
       );
       pendingLeaderLoot = lootRes.pendingLeaderLoot;
-      const coopFactor = 1 + (partySize - 1) * 0.25;
-      const silverShare = Math.max(1, Math.floor(((commission.rewardSilver ?? 0) * coopFactor) / partySize));
-      const baseExpShare = Math.max(1, Math.floor(((commission.rewardExp ?? 0) * coopFactor) / partySize));
+      const silverShare = settlementMetrics.perMemberSilver;
+      const baseExpShare = settlementMetrics.perMemberExp;
+      session.logs.push(`[結算評級] ${settlementMetrics.summaryNote}`);
       const recLevel = commission.minLevel ?? 1;
       for (const ch of playerChars) {
         const overLevel = Math.max(0, (ch.level ?? 1) - (recLevel + 2));
@@ -459,6 +488,7 @@ export class GameRoom {
       const report = buildCommissionReport(session, votes, result.settlementTokens);
       if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
       if (rewardsSummary.length > 0) Object.assign(report, { rewardsSummary });
+      if (settlementMetrics) Object.assign(report, { settlementMetrics });
       Object.assign(report, {
         leaderId: party.leaderId,
         participantIds: [...characters.values()]

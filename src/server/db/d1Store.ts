@@ -481,9 +481,11 @@ export class D1Store {
       );
     }
     const alreadyReady =
-      (member as Party['members'][number] & { ready?: boolean; readyDivisionVersion?: number }).ready === true &&
+      ((member as Party['members'][number] & { ready?: boolean; readyDivisionVersion?: number }).ready === true ||
+        member.isReady === true) &&
       (member as Party['members'][number] & { ready?: boolean; readyDivisionVersion?: number }).readyDivisionVersion === divisionVersion;
     if (!alreadyReady) {
+      member.isReady = true;
       (member as Party['members'][number] & { ready?: boolean; readyDivisionVersion?: number }).ready = true;
       (member as Party['members'][number] & { ready?: boolean; readyDivisionVersion?: number }).readyDivisionVersion = divisionVersion;
       await this.saveParty(party);

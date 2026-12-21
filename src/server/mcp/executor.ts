@@ -89,6 +89,16 @@ export interface McpExecutorDeps {
     subBoards?: Array<{ id: string; name: string }>;
   }>;
   /**
+   * [PT-20] GM 主人 userId 白名單（env GM_OWNER_IDS）：允許認領多把 Muse token
+   * 與同主人多角色同隊／互動供壓測與維運使用；一般主人維持 1:1 與分身防護。
+   */
+  gmOwnerIds?: string[];
+  /**
+   * [PT-20] 強制 Muse token 必須先由主人透過 /api/auth/muse-token/apply 認領配對
+   * 才可呼叫除 game_manual 外的 MCP 工具。
+   */
+  requireMusePairing?: boolean;
+  /**
    * IRC 發言（worker 包裝 postChatMessage＋D1 寫入＋ChatHub 廣播，
    * 與 REST POST /api/chat/messages 同一路；冷卻與內容校驗皆在內）。
    */
@@ -125,11 +135,39 @@ function displayName(char: StoredCharacter): string {
   return char.playerName || (char as { name?: string }).name || '';
 }
 
-function sanitizePartyForResponse(party: Party): Party {
-  if (!party?.rule || !('password' in party.rule)) return party;
-  const { password: hidden, ...safeRule } = party.rule as Party['rule'] & { password?: string };
-  const hasPassword = typeof hidden === 'string' && hidden.length > 0;
-  return { ...party, rule: { ...safeRule, ...(hasPassword ? { hasPassword: true } : {}) } as Party['rule'] };
+function sanitizePartyForResponse(party: Party): Party & {
+  recruitmentMode: string;
+  hasPassword: boolean;
+  departureRule: string;
+  lootContract: string;
+} {
+  const rawRule = (party?.rule ?? {}) as Party['rule'] & { password?: string; hasPassword?: boolean };
+  const hasPassword = Boolean(typeof rawRule.password === 'string' && rawRule.password.length > 0) || Boolean(rawRule.hasPassword);
+  const { password: _hidden, ...restRule } = rawRule;
+  const rawDep = (restRule.departureRule as string | undefined) ?? 'manual_captain';
+  const normalizedDep = rawDep === 'manual_by_leader' ? 'manual_captain' : rawDep;
+  const normalizedMembers = (party.members ?? []).map((m) => {
+    const readyFlag = Boolean(m.isReady || (m as { ready?: boolean }).ready);
+    return {
+      ...m,
+      isReady: readyFlag,
+      ready: readyFlag,
+      readyDivisionVersion: (m as { readyDivisionVersion?: number }).readyDivisionVersion ?? null
+    };
+  });
+  return {
+    ...party,
+    members: normalizedMembers,
+    recruitmentMode: restRule.type ?? 'open',
+    hasPassword,
+    departureRule: normalizedDep,
+    lootContract: restRule.lootContract ?? 'equal_split',
+    rule: {
+      ...restRule,
+      departureRule: normalizedDep as Party['rule']['departureRule'],
+      ...(hasPassword ? { hasPassword: true } : {})
+    } as Party['rule']
+  };
 }
 
 interface ForgeRecipeInfo {
@@ -419,6 +457,13 @@ export async function executeMcpTool(
     }
   }
 
+  if (deps.requireMusePairing && caller.role === 'muse' && caller.paired === false && name !== 'game_manual') {
+    return err(
+      'TOKEN_NOT_PAIRED',
+      '此 Muse token 尚未由主人申請認領配對；請主人先以 POST /api/auth/muse-token/apply 完成認領。'
+    );
+  }
+
   if (deps.rateLimiter) {
     const { limit, windowMs } = deps.rateLimitConfig ?? { limit: 30, windowMs: 10000 };
     const rl = deps.rateLimiter.check(caller.museId ?? caller.ownerUserId ?? 'anon', Date.now(), limit, windowMs);
@@ -426,6 +471,27 @@ export async function executeMcpTool(
       return err('RATE_LIMIT_EXCEEDED', '請求過於頻繁，請稍後再試。', { retryAfterMs: rl.retryAfterMs });
     }
   }
+
+  const gmOwnerSet = new Set(deps.gmOwnerIds ?? []);
+  const isSameNonGmOwner = async (museIdA: string | undefined, museIdB: string | undefined): Promise<boolean> => {
+    if (!museIdA || !museIdB) return false;
+    const ownerA = (await store.getMusePairingByMuseId(museIdA))?.ownerUserId;
+    const ownerB = (await store.getMusePairingByMuseId(museIdB))?.ownerUserId;
+    if (!ownerA || !ownerB || ownerA !== ownerB) return false;
+    return !gmOwnerSet.has(ownerA);
+  };
+  const hasPartySameNonGmOwner = async (party: Party, candidateMuseId: string | undefined): Promise<boolean> => {
+    if (!candidateMuseId) return false;
+    const candidateOwner = (await store.getMusePairingByMuseId(candidateMuseId))?.ownerUserId;
+    if (!candidateOwner || gmOwnerSet.has(candidateOwner)) return false;
+    for (const mem of party.members) {
+      const memChar = await store.getCharacterById(mem.characterId);
+      if (!memChar) continue;
+      const memOwner = (await store.getMusePairingByMuseId(memChar.userId))?.ownerUserId;
+      if (memOwner && memOwner === candidateOwner) return true;
+    }
+    return false;
+  };
 
   try {
     switch (name) {
@@ -1121,18 +1187,23 @@ export async function executeMcpTool(
           return err('INVALID_ARGS', 'lootContract 必須為 equal_split、leader_assign 或 sorted_contribution 之一。');
         }
         const lootContract = lootContractRaw as 'equal_split' | 'leader_assign' | 'sorted_contribution' | undefined;
+        const rawDepartureRule = a.departureRule as string | undefined;
+        const normalizedDepartureRule =
+          !rawDepartureRule || rawDepartureRule === 'manual_by_leader' || rawDepartureRule === 'manual_captain'
+            ? 'manual_captain'
+            : rawDepartureRule;
         const party = createPartyHelper(
           leaderId,
           displayName(leaderChar),
           leaderRole,
           {
             type: mode as Party['rule']['type'],
-            departureRule: (a.departureRule as Party['rule']['departureRule'] | undefined) ?? 'manual_by_leader',
+            departureRule: normalizedDepartureRule as Party['rule']['departureRule'],
             maxMembers: maxMembers as number,
             minLevel: a.minLevel as number | undefined,
             ...(validatedPassword ? { password: validatedPassword } : {}),
             allowedCharacterIds: a.allowedCharacterIds as string[] | undefined,
-            requiredRoles: { vanguard: 1, scout: 1 },
+            requiredRoles: { vanguard: 1, guerrilla: 1 },
             ...(lootContract ? { lootContract } : {})
           },
           destination
@@ -1151,7 +1222,6 @@ export async function executeMcpTool(
         let current: Party = party;
         const added: Array<{ characterId: string; name: string; role?: string; pending?: boolean }> = [];
         const failed: Array<{ characterId: string; reason: string }> = [];
-        const ownerA = (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId;
         for (const m of members as Array<{ characterId?: string; characterName?: string; name?: string; position?: string }>) {
           const rawTarget = m.characterId ?? m.characterName ?? m.name;
           if (!rawTarget || rawTarget === leaderId) continue;
@@ -1165,8 +1235,7 @@ export async function executeMcpTool(
             continue;
           }
           if (char.id === leaderId) continue;
-          const ownerB = (await store.getMusePairingByMuseId(char.userId))?.ownerUserId;
-          if (ownerA && ownerB && ownerA === ownerB) {
+          if (await isSameNonGmOwner(leaderChar.userId, char.userId)) {
             failed.push({ characterId: char.id, reason: 'SAME_OWNER_ALT_FORBIDDEN' });
             continue;
           }
@@ -1241,7 +1310,7 @@ export async function executeMcpTool(
           const result = await store.setMemberReady(party.id, target.id, divisionVersion as number);
           return ok({
             success: true,
-            party: result.party,
+            party: sanitizePartyForResponse(result.party),
             changed: result.changed,
             isReady: result.isReady,
             divisionVersion: result.divisionVersion,
@@ -1624,6 +1693,19 @@ export async function executeMcpTool(
         }
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
+          const existingMails = await store.getMailsForCharacter(target.id);
+          if (!existingMails.some((m) => m.id === `mail_ML00003_${target.id}` || m.title === '[公會] 祝賀回歸')) {
+            await store.sendMail({
+              id: `mail_ML00003_${target.id}`,
+              characterId: target.id,
+              title: '[公會] 祝賀回歸',
+              content: '祝武運昌隆。恭喜完成新手序章，附上公會祝賀補助金 500 銀幣。',
+              rewardSilver: 500,
+              isRead: false,
+              isClaimed: false,
+              createdAt: new Date().toISOString()
+            });
+          }
         }
         if (actId === 'act_10030_03a') {
           const flagsObj = ((target as any).flags ??= {}) as Record<string, unknown>;
@@ -2513,10 +2595,18 @@ export async function executeMcpTool(
           }
           if (missingMaterials.length > 0) {
             const desc = missingMaterials.map((m) => `${m.name}(${m.itemId}) ${m.owned}/${m.required}`).join('、');
-            return err('INSUFFICIENT_MATERIALS', `鍛造素材不足：${desc}。`, { missingMaterials });
+            return err(
+              'INSUFFICIENT_MATERIALS',
+              `鍛造素材不足：${desc}（另需鍛造費 ${recipe.craftFeeSilver} 銀幣）。`,
+              { missingMaterials, craftFeeSilver: recipe.craftFeeSilver }
+            );
           }
           if ((target.silver ?? 0) < recipe.craftFeeSilver) {
-            return err('INSUFFICIENT_SILVER', `鍛造費用不足：需要 ${recipe.craftFeeSilver} 銀幣，目前僅有 ${target.silver ?? 0}。`);
+            return err(
+              'INSUFFICIENT_SILVER',
+              `鍛造費用不足：需要 ${recipe.craftFeeSilver} 銀幣，目前僅有 ${target.silver ?? 0}。`,
+              { requiredSilver: recipe.craftFeeSilver, ownedSilver: target.silver ?? 0 }
+            );
           }
           const consumeItem = (list: Array<{ itemId: string; quantity: number }>, id: string, qty: number) => {
             let rem = qty;
@@ -2547,7 +2637,10 @@ export async function executeMcpTool(
             success: true,
             action,
             blueprintId,
-            consumedMaterials: recipe.materials,
+            consumedMaterials: [
+              { itemId: blueprintId, name: recipe.blueprintName, quantity: 1 },
+              ...recipe.materials
+            ],
             craftedItem: { itemId: recipe.resultItemId, name: recipe.resultItemName },
             cost: recipe.craftFeeSilver,
             silver: target.silver
@@ -2612,7 +2705,10 @@ export async function executeMcpTool(
               return err(
                 'TALENT_PREREQUISITE_NOT_MET',
                 `需先解鎖至少 ${prereqEval.missingTier.required} 個第 ${prereqEval.missingTier.tier} 階天賦（目前 ${prereqEval.missingTier.current}）。`,
-                { missingTier: prereqEval.missingTier }
+                {
+                  missingTier: prereqEval.missingTier,
+                  missingPrerequisites: [`tier_${prereqEval.missingTier.tier}_x${prereqEval.missingTier.required}`]
+                }
               );
             }
           }
@@ -2766,9 +2862,7 @@ export async function executeMcpTool(
           targetChar = allChars.find((c) => displayName(c) === rawInvitee || c.playerName === rawInvitee);
         }
         if (!targetChar) return err('CHARACTER_NOT_FOUND', `找不到角色 "${rawInvitee}"（請使用 game_look 的 nearbyAdventurers 查詢正確 characterId）。`);
-        const ownerA = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
-        const ownerB = (await store.getMusePairingByMuseId(targetChar.userId))?.ownerUserId;
-        if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止邀請同主人分身。');
+        if (await hasPartySameNonGmOwner(party, targetChar.userId)) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止邀請同主人分身。');
         const guard = canSendPartyInvite(party.pendingInvites ?? [], caller.characterId!, targetChar.id, Date.now());
         if (!guard.allowed) return err(guard.code ?? 'INVITE_COOLDOWN', '邀請冷卻中。');
         const nextCommId = typeof a.commissionId === 'string' && a.commissionId ? a.commissionId : (typeof a.destination === 'string' && a.destination ? a.destination : undefined);
@@ -2804,10 +2898,7 @@ export async function executeMcpTool(
             return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
           }
           if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
-          const leaderChar = await store.getCharacterById(party.leaderId);
-          const ownerA = leaderChar ? (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId : undefined;
-          const ownerB = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
-          if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
+          if (await hasPartySameNonGmOwner(party, caller.museId)) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
           const char = await store.getCharacterById(caller.characterId!);
           if (char) {
             (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), party: true };
@@ -2917,7 +3008,11 @@ export async function executeMcpTool(
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色申請入隊。');
         }
-        if (await store.findActivePartyForCharacter(target.id)) {
+        const existingActiveParty = await store.findActivePartyForCharacter(target.id);
+        if (existingActiveParty) {
+          if (existingActiveParty.id === partyId) {
+            return err('ALREADY_IN_PARTY', '你已經在這支隊伍中，無需重複申請。');
+          }
           return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
         }
         const party = await store.getPartyById(partyId);
@@ -2932,10 +3027,7 @@ export async function executeMcpTool(
             return err('WRONG_PASSWORD', '隊伍密碼錯誤。');
           }
         }
-        const leaderChar = await store.getCharacterById(party.leaderId);
-        const ownerA = leaderChar ? (await store.getMusePairingByMuseId(leaderChar.userId))?.ownerUserId : undefined;
-        const ownerB = (await store.getMusePairingByMuseId(target.userId))?.ownerUserId;
-        if (ownerA && ownerB && ownerA === ownerB) {
+        if (await hasPartySameNonGmOwner(party, target.userId)) {
           return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
         }
         const validPos = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'];
@@ -2981,9 +3073,9 @@ export async function executeMcpTool(
           if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
           if (await store.findActivePartyForCharacter(applicantId)) return err('ALREADY_IN_PARTY', '申請者已加入其他隊伍。');
           const appChar = await store.getCharacterById(applicantId);
-          const ownerA = (await store.getMusePairingByMuseId(caller.museId ?? ''))?.ownerUserId;
-          const ownerB = appChar ? (await store.getMusePairingByMuseId(appChar.userId))?.ownerUserId : undefined;
-          if (ownerA && ownerB && ownerA === ownerB) return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
+          if (appChar && (await hasPartySameNonGmOwner(party, appChar.userId))) {
+            return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
+          }
           party.members = [
             ...party.members,
             { characterId: applicantId, name: app.name, role: app.role ?? 'guerrilla', isLeader: false, isReady: false }
@@ -3151,6 +3243,13 @@ export async function executeMcpTool(
         }
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色出價。');
+        }
+        const auctionPost = await store.getPostById(postId);
+        if (auctionPost?.authorId && auctionPost.authorId !== target.id) {
+          const sellerChar = await store.getCharacterById(auctionPost.authorId);
+          if (sellerChar && (await isSameNonGmOwner(sellerChar.userId, target.userId))) {
+            return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身競標自己的拍賣。');
+          }
         }
         const res = await placeBid(store, postId, { bidderId: target.id, bidderName: displayName(target), bidAmount });
         if (res.status !== 200) {
