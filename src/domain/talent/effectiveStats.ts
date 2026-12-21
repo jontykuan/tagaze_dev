@@ -47,9 +47,16 @@ export function getTalentPrerequisiteCheck(
     reqs.add('TL01027');
   }
   const requiredIds = [...reqs];
-  if (requiredIds.length === 0) {
-    if (talent.tier === 2) return { requiredIds, requiredTier: { tier: 1, minCount: 1 } };
-    if (talent.tier === 3) return { requiredIds, requiredTier: { tier: 2, minCount: 1 } };
+  const hasNonPassTierReq = (targetTier: 1 | 2) =>
+    requiredIds.some((id) => {
+      const t = talentsById.get(id);
+      return Boolean(t && !t.isPassivePass && (t.tier ?? 1) === targetTier);
+    });
+  if (talent.tier === 2 && !hasNonPassTierReq(1)) {
+    return { requiredIds, requiredTier: { tier: 1, minCount: 1 } };
+  }
+  if (talent.tier === 3 && !hasNonPassTierReq(2)) {
+    return { requiredIds, requiredTier: { tier: 2, minCount: 1 } };
   }
   return { requiredIds };
 }
@@ -75,7 +82,7 @@ export function evaluateTalentPrerequisites(
   if (check.requiredTier) {
     const count = unlockedIds
       .map((id) => talentsById.get(id))
-      .filter((t) => t && (t.tier ?? 1) === check.requiredTier!.tier)
+      .filter((t) => t && !t.isPassivePass && (t.tier ?? 1) === check.requiredTier!.tier)
       .length;
     if (count < check.requiredTier.minCount) {
       return {

@@ -1963,4 +1963,29 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(badLimit.isError).toBe(true);
     expect(parseResult(badLimit).error).toBe('INVALID_ARGS');
   });
+
+  it('PT-297: blocks beast_kin tier-3 spirits after unlocking TL01027 alone until a non-pass tier-2 talent is unlocked', async () => {
+    const { deps, store } = await setupMuse('前置基底');
+    const ownerBk = await store.createUser('owner_bk297@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: bkMuseId } = await claimMuseToken(store, ownerBk.id, KEY_2, ALL_KEYS);
+    const bkCreate = await executeMcpTool(
+      'game_create_character',
+      { playerName: '化獸降靈測', race: 'beast_kin', gender: 'male' },
+      { role: 'muse', museId: bkMuseId },
+      deps
+    );
+    const bkCaller = { role: 'muse' as const, museId: bkMuseId, characterId: parseResult(bkCreate).character.id as string };
+    expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL01027' }, bkCaller, deps)).isError).toBe(false);
+    const t3Blocked = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL63001' }, bkCaller, deps);
+    expect(t3Blocked.isError).toBe(true);
+    expect(parseResult(t3Blocked).error).toBe('TALENT_PREREQUISITE_NOT_MET');
+    const t3Look = parseResult(await executeMcpTool('game_look', { talentTier: '3', talentLimit: 30 }, bkCaller, deps));
+    expect((t3Look.talents.available as Array<{ id: string }>).some((t) => t.id === 'TL63001')).toBe(false);
+
+    // Unlock non-pass tier-1 (TL01001) + tier-2 (TL02001) -> now TL63001 is allowed
+    expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL01001' }, bkCaller, deps)).isError).toBe(false);
+    expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL02001' }, bkCaller, deps)).isError).toBe(false);
+    const t3Allowed = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL63001' }, bkCaller, deps);
+    expect(t3Allowed.isError).toBe(false);
+  });
 });
