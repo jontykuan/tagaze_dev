@@ -1,4 +1,5 @@
 import React from 'react';
+import { TextInput } from 'react-native';
 import { describe, it, expect, beforeEach } from 'vitest';
 import TestRenderer from 'react-test-renderer';
 import { terminalStore } from '../../store/terminalStore';
@@ -30,6 +31,7 @@ import { DynamicUpperPane } from './DynamicUpperPane';
 import { IrcChatPane } from './IrcChatPane';
 import { TitleScreen } from '../../screens/TitleScreen';
 import { CharacterSelectScreen } from '../../screens/CharacterSelectScreen';
+import { ForumScreen } from '../../screens/ForumScreen';
 import { SEEDED_FACILITIES } from '../../../server/db/gameData';
 
 describe('React Component Rendering Smoke & Integration Test Suite', () => {
@@ -458,5 +460,322 @@ describe('React Component Rendering Smoke & Integration Test Suite', () => {
       renderer = TestRenderer.create(<StoryView />);
     }).not.toThrow();
     expect(renderer.toJSON()).toBeDefined();
+  });
+
+  it('Ticket 35: StoryView omits StoryChronicleTree and StoryDialogueCard in live spectator mode and renders quest summary', () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok_t35';
+    terminalStore.spectatorFeed = {
+      character: {
+        id: 'CH000000000000000035',
+        name: '進度繆斯',
+        race: 'human',
+        level: 4,
+        exp: 200,
+        silver: 600,
+        reputation: 15,
+        currentRegion: '聖都安迦羅',
+        currentFacilityId: 'FC00102',
+        currentStoryActId: 'act_10000_06',
+        completedActsCount: 6
+      },
+      activeParty: null,
+      activeMission: null,
+      museNotes: '準備出發',
+      recentActivity: [],
+      questSummary: {
+        mainQuest: {
+          currentActId: 'act_10000_06',
+          currentActTitle: '第六節：酒館的殘席・休整中的小隊',
+          completedCount: 6,
+          totalActs: 24,
+          completedTitles: ['第零節：甦醒'],
+          majorChoices: [{ actId: 'act_10030_02', choice: 'stir_answer_call' }]
+        },
+        sideQuests: {
+          completedCount: 1,
+          active: [{ questPrefix: 'act_10102', latestActId: 'act_10102_01', title: '支線測試' }],
+          completed: ['act_10106']
+        }
+      }
+    };
+
+    let renderer: any;
+    expect(() => {
+      TestRenderer.act(() => {
+        renderer = TestRenderer.create(<StoryView />);
+      });
+    }).not.toThrow();
+
+    expect(renderer.root.findAllByType(StoryChronicleTree)).toHaveLength(0);
+    expect(renderer.root.findAllByType(StoryDialogueCard)).toHaveLength(0);
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+    const renderedText = extractText(renderer.toJSON());
+    expect(renderedText).toContain('[主支線進度]');
+    expect(renderedText).toContain('6/24');
+  });
+
+  it('Ticket 36: IrcChatPane hides TextInput and send button in readOnly mode', () => {
+    terminalStore.resetAccountData();
+    let renderer: any;
+    TestRenderer.act(() => {
+      renderer = TestRenderer.create(<IrcChatPane readOnly={true} />);
+    });
+    const textInputs = renderer.root.findAllByType(TextInput);
+    expect(textInputs).toHaveLength(0);
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+    const renderedText = extractText(renderer.toJSON());
+    expect(renderedText).toContain('[唯讀觀戰模式');
+    expect(renderedText).not.toContain('[送出]');
+  });
+
+  it('Ticket 36: RegionModal and SetupSubTab enforce read-only spectator mode with canonical towns', () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok';
+    expect(terminalStore.isReadOnlySpectator).toBe(true);
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+
+    let regionRenderer: any;
+    TestRenderer.act(() => {
+      regionRenderer = TestRenderer.create(<RegionModal currentRegion="聖都安迦羅" onClose={() => {}} />);
+    });
+    const regionText = extractText(regionRenderer.toJSON());
+    expect(regionText).toContain('聖都安迦羅');
+    expect(regionText).toContain('希歐司綠洲');
+    expect(regionText).toContain('森之城寨祈魯雅');
+    expect(regionText).not.toContain('[前往');
+
+    let setupRenderer: any;
+    TestRenderer.act(() => {
+      setupRenderer = TestRenderer.create(<SetupSubTab />);
+    });
+    const setupText = extractText(setupRenderer.toJSON());
+    expect(setupText).not.toContain('重置角色與世界存檔');
+  });
+
+  it('Ticket 36b: StatusSubTab renders unlocked talents, capacity, and maxSkillSlots from characterSnapshot', () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok_36b';
+    terminalStore.spectatorFeed = {
+      character: null,
+      activeParty: null,
+      activeMission: null,
+      museNotes: '',
+      recentActivity: [],
+      characterSnapshot: {
+        attributes: { STR: 7, AGI: 7, VIT: 7, INT: 7, DEX: 7, LUK: 7, SPR: 8 },
+        equippedItems: [],
+        gearAttachments: {},
+        pouchItems: [],
+        inventory: [],
+        learnedSkills: [],
+        equippedSkills: [],
+        talents: {
+          unlocked: [{ id: 'TL01001', name: '力量 I' }],
+          capacityUsed: 1,
+          capacityMax: 5,
+          maxSkillSlots: 4
+        }
+      }
+    };
+
+    let renderer: any;
+    expect(() => {
+      TestRenderer.act(() => {
+        renderer = TestRenderer.create(<StatusSubTab />);
+      });
+    }).not.toThrow();
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+    const text = extractText(renderer.toJSON());
+    expect(text).toContain('力量 I');
+    expect(text).toContain('1/5');
+    expect(text).toContain('4');
+  });
+
+  it('Ticket 36b: EquipSubTab renders gearAttachments without write buttons and InventorySubTab renders 2-slot pouch', () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok_36b';
+    terminalStore.inventory = [
+      {
+        id: 'bag_wp_1',
+        itemId: 'WP01001',
+        quantity: 1,
+        isEquipped: true,
+        equippedSlot: '主手'
+      } as any
+    ];
+    terminalStore.spectatorFeed = {
+      character: null,
+      activeParty: null,
+      activeMission: null,
+      museNotes: '',
+      recentActivity: [],
+      characterSnapshot: {
+        attributes: { STR: 7, AGI: 7, VIT: 7, INT: 7, DEX: 7, LUK: 7, SPR: 8 },
+        equippedItems: [{ id: 'bag_wp_1', itemId: 'WP01001', isEquipped: true, equippedSlot: '主手' }],
+        gearAttachments: { WP01001: 'AT20001' },
+        pouchItems: ['CS11001'],
+        inventory: [],
+        learnedSkills: [],
+        equippedSkills: [],
+        talents: { unlocked: [], capacityUsed: 0, capacityMax: 4, maxSkillSlots: 3 }
+      }
+    };
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+
+    let equipRenderer: any;
+    TestRenderer.act(() => {
+      equipRenderer = TestRenderer.create(<EquipSubTab />);
+    });
+    const equipText = extractText(equipRenderer.toJSON());
+    expect(equipText).toContain('暈眩');
+    expect(equipText).not.toContain('▼');
+    expect(equipText).not.toContain('[裝備]');
+    expect(equipText).not.toContain('[卸下]');
+
+    let invRenderer: any;
+    TestRenderer.act(() => {
+      invRenderer = TestRenderer.create(<InventorySubTab />);
+    });
+    const invText = extractText(invRenderer.toJSON());
+    expect(invText).toContain('[隨身欄');
+    expect(invText).toContain('生命藥劑');
+  });
+
+  it('Ticket 37: SpectatorLiveFeed renders lastMissionReport card with summaryNote', () => {
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+
+    let renderer: any;
+    expect(() => {
+      TestRenderer.act(() => {
+        renderer = TestRenderer.create(
+          <SpectatorLiveFeed
+            feed={{
+              character: {
+                id: 'CH000000000000000037',
+                name: '戰報觀戰者',
+                race: 'human',
+                level: 5,
+                exp: 300,
+                silver: 800,
+                reputation: 20,
+                currentRegion: '聖都安迦羅',
+                currentFacilityId: 'FC00102',
+                currentStoryActId: 'act_10000_06',
+                completedActsCount: 6
+              },
+              activeParty: null,
+              activeMission: null,
+              museNotes: '',
+              recentActivity: [],
+              lastMissionReport: {
+                missionId: 'ms_37',
+                destination: '聖都近郊護衛',
+                status: 'completed',
+                createdAt: '2026-12-22T08:00:00Z',
+                settlementMetrics: { summaryNote: '全隊無傷達成 S 級評價' },
+                settlementLines: ['[結算評級] S 級通關', '[結算] 獲得銀幣 250']
+              }
+            }}
+          />
+        );
+      });
+    }).not.toThrow();
+
+    const text = extractText(renderer.toJSON());
+    expect(text).toContain('[最近委託戰報]');
+    expect(text).toContain('全隊無傷達成 S 級評價');
+  });
+
+  it('Ticket 37: ForumScreen hides write buttons in read-only mode and toggles [只看我的繆斯] filter', () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok';
+    terminalStore.character.id = 'CH_MY_MUSE_37';
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+
+    let renderer: any;
+    TestRenderer.act(() => {
+      renderer = TestRenderer.create(<ForumScreen />);
+    });
+
+    const initialText = extractText(renderer.toJSON());
+    expect(initialText).not.toContain('[+ 發表新文章]');
+    expect(initialText).toContain('[只看我的繆斯]');
+    expect(initialText).toContain('安迦羅冒險者公約');
+
+    const toggleBtn = renderer.root
+      .findAll((node: any) => typeof node.props?.onPress === 'function')
+      .find((b: any) => extractText(b.props.children).includes('只看我的繆斯') || b.findAll((n: any) => String(n.props?.children || '').includes('只看我的繆斯')).length > 0);
+    expect(toggleBtn).toBeDefined();
+
+    TestRenderer.act(() => {
+      toggleBtn.props.onPress();
+    });
+
+    const filteredText = extractText(renderer.toJSON());
+    expect(filteredText).not.toContain('安迦羅冒險者公約');
+  });
+
+  it('Ticket 37: CharacterSelectScreen hides create/delete in owner mode and shows Muse pairing UI', () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok';
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+
+    let renderer: any;
+    TestRenderer.act(() => {
+      renderer = TestRenderer.create(<CharacterSelectScreen />);
+    });
+
+    const text = extractText(renderer.toJSON());
+    expect(text).not.toContain('[ 創建角色 ]');
+    expect(text).not.toContain('[ 刪除角色 ]');
+    expect(text).toContain('[Muse 配對狀態]');
+    expect(text).toContain('[認領 Muse Token]');
   });
 });

@@ -17,6 +17,19 @@ export const GameScreen: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!terminalStore.authToken) {
+      return;
+    }
+    void terminalStore.fetchSpectatorFeed();
+    const timer = setInterval(() => {
+      if (terminalStore.authToken) {
+        void terminalStore.fetchSpectatorFeed();
+      }
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [terminalStore.authToken]);
+
   return (
     <View style={styles.container}>
       {/* Dynamic Upper Viewport */}
@@ -53,6 +66,7 @@ export const GameScreen: React.FC = () => {
           onSelectChannel={(channel: any) => terminalStore.setActiveIrcChannel(channel)}
           onSendMessage={(content: any) => terminalStore.sendIrcMessage(content)}
           onNavigateTab={(tab: any) => terminalStore.setActiveTopTab(tab)}
+          readOnly={terminalStore.isReadOnlySpectator}
         />
       </View>
 

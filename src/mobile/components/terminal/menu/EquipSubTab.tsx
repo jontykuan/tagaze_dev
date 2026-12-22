@@ -3,12 +3,15 @@ import { View, Text, TouchableOpacity, ScrollView, Modal, StyleSheet } from 'rea
 import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../../theme/terminal';
 import { terminalStore } from '../../../store/terminalStore';
 import { CANONICAL_BODY_SLOTS, BodySlotDefinition } from '../../../../domain/equipment/equipmentSlotEngine';
-import { SEEDED_ITEMS, findMasterItem } from '../../../../server/db/gameData';
+import { findMasterItem } from '../../../../data/items';
+import { getAttachment } from '../../../../data/attachments';
 
 export const EquipSubTab: React.FC = () => {
   const inventory = terminalStore.inventory;
   const equippedItems = inventory.filter(i => i.isEquipped);
   const bagItems = inventory.filter(i => !i.isEquipped);
+  const isReadOnly = terminalStore.isReadOnlySpectator;
+  const gearAttachments = terminalStore.spectatorFeed?.characterSnapshot?.gearAttachments ?? {};
   const [selectedSlotForAction, setSelectedSlotForAction] = useState<BodySlotDefinition | null>(null);
   const [showSlotPicker, setShowSlotPicker] = useState<boolean>(false);
 
@@ -24,29 +27,34 @@ export const EquipSubTab: React.FC = () => {
             return def?.occupiesSlots && (def.occupiesSlots.length > 1 || !eq.equippedSlot) && def.occupiesSlots.includes(slot.key as any);
           });
           const itemDef = equippedInSlot?.item || (equippedInSlot ? findMasterItem(equippedInSlot.itemId) : null);
+          const attId = itemDef ? gearAttachments[itemDef.id] : undefined;
+          const attDef = attId ? getAttachment(attId) : undefined;
+          const attLabel = attId ? ` [鑲嵌：${attDef?.name ?? attId}]` : '';
 
           return (
             <View key={slot.key} style={styles.gearSlotRow}>
               <Text style={styles.gearSlotLabel}>[{slot.name}]</Text>
               <Text style={styles.gearSlotName}>
-                {itemDef ? `[${itemDef.name}]` : '未裝備'}
+                {itemDef ? `[${itemDef.name}]${attLabel}` : '未裝備'}
               </Text>
-              <TouchableOpacity
-                style={styles.gearSlotActionBtn}
-                onPress={() => {
-                  setSelectedSlotForAction(slot);
-                  setShowSlotPicker(false);
-                }}
-              >
-                <Text style={styles.gearSlotActionBtnText}>▼</Text>
-              </TouchableOpacity>
+              {!isReadOnly && (
+                <TouchableOpacity
+                  style={styles.gearSlotActionBtn}
+                  onPress={() => {
+                    setSelectedSlotForAction(slot);
+                    setShowSlotPicker(false);
+                  }}
+                >
+                  <Text style={styles.gearSlotActionBtnText}>▼</Text>
+                </TouchableOpacity>
+              )}
             </View>
           );
         })}
       </View>
 
       {/* Modal 1: Slot Action */}
-      <Modal visible={selectedSlotForAction !== null && !showSlotPicker} transparent animationType="fade">
+      {!isReadOnly && <Modal visible={selectedSlotForAction !== null && !showSlotPicker} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           {selectedSlotForAction && (() => {
             const equippedInSlot = equippedItems.find(eq => {
@@ -96,10 +104,10 @@ export const EquipSubTab: React.FC = () => {
             );
           })()}
         </View>
-      </Modal>
+      </Modal>}
 
       {/* Modal 2: Item Picker */}
-      <Modal visible={showSlotPicker && selectedSlotForAction !== null} transparent animationType="fade">
+      {!isReadOnly && <Modal visible={showSlotPicker && selectedSlotForAction !== null} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           {selectedSlotForAction && (() => {
             const matchingBagItems = bagItems.filter(bag => {
@@ -161,7 +169,7 @@ export const EquipSubTab: React.FC = () => {
             );
           })()}
         </View>
-      </Modal>
+      </Modal>}
     </View>
   );
 };

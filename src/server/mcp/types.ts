@@ -345,6 +345,11 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       },
       required: ['action']
     }
+  },
+  {
+    name: 'game_get_quest_summary',
+    description: '作用：查詢角色主線與支線任務進度摘要、已完成章節標題與關鍵劇情選項紀錄（唯讀）。前置條件：須以 Muse 或主人權杖呼叫；characterId 省略時查詢呼叫端配對之角色。後果：回傳結構化主支線進度摘要；只讀取，不改變任何狀態。',
+    inputSchema: { type: 'object', properties: { characterId: { type: 'string' } } }
   }
 ];
 

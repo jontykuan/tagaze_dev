@@ -142,4 +142,92 @@ describe('Ticket 33: Owner Spectator Live Feed & Private Muse Monologue API', ()
     const logs = await store.listRecentMcpCallsByMuseId(pairings[0].id, 15);
     expect(logs.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('Ticket 36: returns characterSnapshot with talents, pouchItems, and gearAttachments', async () => {
+    const db = createTestD1();
+    const env = makeEnv(db);
+    const store = new D1Store(db);
+
+    const regA = await apiPost(env, '/api/auth/register', { email: 'ownerT36@example.com', password: 'password123' });
+    const ownerAToken = regA.body.token as string;
+    await apiPost(env, '/api/auth/muse-token/apply', { token: KEY_M1 }, ownerAToken);
+
+    const createRes = await mcpCall(env, 'game_create_character', { playerName: '快照繆斯', race: 'human', gender: 'female' }, KEY_M1);
+    const charId = JSON.parse(createRes.body.result.content[0].text).character.id as string;
+    const ch = await store.getCharacterById(charId);
+    expect(ch).toBeDefined();
+    (ch as any).flags = {
+      ...((ch as any).flags ?? {}),
+      unlockedTalents: ['TL01001'],
+      pouchItems: ['CS11001'],
+      gearAttachments: { WP01001: 'AT20001' }
+    };
+    await store.saveCharacter(ch!);
+
+    const feed = await apiGet(env, '/api/spectate/feed', ownerAToken);
+    expect(feed.status).toBe(200);
+    const snap = feed.body.characterSnapshot;
+    expect(snap).toBeDefined();
+    expect(snap.talents).toBeDefined();
+    expect(snap.talents.unlocked.some((t: any) => t.id === 'TL01001')).toBe(true);
+    expect(typeof snap.talents.capacityUsed).toBe('number');
+    expect(typeof snap.talents.capacityMax).toBe('number');
+    expect(typeof snap.talents.maxSkillSlots).toBe('number');
+    expect(snap.pouchItems).toEqual(['CS11001']);
+    expect(snap.gearAttachments?.WP01001).toBe('AT20001');
+  });
+
+  it('Ticket 37: includes lastMissionReport from party CommissionReport and returns null when not in a party', async () => {
+    const db = createTestD1();
+    const env = makeEnv(db);
+    const store = new D1Store(db);
+
+    const regA = await apiPost(env, '/api/auth/register', { email: 'ownerT37@example.com', password: 'password123' });
+    const ownerAToken = regA.body.token as string;
+    await apiPost(env, '/api/auth/muse-token/apply', { token: KEY_M1 }, ownerAToken);
+
+    await mcpCall(env, 'game_create_character', { playerName: '戰報繆斯', race: 'human', gender: 'male' }, KEY_M1);
+
+    // Not in a party -> lastMissionReport must be null
+    const noPartyFeed = await apiGet(env, '/api/spectate/feed', ownerAToken);
+    expect(noPartyFeed.status).toBe(200);
+    expect(noPartyFeed.body.lastMissionReport).toBeNull();
+
+    // Form party & save a CommissionReport with summaryNote and 2 settlement lines
+    const formRes = await mcpCall(
+      env,
+      'game_form_party',
+      { destination: 'CM40001', commissionId: 'CM40001', leaderPosition: 'vanguard' },
+      KEY_M1
+    );
+    const partyId = JSON.parse(formRes.body.result.content[0].text).party.id as string;
+    await store.saveCommissionReport({
+      id: 'rep_t37_1',
+      missionSessionId: 'ms_t37_1',
+      partyId,
+      destination: '聖都近郊護衛',
+      status: 'completed',
+      reportJson: JSON.stringify({
+        settlementMetrics: { summaryNote: '全隊無傷達成 S 級評價' },
+        rewardsSummary: ['銀幣 +250', 'EXP +120'],
+        ticks: [
+          {
+            tick: 3,
+            logs: [
+              '[勘查] 確認路徑安全',
+              '[結算評級] S 級通關',
+              '[結算] 獲得銀幣 250 與經驗 120'
+            ]
+          }
+        ]
+      }),
+      createdAt: new Date().toISOString()
+    });
+
+    const withReportFeed = await apiGet(env, '/api/spectate/feed', ownerAToken);
+    expect(withReportFeed.status).toBe(200);
+    expect(withReportFeed.body.lastMissionReport).toBeDefined();
+    expect(withReportFeed.body.lastMissionReport.settlementMetrics?.summaryNote).toBe('全隊無傷達成 S 級評價');
+    expect(withReportFeed.body.lastMissionReport.settlementLines.length).toBeGreaterThanOrEqual(2);
+  });
 });

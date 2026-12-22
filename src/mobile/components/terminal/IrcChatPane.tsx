@@ -11,10 +11,20 @@ const IRC_CHANNELS: Array<{ key: IrcChannel; label: string }> = [
   { key: 'story', label: '系統' }
 ];
 
-export const IrcChatPane: React.FC<any> = () => {
+export interface IrcChatPaneProps {
+  readOnly?: boolean;
+  activeChannel?: IrcChannel;
+  messages?: IrcMessage[];
+  onSelectChannel?: (channel: IrcChannel) => void;
+  onSendMessage?: (content: string) => void;
+  onNavigateTab?: (tab: any) => void;
+}
+
+export const IrcChatPane: React.FC<IrcChatPaneProps> = ({ readOnly }) => {
   const [inputText, setInputText] = useState('');
   const [, setTick] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
+  const isReadOnly = readOnly ?? terminalStore.isReadOnlySpectator;
 
   useEffect(() => {
     const unsubscribe = terminalStore.subscribe(() => {
@@ -110,19 +120,25 @@ export const IrcChatPane: React.FC<any> = () => {
 
       {/* Input Box */}
       <View style={styles.inputRow}>
-        <Text style={styles.promptSymbol}>&gt;</Text>
-        <TextInput
-          style={styles.textInput}
-          placeholder="輸入文字發言..."
-          placeholderTextColor={TERMINAL_COLORS.textDim}
-          value={inputText}
-          onChangeText={setInputText}
-          onSubmitEditing={handleSend}
-          returnKeyType="send"
-        />
-        <TouchableOpacity style={styles.sendButton} onPress={handleSend}>
-          <Text style={styles.sendButtonText}>[送出]</Text>
-        </TouchableOpacity>
+        {isReadOnly ? (
+          <Text style={styles.readOnlyNotice}>[唯讀觀戰模式 — 角色由 MUSE 自主發言]</Text>
+        ) : (
+          <>
+            <Text style={styles.promptSymbol}>&gt;</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="輸入文字發言..."
+              placeholderTextColor={TERMINAL_COLORS.textDim}
+              value={inputText}
+              onChangeText={setInputText}
+              onSubmitEditing={handleSend}
+              returnKeyType="send"
+            />
+            <TouchableOpacity style={styles.sendButton} onPress={handleSend}>
+              <Text style={styles.sendButtonText}>[送出]</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
     </View>
   );
@@ -246,5 +262,11 @@ const styles = StyleSheet.create({
     color: TERMINAL_COLORS.green,
     fontFamily: TERMINAL_TYPOGRAPHY.fontFamily,
     fontSize: TERMINAL_TYPOGRAPHY.fontSize.xs,
+  },
+  readOnlyNotice: {
+    color: TERMINAL_COLORS.textDim,
+    fontFamily: TERMINAL_TYPOGRAPHY.fontFamily,
+    fontSize: TERMINAL_TYPOGRAPHY.fontSize.xs,
+    paddingVertical: 4,
   },
 });

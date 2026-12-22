@@ -122,15 +122,17 @@ export const SetupSubTab: React.FC = () => {
         </View>
 
         {/* 帳號與重設操作 */}
-        <View style={[styles.sectionCard, styles.dangerSection]}>
-          <Text style={styles.dangerTitle}>[存檔與危險區域]</Text>
-          <Text style={styles.dangerNotice}>
-            重置當前角色將清空等級、裝備、技能與劇情進度並返回第零節。
-          </Text>
-          <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
-            <Text style={styles.resetBtnText}>[重置角色與世界存檔 (Reset Game)]</Text>
-          </TouchableOpacity>
-        </View>
+        {!terminalStore.isReadOnlySpectator && (
+          <View style={[styles.sectionCard, styles.dangerSection]}>
+            <Text style={styles.dangerTitle}>[存檔與危險區域]</Text>
+            <Text style={styles.dangerNotice}>
+              重置當前角色將清空等級、裝備、技能與劇情進度並返回第零節。
+            </Text>
+            <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
+              <Text style={styles.resetBtnText}>[重置角色與世界存檔 (Reset Game)]</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
     </View>
   );

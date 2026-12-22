@@ -1,8 +1,35 @@
 import { SEEDED_FACILITIES, findMasterNpc } from '../../data/facilitiesAndNpcs';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { SEEDED_ITEMS } from '../../data/items';
-import type { D1Store } from '../db/d1Store';
+import { MASTER_TALENTS, TALENTS_BY_ID } from '../../data/talents/masterTalents';
+import { getMaxSkillSlots } from '../../domain/character/character';
+import { calculateTalentCapacity, calculateLiberatedExtraSkillSlots } from '../../domain/talent/talentCapacityEngine';
+import { buildQuestProgressSummary } from '../../domain/story/questSummary';
+import type { D1Store, CommissionReportRow } from '../db/d1Store';
 import type { StoredCharacter } from '../db/fileDb';
+
+const READ_ONLY_POLL_TOOLS = new Set([
+  'game_look',
+  'game_get_affordances',
+  'game_manual',
+  'game_get_quest_summary'
+]);
+
+function selectRecentActivityRows<T extends { toolName: string }>(rows: readonly T[], limit: number): T[] {
+  const meaningful = rows.filter((row) => !READ_ONLY_POLL_TOOLS.has(row.toolName));
+  if (meaningful.length > 0) {
+    return meaningful.slice(0, limit);
+  }
+  const deduped: T[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.toolName)) continue;
+    seen.add(row.toolName);
+    deduped.push(row);
+    if (deduped.length >= limit) break;
+  }
+  return deduped;
+}
 
 function safeParseArgs(argsJson: string): Record<string, unknown> {
   try {
@@ -61,7 +88,8 @@ const SIMPLE_TOOL_SUMMARIES: Record<string, string> = {
   game_look: '檢視自身狀態與周遭環境',
   game_get_affordances: '查閱可用行動與委託清單',
   game_read_mail: '查閱冒險者信箱',
-  game_claim_mail: '領取信件附件'
+  game_claim_mail: '領取信件附件',
+  game_get_quest_summary: '查閱主支線任務進度摘要'
 };
 
 export function formatMcpCallSummary(toolName: string, argsJson: string, isError: boolean): string {
@@ -149,6 +177,85 @@ export async function hydrateCharactersStoryProgress(
   return out;
 }
 
+function buildSpectatorCharacterSnapshot(char: StoredCharacter) {
+  const flags = ((char as any).flags ?? {}) as Record<string, unknown>;
+  const rawUnlocked = Array.isArray(flags.unlockedTalents)
+    ? flags.unlockedTalents.filter((id): id is string => typeof id === 'string')
+    : [];
+  const unlockedTalents = rawUnlocked.map((id) => {
+    const def = TALENTS_BY_ID.get(id);
+    return { id, name: def?.name ?? id };
+  });
+  const capacityMax = calculateTalentCapacity(char.attributes?.VIT ?? 0, char.attributes?.SPR ?? 0);
+  const capacityUsed = rawUnlocked.filter((id) => !TALENTS_BY_ID.get(id)?.isPassivePass).length;
+  const extraSkillSlots = calculateLiberatedExtraSkillSlots(rawUnlocked, MASTER_TALENTS);
+  const maxSkillSlots = getMaxSkillSlots(char.level ?? 1, extraSkillSlots);
+  const rawGearAtt = flags.gearAttachments;
+  const gearAttachments: Record<string, string> =
+    rawGearAtt && typeof rawGearAtt === 'object' && !Array.isArray(rawGearAtt)
+      ? Object.fromEntries(
+          Object.entries(rawGearAtt as Record<string, unknown>).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string'
+          )
+        )
+      : {};
+  const pouchItems = Array.isArray(flags.pouchItems)
+    ? flags.pouchItems.filter((id): id is string => typeof id === 'string')
+    : [];
+
+  return {
+    attributes: char.attributes ?? { STR: 7, AGI: 7, VIT: 7, INT: 7, DEX: 7, LUK: 7, SPR: 8 },
+    equippedItems: Array.isArray(char.equippedItems) ? char.equippedItems : [],
+    gearAttachments,
+    pouchItems,
+    inventory: Array.isArray(char.inventory) ? char.inventory : [],
+    learnedSkills: Array.isArray(char.learnedSkills) ? char.learnedSkills : [],
+    equippedSkills: Array.isArray(char.equippedSkills) ? char.equippedSkills : [],
+    talents: {
+      unlocked: unlockedTalents,
+      capacityUsed,
+      capacityMax,
+      maxSkillSlots
+    }
+  };
+}
+
+function buildLastMissionReport(row: CommissionReportRow | undefined) {
+  if (!row) return null;
+  try {
+    const parsed = JSON.parse(row.reportJson || '{}') as Record<string, any>;
+    const tickEntries: string[] = Array.isArray(parsed.ticks)
+      ? parsed.ticks.flatMap((t: any) =>
+          Array.isArray(t?.logs) ? t.logs : (Array.isArray(t?.entries) ? t.entries : [])
+        )
+      : (Array.isArray(parsed.logs) ? parsed.logs : []);
+    const settlementLines = tickEntries
+      .filter((l): l is string => typeof l === 'string' && (l.includes('[結算]') || l.includes('[結算評級]')))
+      .slice(-8);
+    return {
+      missionId: row.missionSessionId,
+      destination: row.destination,
+      status: row.status,
+      createdAt: row.createdAt,
+      ...(parsed.settlementMetrics && typeof parsed.settlementMetrics === 'object'
+        ? { settlementMetrics: parsed.settlementMetrics }
+        : {}),
+      ...(Array.isArray(parsed.rewardsSummary) && parsed.rewardsSummary.length > 0
+        ? { rewardsSummary: parsed.rewardsSummary }
+        : {}),
+      settlementLines
+    };
+  } catch {
+    return {
+      missionId: row.missionSessionId,
+      destination: row.destination,
+      status: row.status,
+      createdAt: row.createdAt,
+      settlementLines: [] as string[]
+    };
+  }
+}
+
 export async function buildSpectatorFeedPayload(
   store: D1Store,
   char: StoredCharacter,
@@ -191,13 +298,23 @@ export async function buildSpectatorFeedPayload(
 
   const rawNotes = (char as any).agentNotes ?? (char as any).flags?.agentNotes;
   const museNotes = typeof rawNotes === 'string' ? rawNotes : '';
-  const mcpRows = await store.listRecentMcpCallsByMuseId(museId, 15);
-  const recentActivity = mcpRows.map((row) => ({
+  const mcpRows = await store.listRecentMcpCallsByMuseId(museId, 40);
+  const selectedRows = selectRecentActivityRows(mcpRows, 15);
+  const recentActivity = selectedRows.map((row) => ({
     tool: row.toolName,
     summary: formatMcpCallSummary(row.toolName, row.argsJson, row.isError),
     timestamp: row.createdAt,
     isError: row.isError
   }));
+  const chosenChoices = ((char as any).flags?.chosen_choices ?? {}) as Record<string, string>;
+  const questSummary = buildQuestProgressSummary({
+    completedActs,
+    currentStoryActId,
+    chosenChoices
+  });
+
+  const latestReportRow = party ? await store.getLatestCommissionReportByParty(party.id) : undefined;
+  const lastMissionReport = buildLastMissionReport(latestReportRow);
 
   return {
     success: true,
@@ -217,6 +334,9 @@ export async function buildSpectatorFeedPayload(
     activeParty,
     activeMission,
     museNotes,
-    recentActivity
+    recentActivity,
+    questSummary,
+    characterSnapshot: buildSpectatorCharacterSnapshot(char),
+    lastMissionReport
   };
 }

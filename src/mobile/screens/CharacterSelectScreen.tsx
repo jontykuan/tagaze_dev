@@ -11,13 +11,68 @@ export const CharacterSelectScreen: React.FC = () => {
   const [newCharRace, setNewCharRace] = useState<RaceType>('human');
   const [newCharGender, setNewCharGender] = useState<'male' | 'female'>('male');
   const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [showPairingPanel, setShowPairingPanel] = useState<boolean>(true);
+  const [pairings, setPairings] = useState<Array<{ museId: string; characterId?: string | null }>>([]);
+  const [pairingTokenInput, setPairingTokenInput] = useState<string>('');
+  const [claimedTokenOnce, setClaimedTokenOnce] = useState<string | null>(null);
+  const [pairingMessage, setPairingMessage] = useState<string>('');
   const [, setTick] = useState<number>(0);
+  const isOwnerSpectator = terminalStore.isReadOnlySpectator;
+
+  const apiBaseUrl =
+    typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
+      ? 'http://localhost:3000'
+      : '';
+
+  const fetchPairingStatus = async () => {
+    if (!terminalStore.authToken || typeof fetch !== 'function') return;
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/auth/muse-token/status`, {
+        headers: { Authorization: `Bearer ${terminalStore.authToken}` }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.pairings)) {
+        setPairings(data.pairings);
+      }
+    } catch {}
+  };
+
+  const handleApplyMuseToken = async () => {
+    const trimmed = pairingTokenInput.trim();
+    if (!trimmed || !terminalStore.authToken || typeof fetch !== 'function') return;
+    setPairingMessage('');
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/auth/muse-token/apply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${terminalStore.authToken}`
+        },
+        body: JSON.stringify({ token: trimmed })
+      });
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        setClaimedTokenOnce(data.token || trimmed);
+        setPairingTokenInput('');
+        setPairingMessage(`已配對 Muse (${data.museId})，請複製此 Token 交給您的 MUSE（僅顯示一次）。`);
+        void fetchPairingStatus();
+      } else {
+        setPairingMessage(data?.message || data?.error || '認領失敗。');
+      }
+    } catch {
+      setPairingMessage('連線異常，無法認領 Muse Token。');
+    }
+  };
 
   useEffect(() => {
     // Refresh slots upon mounting
     terminalStore.refreshCharacterSlots();
     if (terminalStore.currentUser?.id) {
       terminalStore.loadUserCharactersFromServer(terminalStore.currentUser.id);
+    }
+    if (terminalStore.authToken) {
+      void fetchPairingStatus();
     }
   }, []);
 
@@ -126,9 +181,55 @@ export const CharacterSelectScreen: React.FC = () => {
         })}
       </View>
 
+      {/* Owner Muse Token Pairing Panel */}
+      {isOwnerSpectator && (
+        <View style={styles.pairingBox}>
+          <TouchableOpacity
+            onPress={() => {
+              const next = !showPairingPanel;
+              setShowPairingPanel(next);
+              if (next) void fetchPairingStatus();
+            }}
+          >
+            <Text style={styles.pairingHeader}>[Muse 配對狀態]</Text>
+          </TouchableOpacity>
+          {showPairingPanel && (
+            <View style={styles.pairingBody}>
+              {pairings.length === 0 ? (
+                <Text style={styles.pairingMeta}>尚未配對任何 Muse Token。</Text>
+              ) : (
+                pairings.map((p, idx) => (
+                  <Text key={`${p.museId}-${idx}`} style={styles.pairingMeta}>
+                    {`Muse: ${p.museId} | 角色: ${p.characterId ?? '等待 MUSE 連線建角'}`}
+                  </Text>
+                ))
+              )}
+              <View style={styles.pairingInputRow}>
+                <TextInput
+                  style={styles.pairingInput}
+                  value={pairingTokenInput}
+                  onChangeText={setPairingTokenInput}
+                  placeholder="輸入 Muse Token"
+                  placeholderTextColor="#666666"
+                />
+                <TouchableOpacity style={styles.pairingBtn} onPress={handleApplyMuseToken}>
+                  <Text style={styles.pairingBtnText}>[認領 Muse Token]</Text>
+                </TouchableOpacity>
+              </View>
+              {claimedTokenOnce ? (
+                <Text style={styles.pairingTokenOnce}>{`Token（請立即複製）：${claimedTokenOnce}`}</Text>
+              ) : null}
+              {pairingMessage ? (
+                <Text style={styles.pairingMeta}>{pairingMessage}</Text>
+              ) : null}
+            </View>
+          )}
+        </View>
+      )}
+
       {/* Slot Actions Panel */}
       <View style={styles.actionPanel}>
-        {showDeleteConfirm ? (
+        {!isOwnerSpectator && showDeleteConfirm ? (
           <View style={styles.confirmBox}>
             <Text style={styles.confirmPrompt}>
               [警告] 確定要永久刪除 [槽位 {selectedSlotIndex + 1}] 的角色存檔嗎？
@@ -142,7 +243,7 @@ export const CharacterSelectScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           </View>
-        ) : showCreateConfirm ? (
+        ) : !isOwnerSpectator && showCreateConfirm ? (
           <View style={styles.confirmBox}>
             <Text style={styles.confirmPrompt}>
               在此槽位創建新角色
@@ -203,18 +304,24 @@ export const CharacterSelectScreen: React.FC = () => {
               <Text style={styles.errorBanner}>{terminalStore.characterCreateError}</Text>
             ) : null}
             {isEmpty ? (
-              <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowCreateConfirm(true)}>
-                <Text style={styles.primaryBtnText}>[ 創建角色 ]</Text>
-              </TouchableOpacity>
+              !isOwnerSpectator ? (
+                <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowCreateConfirm(true)}>
+                  <Text style={styles.primaryBtnText}>[ 創建角色 ]</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.pairingMeta}>等待 MUSE 透過 MCP 建立冒險者角色...</Text>
+              )
             ) : (
               <>
                 <TouchableOpacity style={styles.primaryBtn} onPress={handleSelect}>
-                  <Text style={styles.primaryBtnText}>[ 進入遊戲 ]</Text>
+                  <Text style={styles.primaryBtnText}>[ 進入觀戰 ]</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.deleteBtn} onPress={() => setShowDeleteConfirm(true)}>
-                  <Text style={styles.deleteBtnText}>[ 刪除角色 ]</Text>
-                </TouchableOpacity>
+                {!isOwnerSpectator && (
+                  <TouchableOpacity style={styles.deleteBtn} onPress={() => setShowDeleteConfirm(true)}>
+                    <Text style={styles.deleteBtnText}>[ 刪除角色 ]</Text>
+                  </TouchableOpacity>
+                )}
               </>
             )}
           </View>
@@ -469,5 +576,60 @@ const styles = StyleSheet.create({
     color: '#e74c3c',
     textAlign: 'center',
     marginBottom: 6,
+  },
+  pairingBox: {
+    borderWidth: 1,
+    borderColor: '#2ecc71',
+    backgroundColor: '#0d1410',
+    padding: 10,
+    marginBottom: 10,
+  },
+  pairingHeader: {
+    fontFamily: 'monospace',
+    fontWeight: 'bold',
+    fontSize: 12,
+    color: '#2ecc71',
+    marginBottom: 4,
+  },
+  pairingBody: {
+    gap: 6,
+  },
+  pairingMeta: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    color: '#d0d0d0',
+  },
+  pairingInputRow: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+  },
+  pairingInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#444444',
+    backgroundColor: '#0a0a0a',
+    color: '#ffffff',
+    fontFamily: 'monospace',
+    fontSize: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  pairingBtn: {
+    borderWidth: 1,
+    borderColor: '#2ecc71',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  pairingBtnText: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    color: '#2ecc71',
+    fontWeight: 'bold',
+  },
+  pairingTokenOnce: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    color: '#f1c40f',
   },
 });

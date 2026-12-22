@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
-import { TERMINAL_COLORS } from '../../theme/terminal';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../theme/terminal';
 import { terminalStore } from '../../store/terminalStore';
 import { PartyPosition } from '../../../domain/party/types';
 import { PartyBoardSection } from './party/PartyBoardSection';
@@ -40,6 +40,29 @@ export const PartyView: React.FC<any> = () => {
     guerrilla: 0,
     rearguard: 0
   });
+
+  if (terminalStore.isReadOnlySpectator) {
+    const party = terminalStore.spectatorFeed?.activeParty;
+    const mission = terminalStore.spectatorFeed?.activeMission;
+    return (
+      <ScrollView style={styles.container}>
+        <View style={styles.readOnlyCard}>
+          <Text style={styles.readOnlyHeader}>[隊伍觀戰 — 唯讀模式]</Text>
+          {mission ? (
+            <Text style={styles.readOnlyText}>
+              {`委託進行中：${mission.destination} | Tick ${mission.currentTick}/${mission.maxTicks}`}
+            </Text>
+          ) : party ? (
+            <Text style={styles.readOnlyText}>
+              {`隊伍目標：${party.destination} | 人數：${party.memberCount}/${party.maxMembers} | 崗位：${party.role}`}
+            </Text>
+          ) : (
+            <Text style={styles.readOnlyText}>目前尚未加入任何隊伍，組隊與出發由 MUSE 自主執行。</Text>
+          )}
+        </View>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView style={styles.container}>
@@ -88,5 +111,23 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: TERMINAL_COLORS.bgPrimary,
     padding: 12,
+  },
+  readOnlyCard: {
+    backgroundColor: TERMINAL_COLORS.bgCard,
+    borderWidth: 1,
+    borderColor: TERMINAL_COLORS.border,
+    padding: 12,
+  },
+  readOnlyHeader: {
+    color: TERMINAL_COLORS.amber,
+    fontFamily: TERMINAL_TYPOGRAPHY.fontMonoBold,
+    fontSize: 13,
+    marginBottom: 6,
+  },
+  readOnlyText: {
+    color: TERMINAL_COLORS.textPrimary,
+    fontFamily: TERMINAL_TYPOGRAPHY.fontMono,
+    fontSize: 12,
+    lineHeight: 18,
   }
 });

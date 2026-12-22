@@ -78,6 +78,42 @@ export const SpectatorLiveFeed: React.FC<SpectatorLiveFeedProps> = ({
         </Text>
       </View>
 
+      {feed.questSummary && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionHeader}>[主支線進度]</Text>
+          <Text style={styles.feedText}>
+            {`主線：${feed.questSummary.mainQuest.currentActTitle} (${feed.questSummary.mainQuest.completedCount}/${feed.questSummary.mainQuest.totalActs})`}
+          </Text>
+          <Text style={styles.metaText}>
+            {`支線：已完成 ${feed.questSummary.sideQuests.completedCount} | 進行中 ${feed.questSummary.sideQuests.active.length}`}
+          </Text>
+          {feed.questSummary.mainQuest.majorChoices.slice(-3).map((mc, idx) => (
+            <Text key={`mc-${idx}`} style={styles.metaText}>
+              {`- 關鍵選擇 (${mc.actId})：${mc.choice}`}
+            </Text>
+          ))}
+        </View>
+      )}
+
+      {feed.lastMissionReport && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionHeader}>[最近委託戰報]</Text>
+          <Text style={styles.metaText}>
+            {`${feed.lastMissionReport.destination} (${feed.lastMissionReport.status})`}
+          </Text>
+          {feed.lastMissionReport.settlementMetrics?.summaryNote ? (
+            <Text style={styles.missionText}>
+              {feed.lastMissionReport.settlementMetrics.summaryNote}
+            </Text>
+          ) : null}
+          {feed.lastMissionReport.settlementLines.map((line, idx) => (
+            <Text key={`sline-${idx}`} style={styles.feedText}>
+              {`- ${line}`}
+            </Text>
+          ))}
+        </View>
+      )}
+
       <View style={styles.sectionCard}>
         <Text style={styles.sectionHeader}>[即時動態]</Text>
         {missionLogs.map((log, idx) => (

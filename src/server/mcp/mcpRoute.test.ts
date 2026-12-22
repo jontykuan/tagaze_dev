@@ -43,7 +43,7 @@ describe('Slice 04: Fastify MCP Route Specification (Step 8, legacy path)', () =
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
-    expect(body.result?.tools?.length).toBe(34);
+    expect(body.result?.tools?.length).toBe(35);
   });
 
   it('should refuse tools/call on the legacy server with an explicit MCP_MOVED error (no fake success)', async () => {

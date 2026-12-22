@@ -1,6 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../theme/terminal';
+import { SEEDED_REGIONS } from '../../../data/regionsAndTowns';
+import { terminalStore } from '../../store/terminalStore';
+
+const CANONICAL_TOWN_IDS = new Set(['TW01001', 'TW01003', 'TW01004']);
+const CANONICAL_TOWNS = SEEDED_REGIONS.filter((r) => CANONICAL_TOWN_IDS.has(r.id));
 
 interface RegionModalProps {
   currentRegion: string;
@@ -10,11 +15,17 @@ interface RegionModalProps {
 }
 
 export const RegionModal: React.FC<Partial<RegionModalProps>> = ({
-  currentRegion = '聖都安迦羅',
-  unlockedRegions = ['聖都安迦羅'],
+  currentRegion = CANONICAL_TOWNS[0]?.name ?? '',
+  unlockedRegions,
   onSelectRegion = () => {},
   onClose = () => {}
 }) => {
+  const isReadOnly = terminalStore.isReadOnlySpectator;
+  const canonicalNames = CANONICAL_TOWNS.map((t) => t.name);
+  const displayRegions = isReadOnly
+    ? canonicalNames
+    : (unlockedRegions && unlockedRegions.length > 0 ? unlockedRegions : canonicalNames);
+
   return (
     <View style={styles.overlay}>
       <View style={styles.modalBox}>
@@ -26,12 +37,26 @@ export const RegionModal: React.FC<Partial<RegionModalProps>> = ({
         </View>
 
         <Text style={styles.descText}>
-          選擇目標目的地。傳送後將自動前往該城鎮設施列表 [行動]：
+          {isReadOnly
+            ? '[唯讀觀戰模式] 目前城鎮與大陸據點一覽（移動由 MUSE 執行）：'
+            : '選擇目標目的地。傳送後將自動前往該城鎮設施列表 [行動]：'}
         </Text>
 
         <View style={styles.regionList}>
-          {unlockedRegions.map((region) => {
+          {displayRegions.map((region) => {
             const isCurrent = currentRegion === region;
+            if (isReadOnly) {
+              return (
+                <View
+                  key={region}
+                  style={[styles.regionItem, isCurrent && styles.regionItemCurrent]}
+                >
+                  <Text style={[styles.regionText, isCurrent && styles.regionTextCurrent]}>
+                    {isCurrent ? `* ${region} [當前駐紮]` : `  ${region} [唯讀檢視]`}
+                  </Text>
+                </View>
+              );
+            }
             return (
               <TouchableOpacity
                 key={region}

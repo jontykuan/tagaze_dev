@@ -74,6 +74,8 @@ export const ForumScreen: React.FC = () => {
   const [followedAuthorIds, setFollowedAuthorIds] = useState<string[]>([]);
   const [likedReplyIds, setLikedReplyIds] = useState<Record<string, boolean>>({});
   const [likedThreadIds, setLikedThreadIds] = useState<Record<string, boolean>>({});
+  const [onlyMyMuse, setOnlyMyMuse] = useState<boolean>(false);
+  const isReadOnlySpectator = terminalStore.isReadOnlySpectator;
 
   const allBoards = [
     { label: '官方公告', id: 'announcements' },
@@ -166,7 +168,7 @@ export const ForumScreen: React.FC = () => {
     }
   ]);
 
-  const baseUrl = typeof window !== 'undefined' && window.location.origin.includes('localhost')
+  const baseUrl = typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
     ? 'http://localhost:3000'
     : '';
 
@@ -357,9 +359,15 @@ export const ForumScreen: React.FC = () => {
     setThreads(threads.map((t) => (t.id === updated.id ? updated : t)));
   };
 
-  const filteredThreads = threads.filter(
-    (t) => t.board === activeBoard || t.boardId === allBoards.find(b => b.label === activeBoard)?.id
-  );
+  const activeCharacterId = terminalStore.spectatorFeed?.character?.id || currentCharacter?.id || '';
+  const filteredThreads = threads.filter((t) => {
+    const boardMatch = t.board === activeBoard || t.boardId === allBoards.find(b => b.label === activeBoard)?.id;
+    if (!boardMatch) return false;
+    if (onlyMyMuse) {
+      return Boolean(activeCharacterId) && t.authorId === activeCharacterId;
+    }
+    return true;
+  });
 
   const handleSendReply = () => {
     if (!replyText.trim() || !selectedThread) return;
@@ -552,7 +560,9 @@ export const ForumScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
         <Text style={styles.bbsSub}>
-          冒險者：[{currentAuthorName} (Lv.{currentCharacter?.level || 1})] | 銀幣：{currentCharacter?.silver ?? 0}
+          {isReadOnlySpectator
+            ? `[唯讀觀戰模式] 冒險者：[${currentAuthorName} (Lv.${currentCharacter?.level || 1})] | 銀幣：${currentCharacter?.silver ?? 0}`
+            : `冒險者：[${currentAuthorName} (Lv.${currentCharacter?.level || 1})] | 銀幣：${currentCharacter?.silver ?? 0}`}
         </Text>
       </View>
 
@@ -607,14 +617,16 @@ export const ForumScreen: React.FC = () => {
               >
                 <Text style={styles.artAuthor}>作者: [{selectedThread.author}] [個人資訊]</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.followInlineBtn}
-                onPress={() => handleToggleFollow(selectedThread.authorId, selectedThread.author)}
-              >
-                <Text style={styles.followInlineBtnText}>
-                  {followedAuthorIds.includes(selectedThread.authorId) ? '[已關注]' : '[+ 關注]'}
-                </Text>
-              </TouchableOpacity>
+              {!isReadOnlySpectator && (
+                <TouchableOpacity
+                  style={styles.followInlineBtn}
+                  onPress={() => handleToggleFollow(selectedThread.authorId, selectedThread.author)}
+                >
+                  <Text style={styles.followInlineBtnText}>
+                    {followedAuthorIds.includes(selectedThread.authorId) ? '[已關注]' : '[+ 關注]'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
             <Text style={styles.artBoard}>看板: [{selectedThread.board}]</Text>
             <Text style={styles.artTitle}>標題: {selectedThread.title}</Text>
@@ -625,14 +637,16 @@ export const ForumScreen: React.FC = () => {
 
           {/* Article Social Interaction Row */}
           <View style={styles.socialActionRow}>
-            <TouchableOpacity
-              style={[styles.likeBtn, likedThreadIds[selectedThread.id] && styles.likeBtnActive]}
-              onPress={() => handleToggleLikeThread(selectedThread)}
-            >
-              <Text style={styles.likeBtnText}>
-                {likedThreadIds[selectedThread.id] ? `[已讚 (${selectedThread.pushes})]` : `[點讚 (${selectedThread.pushes})]`}
-              </Text>
-            </TouchableOpacity>
+            {!isReadOnlySpectator && (
+              <TouchableOpacity
+                style={[styles.likeBtn, likedThreadIds[selectedThread.id] && styles.likeBtnActive]}
+                onPress={() => handleToggleLikeThread(selectedThread)}
+              >
+                <Text style={styles.likeBtnText}>
+                  {likedThreadIds[selectedThread.id] ? `[已讚 (${selectedThread.pushes})]` : `[點讚 (${selectedThread.pushes})]`}
+                </Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.likeBtn}
@@ -655,7 +669,7 @@ export const ForumScreen: React.FC = () => {
                 狀態：{selectedThread.isLocked ? '[已結標]' : '[競標進行中]'}
               </Text>
 
-              {!selectedThread.isLocked && selectedThread.authorId !== currentAuthorId && (
+              {!isReadOnlySpectator && !selectedThread.isLocked && selectedThread.authorId !== currentAuthorId && (
                 <View style={styles.bidInputRow}>
                   <TextInput
                     style={styles.bidInput}
@@ -671,7 +685,7 @@ export const ForumScreen: React.FC = () => {
                 </View>
               )}
 
-              {!selectedThread.isLocked && (
+              {!isReadOnlySpectator && !selectedThread.isLocked && (
                 selectedThread.authorId === currentAuthorId ||
                 ((selectedThread.authorId === 'char_foca' || selectedThread.authorId.startsWith('NP')) && selectedThread.highestBidderId === currentAuthorId)
               ) && (
@@ -700,21 +714,23 @@ export const ForumScreen: React.FC = () => {
                   </View>
                   <View style={styles.replyMetaRow}>
                     <Text style={styles.replyDateText}>{rep.date || '剛剛'}</Text>
-                    <TouchableOpacity
-                      style={styles.replyLikeBtn}
-                      onPress={() => handleToggleLikeReply(rep.id)}
-                    >
-                      <Text style={[styles.replyLikeText, likedReplyIds[rep.id] && styles.replyLikeTextActive]}>
-                        {likedReplyIds[rep.id] ? `[已讚 ${rep.likes || 0}]` : `[讚 ${rep.likes || 0}]`}
-                      </Text>
-                    </TouchableOpacity>
+                    {!isReadOnlySpectator && (
+                      <TouchableOpacity
+                        style={styles.replyLikeBtn}
+                        onPress={() => handleToggleLikeReply(rep.id)}
+                      >
+                        <Text style={[styles.replyLikeText, likedReplyIds[rep.id] && styles.replyLikeTextActive]}>
+                          {likedReplyIds[rep.id] ? `[已讚 ${rep.likes || 0}]` : `[讚 ${rep.likes || 0}]`}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
               </View>
             ))}
           </View>
 
-          {!selectedThread.isLocked && (
+          {!isReadOnlySpectator && !selectedThread.isLocked && (
             <View style={styles.replyRow}>
               <TextInput
                 style={styles.replyInput}
@@ -729,7 +745,7 @@ export const ForumScreen: React.FC = () => {
             </View>
           )}
         </ScrollView>
-      ) : isPosting ? (
+      ) : !isReadOnlySpectator && isPosting ? (
         /* Create New Post Form */
         <ScrollView style={styles.postFormBox}>
           <Text style={styles.postFormTitle}>[在 {activeBoard} 發表新文章]</Text>
@@ -780,12 +796,24 @@ export const ForumScreen: React.FC = () => {
         <View style={{ flex: 1 }}>
           <View style={styles.topControlRow}>
             <Text style={styles.threadCountText}>看板文章總數：{filteredThreads.length}</Text>
-            <TouchableOpacity
-              style={styles.newPostBtn}
-              onPress={() => setIsPosting(true)}
-            >
-              <Text style={styles.newPostBtnText}>[+ 發表新文章]</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TouchableOpacity
+                style={styles.newPostBtn}
+                onPress={() => setOnlyMyMuse((prev) => !prev)}
+              >
+                <Text style={styles.newPostBtnText}>
+                  {onlyMyMuse ? '[只看我的繆斯: 開]' : '[只看我的繆斯]'}
+                </Text>
+              </TouchableOpacity>
+              {!isReadOnlySpectator && (
+                <TouchableOpacity
+                  style={styles.newPostBtn}
+                  onPress={() => setIsPosting(true)}
+                >
+                  <Text style={styles.newPostBtnText}>[+ 發表新文章]</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
 
           <ScrollView style={styles.threadListBox}>

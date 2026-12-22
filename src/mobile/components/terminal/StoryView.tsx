@@ -27,20 +27,8 @@ export const StoryView: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (!terminalStore.authToken || terminalStore.activeTopTab !== 'story') {
-      return;
-    }
-    void terminalStore.fetchSpectatorFeed();
-    const timer = setInterval(() => {
-      if (terminalStore.authToken && terminalStore.activeTopTab === 'story') {
-        void terminalStore.fetchSpectatorFeed();
-      }
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [terminalStore.authToken, terminalStore.activeTopTab]);
-
   const feed = terminalStore.spectatorFeed;
+  const isLiveSpectator = Boolean(terminalStore.authToken);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
@@ -49,29 +37,31 @@ export const StoryView: React.FC = () => {
         loading={terminalStore.spectatorFeedLoading}
         onRefresh={() => { void terminalStore.fetchSpectatorFeed(); }}
       />
-      <View style={styles.reviewSection}>
-        {feed && feed.character && (
-          <TouchableOpacity
-            style={styles.reviewToggle}
-            onPress={() => setShowStoryReview((prev) => !prev)}
-          >
-            <Text style={styles.reviewToggleText}>
-              {showStoryReview ? '▼ [劇情回顧]' : '▶ [劇情回顧]'}
-            </Text>
-          </TouchableOpacity>
-        )}
-        {showStoryReview && (
-          <>
-            <StoryChronicleTree
-              onSelectAct={(actId) => setViewingActId(actId)}
-            />
-            <StoryDialogueCard
-              viewingActId={viewingActId}
-              onReturnCurrent={() => setViewingActId(null)}
-            />
-          </>
-        )}
-      </View>
+      {!isLiveSpectator && (
+        <View style={styles.reviewSection}>
+          {feed && feed.character && (
+            <TouchableOpacity
+              style={styles.reviewToggle}
+              onPress={() => setShowStoryReview((prev) => !prev)}
+            >
+              <Text style={styles.reviewToggleText}>
+                {showStoryReview ? '▼ [劇情回顧]' : '▶ [劇情回顧]'}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {showStoryReview && (
+            <>
+              <StoryChronicleTree
+                onSelectAct={(actId) => setViewingActId(actId)}
+              />
+              <StoryDialogueCard
+                viewingActId={viewingActId}
+                onReturnCurrent={() => setViewingActId(null)}
+              />
+            </>
+          )}
+        </View>
+      )}
     </ScrollView>
   );
 };

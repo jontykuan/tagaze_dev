@@ -38,6 +38,8 @@ import { ATTACHMENT_DEFINITIONS, getAttachment } from '../../data/attachments';
 import { placeBid, settleAuction } from '../auction/auctionOps';
 import { MASTER_TALENTS, TALENTS_BY_ID, getTalentsByRace } from '../../data/talents/masterTalents';
 import { calculateTalentCapacity, canActivateTalent, calculateLiberatedExtraSkillSlots } from '../../domain/talent/talentCapacityEngine';
+import { buildQuestProgressSummary } from '../../domain/story/questSummary';
+import { deriveCurrentStoryActId } from './spectatorFeed';
 import { calculateEffectiveCharacterStats, evaluateTalentPrerequisites, getTalentPrerequisites, getUnlockedTalentIds } from '../../domain/talent/effectiveStats';
 
 export function buildStoryGuardContext(
@@ -3502,6 +3504,31 @@ export async function executeMcpTool(
           return err('MANUAL_TOPIC_NOT_FOUND', `找不到手冊主題 "${topic}"。可用主題：${getManualTopics().map((t) => t.topic).join(', ')}。`);
         }
         return ok({ topic: entry.topic, title: entry.title, source: entry.source, body: entry.body });
+      }
+
+      case 'game_get_quest_summary': {
+        let target: StoredCharacter;
+        let owned: boolean;
+        try {
+          ({ char: target, owned } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          const code = (e as Error).message;
+          if (code === 'CHARACTER_NOT_FOUND') return err('CHARACTER_NOT_FOUND', '角色不存在。');
+          if (code === 'CHARACTER_ID_REQUIRED') return err('CHARACTER_ID_REQUIRED', '有多名配對角色，請明指 characterId。');
+          return err('NO_CHARACTER', '尚未建角。');
+        }
+        if (!owned) {
+          return err('PERMISSION_DENIED', '只能查詢自己（或自己 MUSE）的任務進度摘要。');
+        }
+        const completedActs = await store.getCompletedActs(target.id);
+        const currentStoryActId = deriveCurrentStoryActId((target as any).currentStoryActId, completedActs);
+        const chosenChoices = ((target as any).flags?.chosen_choices ?? {}) as Record<string, string>;
+        const questSummary = buildQuestProgressSummary({
+          completedActs,
+          currentStoryActId,
+          chosenChoices
+        });
+        return ok({ success: true, questSummary });
       }
 
       default:

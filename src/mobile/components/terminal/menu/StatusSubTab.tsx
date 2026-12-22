@@ -22,6 +22,8 @@ const STAT_LABELS: Record<AttributeKey, string> = {
 export const StatusSubTab: React.FC = () => {
   const char = terminalStore.character;
   const staged = terminalStore.stagedStats;
+  const isReadOnly = terminalStore.isReadOnlySpectator;
+  const talents = terminalStore.spectatorFeed?.characterSnapshot?.talents ?? null;
 
   const virtualAttributes = { ...char.attributes };
   let totalStagedCost = 0;
@@ -84,20 +86,22 @@ export const StatusSubTab: React.FC = () => {
                   <Text style={styles.statStagedText}> +{stagedPts}</Text>
                 ) : null}
               </Text>
-              <TouchableOpacity
-                disabled={!canAfford}
-                style={[styles.upgradeBtn, !canAfford && styles.upgradeBtnDisabled]}
-                onPress={() => terminalStore.stageStatPoint(key as any)}
-              >
-                <Text style={[styles.upgradeBtnText, !canAfford && styles.upgradeBtnTextDisabled]}>
-                  [+({nextCost})]
-                </Text>
-              </TouchableOpacity>
+              {!isReadOnly && (
+                <TouchableOpacity
+                  disabled={!canAfford}
+                  style={[styles.upgradeBtn, !canAfford && styles.upgradeBtnDisabled]}
+                  onPress={() => terminalStore.stageStatPoint(key as any)}
+                >
+                  <Text style={[styles.upgradeBtnText, !canAfford && styles.upgradeBtnTextDisabled]}>
+                    [+({nextCost})]
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           );
         })}
 
-        {stagedPointsCount > 0 && (
+        {!isReadOnly && stagedPointsCount > 0 && (
           <View style={styles.confirmBox}>
             <Text style={styles.confirmHint}>
               待確認加點：+{stagedPointsCount} 點 | 總消耗：{totalStagedCost} EXP
@@ -119,6 +123,20 @@ export const StatusSubTab: React.FC = () => {
           </View>
         )}
       </View>
+
+      {talents && (
+        <View style={styles.panelBox}>
+          <Text style={styles.sectionHeader}>[種族天賦與技能槽]</Text>
+          <Text style={styles.line}>
+            {`天賦容量：${talents.capacityUsed}/${talents.capacityMax} | 技能槽上限：${talents.maxSkillSlots}`}
+          </Text>
+          <Text style={styles.line}>
+            {talents.unlocked.length > 0
+              ? `已解放天賦：${talents.unlocked.map((t) => t.name).join('、')}`
+              : '已解放天賦：（無）'}
+          </Text>
+        </View>
+      )}
     </View>
   );
 };

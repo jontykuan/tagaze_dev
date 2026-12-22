@@ -2,15 +2,33 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../../theme/terminal';
 import { terminalStore } from '../../../store/terminalStore';
-import { SEEDED_ITEMS, findMasterItem } from '../../../../server/db/gameData';
+import { SEEDED_ITEMS, findMasterItem } from '../../../../data/items';
+
+function resolvePouchItemName(itemId: string | undefined): string {
+  if (!itemId) return '空';
+  const def = SEEDED_ITEMS.find((i) => i.id === itemId);
+  return def ? def.name : itemId;
+}
 
 export const InventorySubTab: React.FC = () => {
   const inventory = terminalStore.inventory;
+  const isReadOnly = terminalStore.isReadOnlySpectator;
+  const pouchItems = terminalStore.spectatorFeed?.characterSnapshot?.pouchItems ?? [];
+  const showPouchStrip = Boolean(terminalStore.spectatorFeed?.characterSnapshot) || pouchItems.length > 0;
   const [selectedItemForAction, setSelectedItemForAction] = useState<any | null>(null);
 
   return (
     <View style={styles.panelBox}>
       <Text style={styles.sectionHeader}>=== 道具 ===</Text>
+
+      {showPouchStrip && (
+        <View style={styles.pouchStrip}>
+          <Text style={styles.pouchLabel}>{`[隨身欄 ${pouchItems.length}/2]`}</Text>
+          <Text style={styles.pouchSlotsText}>
+            {`槽1：[${resolvePouchItemName(pouchItems[0])}]  |  槽2：[${resolvePouchItemName(pouchItems[1])}]`}
+          </Text>
+        </View>
+      )}
 
       {inventory.length === 0 ? (
         <Text style={styles.emptyNoticeText}>目前背包內空無一物。</Text>
@@ -61,7 +79,7 @@ export const InventorySubTab: React.FC = () => {
                 <Text style={styles.lineDim}>說明：{itemDef.description}</Text>
 
                 <View style={styles.modalActionCol}>
-                  {isEquippable && (
+                  {!isReadOnly && isEquippable && (
                     <TouchableOpacity
                       style={styles.modalActionBtn}
                       onPress={() => {
@@ -75,7 +93,7 @@ export const InventorySubTab: React.FC = () => {
                     </TouchableOpacity>
                   )}
 
-                  {itemDef.itemType === 'CONSUMABLE' && (
+                  {!isReadOnly && itemDef.itemType === 'CONSUMABLE' && (
                     <TouchableOpacity
                       style={styles.modalActionBtn}
                       onPress={() => {
@@ -122,6 +140,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: TERMINAL_COLORS.textDim,
     marginBottom: 8,
+  },
+  pouchStrip: {
+    borderWidth: 1,
+    borderColor: TERMINAL_COLORS.borderPrimary,
+    backgroundColor: TERMINAL_COLORS.bgTertiary,
+    padding: 6,
+    marginBottom: 8,
+  },
+  pouchLabel: {
+    fontFamily: TERMINAL_TYPOGRAPHY.fontMonoBold,
+    fontSize: 11,
+    color: TERMINAL_COLORS.accent,
+    marginBottom: 2,
+  },
+  pouchSlotsText: {
+    fontFamily: TERMINAL_TYPOGRAPHY.fontMono,
+    fontSize: 11,
+    color: TERMINAL_COLORS.textPrimary,
   },
   emptyNoticeText: {
     fontFamily: TERMINAL_TYPOGRAPHY.fontMono,

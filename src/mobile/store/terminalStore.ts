@@ -87,12 +87,45 @@ export interface SpectatorActivityItem {
   isError: boolean;
 }
 
+import type { QuestProgressSummary } from '../../domain/story/questSummary';
+
+export interface SpectatorTalentSummary {
+  unlocked: Array<{ id: string; name: string }>;
+  capacityUsed: number;
+  capacityMax: number;
+  maxSkillSlots: number;
+}
+
+export interface SpectatorCharacterSnapshot {
+  attributes: Record<string, number>;
+  equippedItems: any[];
+  gearAttachments: Record<string, string>;
+  pouchItems: string[];
+  inventory: any[];
+  learnedSkills: string[];
+  equippedSkills: any[];
+  talents: SpectatorTalentSummary;
+}
+
+export interface SpectatorLastMissionReport {
+  missionId: string;
+  destination: string;
+  status: string;
+  createdAt: string;
+  settlementMetrics?: { summaryNote?: string; [key: string]: unknown };
+  rewardsSummary?: unknown[];
+  settlementLines: string[];
+}
+
 export interface SpectatorFeedSnapshot {
   character: SpectatorCharacterSummary | null;
   activeParty: SpectatorPartySummary | null;
   activeMission: SpectatorMissionSummary | null;
   museNotes: string;
   recentActivity: SpectatorActivityItem[];
+  questSummary?: QuestProgressSummary | null;
+  characterSnapshot?: SpectatorCharacterSnapshot | null;
+  lastMissionReport?: SpectatorLastMissionReport | null;
 }
 
 export interface CharacterSlotData {
@@ -132,6 +165,9 @@ class TerminalStore {
   public appScreen: 'title' | 'character_select' | 'game' = 'title';
   public currentUser: { id: string; email: string } | null = null;
   public authToken: string = '';
+  get isReadOnlySpectator(): boolean {
+    return Boolean(this.authToken);
+  }
   public spectatorFeed: SpectatorFeedSnapshot | null = null;
   public spectatorFeedLoading: boolean = false;
   public currentRegion: string = DEFAULT_REGION_NAME;
@@ -546,18 +582,54 @@ class TerminalStore {
         activeParty: data.activeParty ?? null,
         activeMission: data.activeMission ?? null,
         museNotes: typeof data.museNotes === 'string' ? data.museNotes : '',
-        recentActivity: Array.isArray(data.recentActivity) ? data.recentActivity : []
+        recentActivity: Array.isArray(data.recentActivity) ? data.recentActivity : [],
+        questSummary: data.questSummary ?? null,
+        characterSnapshot: data.characterSnapshot ?? null,
+        lastMissionReport: data.lastMissionReport ?? null
       };
       this.spectatorFeed = snapshot;
-      if (snapshot.character?.currentStoryActId) {
-        this.currentStoryActId = snapshot.character.currentStoryActId;
-      }
+      this.hydrateFromSpectatorSnapshot(snapshot);
       return snapshot;
     } catch {
       return null;
     } finally {
       this.spectatorFeedLoading = false;
       this.notify();
+    }
+  }
+
+  private hydrateFromSpectatorSnapshot(snapshot: SpectatorFeedSnapshot): void {
+    const ch = snapshot.character;
+    if (ch) {
+      if (ch.currentStoryActId) this.currentStoryActId = ch.currentStoryActId;
+      if (ch.currentRegion) this.currentRegion = ch.currentRegion;
+      const cur = this._charSlice.character;
+      cur.id = ch.id;
+      cur.name = ch.name;
+      cur.level = ch.level;
+      cur.exp = ch.exp;
+      cur.silver = ch.silver;
+      cur.reputation = ch.reputation;
+    }
+    const snap = snapshot.characterSnapshot;
+    if (snap) {
+      if (snap.attributes) {
+        this._charSlice.character.attributes = {
+          ...this._charSlice.character.attributes,
+          ...(snap.attributes as any)
+        };
+      }
+      if (Array.isArray(snap.inventory)) {
+        const equippedIds = new Set(
+          (Array.isArray(snap.equippedItems) ? snap.equippedItems : []).map((it: any) => it?.id ?? it?.itemId)
+        );
+        this._invSlice.inventory = snap.inventory.map((it: any) => ({
+          ...it,
+          isEquipped: Boolean(it?.isEquipped || equippedIds.has(it?.id ?? it?.itemId))
+        })) as InventoryItem[];
+      }
+      if (Array.isArray(snap.learnedSkills)) this._charSlice.learnedSkills = snap.learnedSkills;
+      if (Array.isArray(snap.equippedSkills)) this._charSlice.equippedSkills = snap.equippedSkills as EquippedSkill[];
     }
   }
 

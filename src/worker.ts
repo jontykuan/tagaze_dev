@@ -1018,7 +1018,10 @@ async function routeCharacter(
           activeParty: null,
           activeMission: null,
           museNotes: '',
-          recentActivity: []
+          recentActivity: [],
+          questSummary: null,
+          characterSnapshot: null,
+          lastMissionReport: null
         },
         200,
         extraHeaders
