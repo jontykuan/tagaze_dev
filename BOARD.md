@@ -1069,3 +1069,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測分頁/學技/結算裝備/崗位適性/觀戰 feed。詳細：荷姆本機 cover18-summary.md、cover18-player-1~6.md。
 結果：分頁翻完 46 支、結算裝備保留、in_mission 換裝擋下、leaderName 申請入隊、觀戰 feed 401/403/200 與獨白呈現皆實測有回傳。
 問題：PT-346（中）學技/選邊被擋無 nodes、無 CHOICE_REQUIRED；PT-347~353 低。
+
+### Ticket35-37 主人瀏覽體驗複測紀錄（2026-12-22，荷姆協調者＋3 玩家，main `779300f`，主人 UI＋截圖）
+
+經過：照 owner-ui-test-plan 四區驗證。詳細：荷姆本機 cover19-summary.md、cover19-player-1~3.md、cover19-*.png。
+結果：PT-346 未重現（affordances choices+skillInfo、被擋 nodes+choiceRequired）；觀戰呈現與 MCP 對帳一致。
+問題：PT-354（高）觀戰非唯讀，save-character 舊快照整包覆寫回滾裝備/銀幣/notes；PT-355（高）主人可重領信件附件；PT-356（高）/api/characters/user/:userId 未登入可讀他人角色；PT-357（高）主人版論壇不可達；PT-358~360 中；PT-361~365 低。
