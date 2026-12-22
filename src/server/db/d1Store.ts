@@ -1166,6 +1166,24 @@ export class D1Store {
     return { id, characterId, mailId, isRead: false, isClaimed: false, claimedAt: null };
   }
 
+  public async markUserMailRead(characterId: string, mailId: string): Promise<void> {
+    const existing = await this.db
+      .prepare('SELECT * FROM "UserMail" WHERE "characterId" = ? AND "mailId" = ?')
+      .bind(characterId, mailId)
+      .first<UserMailRowDb>();
+    if (!existing) {
+      await this.db
+        .prepare(`INSERT INTO "UserMail" ("id", "characterId", "mailId", "isRead", "isClaimed", "claimedAt") VALUES (?, ?, ?, 1, 0, NULL)`)
+        .bind(`umail_${mailId}_${Date.now()}`, characterId, mailId)
+        .run();
+      return;
+    }
+    await this.db
+      .prepare('UPDATE "UserMail" SET "isRead" = 1 WHERE "characterId" = ? AND "mailId" = ?')
+      .bind(characterId, mailId)
+      .run();
+  }
+
   public async markUserMailClaimed(characterId: string, mailId: string): Promise<void> {
     // [STEP5] 預設信（ML00001）首次領取時尚無 UserMail 列（GET 時現場合成），
     // 純 UPDATE 會命中 0 列、領取狀態沒存住，重複領取仍會成功；故 upsert。

@@ -2,7 +2,8 @@ import { isToolAllowedForRole } from './toolRegistry';
 import { OWNER_FORBIDDEN_WRITE_TOOLS } from './types';
 import type { McpCaller } from './types';
 import type { D1Store } from '../db/d1Store';
-import type { StoredCharacter } from '../db/fileDb';
+import type { StoredCharacter, StoredMail } from '../db/fileDb';
+import { findMasterMail } from '../../data/mails';
 import { verifyPassword, generateAuthToken } from '../utils/cryptoAuth';
 import { calculateDerivedStats, getMaxSkillSlots, RACE_PROFILES } from '../../domain/character/character';
 import type { RaceType, Gender, BackgroundType } from '../../domain/character/types';
@@ -41,6 +42,91 @@ import { calculateTalentCapacity, canActivateTalent, calculateLiberatedExtraSkil
 import { buildQuestProgressSummary } from '../../domain/story/questSummary';
 import { deriveCurrentStoryActId } from './spectatorFeed';
 import { calculateEffectiveCharacterStats, evaluateTalentPrerequisites, getTalentPrerequisites, getUnlockedTalentIds } from '../../domain/talent/effectiveStats';
+
+interface UnifiedMcpMail {
+  source: 'user' | 'stored';
+  id: string;
+  mailId: string;
+  title: string;
+  content: string;
+  isRead: boolean;
+  isClaimed: boolean;
+  rewardSilver: number;
+  rewardItemId: string | null;
+  rewardItemQty: number;
+  rewardItemIds: string[];
+  createdAt: string | null;
+  storedRef?: StoredMail;
+}
+
+async function loadUnifiedCharacterMails(store: D1Store, characterId: string): Promise<UnifiedMcpMail[]> {
+  const userMails = await store.getUserMails(characterId);
+  const storedMails = await store.getMailsForCharacter(characterId);
+  const unified: UnifiedMcpMail[] = [];
+
+  for (const fm of storedMails) {
+    unified.push({
+      source: 'stored',
+      id: fm.id,
+      mailId: fm.id,
+      title: fm.title,
+      content: fm.content,
+      isRead: fm.isRead,
+      isClaimed: fm.isClaimed,
+      rewardSilver: fm.rewardSilver ?? 0,
+      rewardItemId: fm.rewardItemId ?? null,
+      rewardItemQty: fm.rewardItemQty ?? (fm.rewardItemId ? 1 : 0),
+      rewardItemIds: fm.rewardItemId ? [fm.rewardItemId] : [],
+      createdAt: fm.createdAt ?? null,
+      storedRef: fm
+    });
+  }
+
+  const ml00001 = findMasterMail('ML00001');
+  if (ml00001 && !userMails.some((u) => u.mailId === 'ML00001')) {
+    const items = ml00001.rewardItemIds ?? [];
+    unified.push({
+      source: 'user',
+      id: `umail_01_${characterId}`,
+      mailId: 'ML00001',
+      title: ml00001.title,
+      content: ml00001.content,
+      isRead: false,
+      isClaimed: false,
+      rewardSilver: ml00001.rewardSilver ?? 0,
+      rewardItemId: items[0] ?? null,
+      rewardItemQty: items.length > 0 ? 1 : 0,
+      rewardItemIds: items,
+      createdAt: null
+    });
+  }
+
+  for (const um of userMails) {
+    const def = findMasterMail(um.mailId);
+    if (!def) continue;
+    // Skip duplicate StoredMail legacy copy if both exist for ML00003
+    if (um.mailId === 'ML00003' && storedMails.some((s) => s.id === `mail_ML00003_${characterId}`)) {
+      continue;
+    }
+    const items = def.rewardItemIds ?? [];
+    unified.push({
+      source: 'user',
+      id: um.id,
+      mailId: um.mailId,
+      title: def.title,
+      content: def.content,
+      isRead: um.isRead,
+      isClaimed: um.isClaimed,
+      rewardSilver: def.rewardSilver ?? 0,
+      rewardItemId: items[0] ?? null,
+      rewardItemQty: items.length > 0 ? 1 : 0,
+      rewardItemIds: items,
+      createdAt: um.claimedAt ?? null
+    });
+  }
+
+  return unified;
+}
 
 export function buildStoryGuardContext(
   target: StoredCharacter,
@@ -1793,19 +1879,6 @@ export async function executeMcpTool(
         }
         if (actId === 'act_10000_05') {
           await store.sendMailToCharacter(target.id, 'ML00003');
-          const existingMails = await store.getMailsForCharacter(target.id);
-          if (!existingMails.some((m) => m.id === `mail_ML00003_${target.id}` || m.title === '[公會] 祝賀回歸')) {
-            await store.sendMail({
-              id: `mail_ML00003_${target.id}`,
-              characterId: target.id,
-              title: '[公會] 祝賀回歸',
-              content: '祝武運昌隆。恭喜完成新手序章，附上公會祝賀補助金 500 銀幣。',
-              rewardSilver: 500,
-              isRead: false,
-              isClaimed: false,
-              createdAt: new Date().toISOString()
-            });
-          }
         }
         if (actId === 'act_10030_03a') {
           const flagsObj = ((target as any).flags ??= {}) as Record<string, unknown>;
@@ -2098,7 +2171,7 @@ export async function executeMcpTool(
           ircLines,
           actionList: dynamicActions
         });
-        const mailsForLook = await store.getMailsForCharacter(target.id);
+        const mailsForLook = await loadUnifiedCharacterMails(store, target.id);
         const unreadMailCount = mailsForLook.filter((m) => !m.isRead).length;
         if (a.talentOffset !== undefined && (typeof a.talentOffset !== 'number' || !Number.isInteger(a.talentOffset) || a.talentOffset < 0)) {
           return err('INVALID_ARGS', 'talentOffset 必須為非負整數。');
@@ -3253,7 +3326,7 @@ export async function executeMcpTool(
           return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
         }
         if (!owned) return err('PERMISSION_DENIED', '只能讀取自己（或自己 MUSE）的信箱。');
-        const mails = await store.getMailsForCharacter(target.id);
+        const mails = await loadUnifiedCharacterMails(store, target.id);
         const mailId = a.mailId as string | undefined;
         if (!mailId) {
           return ok({
@@ -3261,23 +3334,45 @@ export async function executeMcpTool(
             unreadCount: mails.filter((m) => !m.isRead).length,
             mails: mails.slice(0, 30).map((m) => ({
               id: m.id,
+              mailId: m.mailId,
               title: m.title,
               isRead: m.isRead,
               isClaimed: m.isClaimed,
-              rewardSilver: m.rewardSilver ?? 0,
-              rewardItemId: m.rewardItemId ?? null,
-              rewardItemQty: m.rewardItemQty ?? 0,
+              rewardSilver: m.rewardSilver,
+              rewardItemId: m.rewardItemId,
+              rewardItemQty: m.rewardItemQty,
+              rewardItemIds: m.rewardItemIds,
               createdAt: m.createdAt
             }))
           });
         }
-        const found = mails.find((m) => m.id === mailId);
+        const found = mails.find((m) => m.id === mailId || m.mailId === mailId);
         if (!found) return err('MAIL_NOT_FOUND', `找不到信件 "${mailId}"。`);
         if (caller.role === 'muse' && !found.isRead) {
           found.isRead = true;
-          await store.updateMail(found);
+          if (found.source === 'stored' && found.storedRef) {
+            found.storedRef.isRead = true;
+            await store.updateMail(found.storedRef);
+          } else {
+            await store.markUserMailRead(target.id, found.mailId);
+          }
         }
-        return ok({ success: true, mail: found });
+        return ok({
+          success: true,
+          mail: {
+            id: found.id,
+            mailId: found.mailId,
+            title: found.title,
+            content: found.content,
+            isRead: found.isRead,
+            isClaimed: found.isClaimed,
+            rewardSilver: found.rewardSilver,
+            rewardItemId: found.rewardItemId,
+            rewardItemQty: found.rewardItemQty,
+            rewardItemIds: found.rewardItemIds,
+            createdAt: found.createdAt
+          }
+        });
       }
 
       case 'game_claim_mail': {
@@ -3294,29 +3389,46 @@ export async function executeMcpTool(
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能領取自己角色的信件附件。');
         }
-        const mails = await store.getMailsForCharacter(target.id);
-        const mail = mails.find((m) => m.id === mailId);
+        const mails = await loadUnifiedCharacterMails(store, target.id);
+        const mail = mails.find((m) => m.id === mailId || m.mailId === mailId);
         if (!mail) return err('MAIL_NOT_FOUND', `找不到信件 "${mailId}"。`);
         if (mail.isClaimed) return err('MAIL_ALREADY_CLAIMED', '此信件附件已領取過。');
         const silver = mail.rewardSilver ?? 0;
-        const itemId = mail.rewardItemId;
-        const itemQty = mail.rewardItemQty ?? (itemId ? 1 : 0);
         if (silver > 0) target.silver = (target.silver ?? 0) + silver;
-        if (itemId && itemQty > 0) {
-          const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
-          const existing = inv.find((e) => e.itemId === itemId);
-          if (existing) existing.quantity = (existing.quantity ?? 1) + itemQty;
-          else inv.push({ itemId, quantity: itemQty });
-          target.inventory = inv;
+        const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
+        if (mail.source === 'stored') {
+          const itemId = mail.rewardItemId;
+          const itemQty = mail.rewardItemQty ?? (itemId ? 1 : 0);
+          if (itemId && itemQty > 0) {
+            const existing = inv.find((e) => e.itemId === itemId);
+            if (existing) existing.quantity = (existing.quantity ?? 1) + itemQty;
+            else inv.push({ itemId, quantity: itemQty });
+          }
+        } else {
+          for (const itemId of mail.rewardItemIds) {
+            const existing = inv.find((e) => e.itemId === itemId);
+            if (existing) existing.quantity = (existing.quantity ?? 1) + 1;
+            else inv.push({ itemId, quantity: 1 });
+          }
         }
-        mail.isRead = true;
-        mail.isClaimed = true;
+        target.inventory = inv;
         await store.saveCharacter(target);
-        await store.updateMail(mail);
+        if (mail.source === 'stored' && mail.storedRef) {
+          mail.storedRef.isRead = true;
+          mail.storedRef.isClaimed = true;
+          await store.updateMail(mail.storedRef);
+        } else {
+          await store.markUserMailClaimed(target.id, mail.mailId);
+        }
         return ok({
           success: true,
-          mailId,
-          claimed: { silver, itemId: itemId ?? null, itemQty },
+          mailId: mail.id,
+          claimed: {
+            silver,
+            itemId: mail.rewardItemId,
+            itemQty: mail.rewardItemQty,
+            itemIds: mail.rewardItemIds
+          },
           silver: target.silver
         });
       }

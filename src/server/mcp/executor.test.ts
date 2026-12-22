@@ -1707,7 +1707,9 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
       createdAt: new Date().toISOString()
     });
     const mailList = await executeMcpTool('game_read_mail', {}, alice, deps);
-    expect(parseResult(mailList).mails.length).toBe(1);
+    const mailEntries = parseResult(mailList).mails as Array<{ id: string; mailId?: string }>;
+    expect(mailEntries.some((m) => m.id === 'mail_t22_1')).toBe(true);
+    expect(mailEntries.some((m) => m.mailId === 'ML00001')).toBe(true);
     const claim1 = await executeMcpTool('game_claim_mail', { mailId: 'mail_t22_1' }, alice, deps);
     expect(claim1.isError).toBe(false);
     const claim2 = await executeMcpTool('game_claim_mail', { mailId: 'mail_t22_1' }, alice, deps);

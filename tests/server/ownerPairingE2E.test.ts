@@ -293,4 +293,42 @@ describe('Owner-Muse Pairing E2E & PT-20 GM Allowlist', () => {
     expect(report.settlementLines.some((l: string) => l.includes('[結算評級]'))).toBe(true);
     expect(report.settlementLines.some((l: string) => l.includes('[結算]'))).toBe(true);
   });
+
+  it('PT-367: unifies UI (UserMail/ML00001) and MCP game_read_mail/game_claim_mail with shared claim state', async () => {
+    const db = createTestD1();
+    const env = makeEnv(db);
+
+    const reg = await apiPost(env, '/api/auth/register', { email: 'pt367@example.com', password: 'password123' });
+    const ownerToken = reg.body.token as string;
+    await apiPost(env, '/api/auth/muse-token/apply', { token: KEY_WILD }, ownerToken);
+    const created = await mcpCall(env, 'game_create_character', { playerName: '信箱統一者', race: 'human', gender: 'female' }, KEY_WILD);
+    expect(created.isError).toBe(false);
+    const charId = created.parsed.character.id as string;
+
+    // 1. Both UI REST (/api/game/mails/:characterId) and MCP (game_read_mail) see ML00001 starter guild mail
+    const uiBefore = await apiGet(env, `/api/game/mails/${charId}`, ownerToken);
+    expect(uiBefore.status).toBe(200);
+    const uiBeforeMails = Array.isArray(uiBefore.body) ? uiBefore.body : (uiBefore.body.mails ?? []);
+    expect(uiBeforeMails.some((m: any) => m.mailId === 'ML00001' && m.isClaimed === false)).toBe(true);
+
+    const mcpList = await mcpCall(env, 'game_read_mail', {}, KEY_WILD);
+    expect(mcpList.isError).toBe(false);
+    expect(mcpList.parsed.mails.some((m: any) => m.mailId === 'ML00001' && m.isClaimed === false)).toBe(true);
+    expect(mcpList.parsed.unreadCount).toBeGreaterThanOrEqual(1);
+
+    // 2. Claiming ML00001 via MCP updates silver and marks UserMail claimed across both MCP & UI
+    const claim1 = await mcpCall(env, 'game_claim_mail', { mailId: 'ML00001' }, KEY_WILD);
+    expect(claim1.isError).toBe(false);
+    expect(claim1.parsed.success).toBe(true);
+
+    const claim2 = await mcpCall(env, 'game_claim_mail', { mailId: 'ML00001' }, KEY_WILD);
+    expect(claim2.isError).toBe(true);
+    expect(claim2.parsed.error).toBe('MAIL_ALREADY_CLAIMED');
+
+    const uiAfter = await apiGet(env, `/api/game/mails/${charId}`, ownerToken);
+    expect(uiAfter.status).toBe(200);
+    const uiAfterMails = Array.isArray(uiAfter.body) ? uiAfter.body : (uiAfter.body.mails ?? []);
+    const uiMail = uiAfterMails.find((m: any) => m.mailId === 'ML00001');
+    expect(uiMail?.isClaimed).toBe(true);
+  });
 });
