@@ -626,8 +626,17 @@ export async function executeMcpTool(
             if (cnt >= maxPerPrefix) continue;
             prefixCounts.set(prefix, cnt + 1);
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
+            const chosenMapForAff = ((char as any).flags?.chosen_choices ?? {}) as Record<string, string>;
+            const rawAffChoices = !chosenMapForAff[act.id] ? enrichStoryChoices(act.nodes) : [];
+            const canExposeChoices = v.allowed || (v.blockedBy?.code !== 'CHAPTER_LOCKED' && v.blockedBy?.code !== 'PREREQ_ACT_REQUIRED');
+            const affChoices = canExposeChoices && rawAffChoices.length > 0 ? rawAffChoices : undefined;
             if (v.allowed) {
-              availableActions.push({ action: 'advance_story', target: act.id, label: act.title });
+              availableActions.push({
+                action: 'advance_story',
+                target: act.id,
+                label: act.title,
+                ...(affChoices ? { choices: affChoices } : {})
+              });
             } else {
               if (isMain && blockedMainCount >= 2) continue;
               if (!isMain && blockedSideCount >= 2) continue;
@@ -637,6 +646,7 @@ export async function executeMcpTool(
                 action: 'advance_story',
                 target: act.id,
                 label: act.title,
+                ...(affChoices ? { choices: affChoices } : {}),
                 blockedBy: { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) }
               });
             }
@@ -1714,10 +1724,14 @@ export async function executeMcpTool(
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
+            const isChapterLocked = blockedBy.code === 'CHAPTER_LOCKED' || blockedBy.code === 'PREREQ_ACT_REQUIRED';
+            const hasPendingChoice = !alreadyChosen && actChoices.some((c) => Boolean(c.actionValue));
             return err(blockedBy.code, blockedBy.reason, {
               blockedBy,
-              choices: actChoices,
-              ...(actChoices.length > 0
+              ...(!isChapterLocked ? { nodes: resolveStoryNodes(act.nodes) } : {}),
+              ...(!isChapterLocked ? { choices: actChoices } : {}),
+              ...(!isChapterLocked && hasPendingChoice ? { choiceRequired: true } : {}),
+              ...(!isChapterLocked && actChoices.length > 0
                 ? { suggestedCall: { tool: 'game_advance_story', args: { actId, actionValue: actChoices[0].actionValue } } }
                 : {})
             });

@@ -168,4 +168,29 @@ describe('Ticket 30: MCP Affordances Pagination, Story Choice Context & Suggeste
       expect(v.blockedBy.suggestedCall).toEqual({ tool: 'game_leave_party', args: {} });
     }
   });
+
+  it('PT-346: exposes choices+skillInfo in affordances and includes nodes+choices+choiceRequired when act is blocked by in-act lock', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('前置檢視者');
+    await store.markActCompleted(charId, 'act_10000_01');
+    await store.markActCompleted(charId, 'act_10000_02');
+    await store.markActCompleted(charId, 'act_10000_03');
+
+    const affRes = await executeMcpTool('game_get_affordances', {}, museCaller, deps);
+    const aff = parseResult(affRes);
+    const act04Entry = [...(aff.availableActions ?? []), ...(aff.blockedActions ?? [])].find(
+      (x: any) => x.target === 'act_10000_04'
+    );
+    expect(act04Entry).toBeDefined();
+    expect(Array.isArray(act04Entry.choices)).toBe(true);
+    expect(act04Entry.choices.some((c: any) => c.skillInfo?.id === 'SK10101' && c.skillInfo?.description?.length > 0)).toBe(true);
+
+    const advRes = await executeMcpTool('game_advance_story', { actId: 'act_10000_04' }, museCaller, deps);
+    expect(advRes.isError).toBe(true);
+    const adv = parseResult(advRes);
+    expect(Array.isArray(adv.nodes)).toBe(true);
+    expect(adv.nodes.length).toBeGreaterThan(0);
+    expect(Array.isArray(adv.choices)).toBe(true);
+    expect(adv.choices[0].skillInfo?.id).toBe('SK10101');
+    expect(adv.choiceRequired).toBe(true);
+  });
 });
