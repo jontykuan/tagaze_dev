@@ -576,7 +576,7 @@ export const ForumScreen: React.FC = () => {
         </View>
         <Text style={styles.bbsSub}>
           {isReadOnlySpectator
-            ? `[唯讀觀戰模式] 冒險者：[${currentAuthorName} (Lv.${currentCharacter?.level || 1})] | 銀幣：${currentCharacter?.silver ?? 0}`
+            ? `冒險者：[${currentAuthorName} (Lv.${currentCharacter?.level || 1})] | 銀幣：${currentCharacter?.silver ?? 0}`
             : `冒險者：[${currentAuthorName} (Lv.${currentCharacter?.level || 1})] | 銀幣：${currentCharacter?.silver ?? 0}`}
         </Text>
       </View>

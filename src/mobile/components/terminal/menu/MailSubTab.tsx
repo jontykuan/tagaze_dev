@@ -64,7 +64,8 @@ export const MailSubTab: React.FC = () => {
                   <Text style={styles.senderText}>[{m.mail.sender}]</Text>
                   <Text style={styles.mailTitle}>{subjectText}</Text>
                   {isSystem && <Text style={styles.unreadBadge}>[系統保存]</Text>}
-                  {!m.isRead && <Text style={styles.unreadBadge}>[NEW]</Text>}
+                  {!m.isRead && !isClaimed && <Text style={styles.unreadBadge}>[NEW]</Text>}
+                  {isClaimed && <Text style={styles.claimBtnTextDisabled}>[已領]</Text>}
                 </View>
               </TouchableOpacity>
 
@@ -90,9 +91,9 @@ export const MailSubTab: React.FC = () => {
                       )}
 
                       {isReadOnly ? (
-                        <Text style={styles.claimBtnTextDisabled}>
-                          [唯讀觀戰模式 — 附件由 MUSE 自主領取]
-                        </Text>
+                        isClaimed ? (
+                          <Text style={styles.claimBtnTextDisabled}>[附件已領取]</Text>
+                        ) : null
                       ) : (
                         <TouchableOpacity
                           style={[styles.claimBtn, isClaimed && styles.claimBtnDisabled]}

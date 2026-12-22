@@ -1162,7 +1162,26 @@ class TerminalStore {
 
   // --- Mail Helpers ---
   public async getMailsForCurrentCharacter(): Promise<UserMailRecord[]> {
-    return gameDataRepo.getMailsForCharacter(this.character.id || 'hero');
+    const charId = this.character.id;
+    if (this.authToken && charId) {
+      try {
+        const baseUrl =
+          typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
+            ? 'http://localhost:3000'
+            : '';
+        const res = await fetch(`${baseUrl}/api/game/mails/${encodeURIComponent(charId)}`, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${this.authToken}` }
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { mails?: UserMailRecord[] } | UserMailRecord[];
+          return Array.isArray(data) ? data : (Array.isArray(data?.mails) ? data.mails : []);
+        }
+      } catch {
+        // Fallback to local repo when offline
+      }
+    }
+    return gameDataRepo.getMailsForCharacter(charId || 'hero');
   }
   public async claimMailReward(mailId: string) {
     if (this.isReadOnlySpectator) {
@@ -1170,7 +1189,7 @@ class TerminalStore {
         success: false,
         rewardSilver: 0,
         items: [] as string[],
-        message: '[唯讀觀戰模式] 主人無法領取信件附件。'
+        message: '目前無法領取信件附件。'
       };
     }
     const res = await gameDataRepo.claimMailReward(this.character.id || 'hero', mailId);

@@ -49,7 +49,7 @@ export const SpectatorLiveFeed: React.FC<SpectatorLiveFeedProps> = ({
       <View style={styles.statusCard}>
         <View style={styles.headerRow}>
           <Text style={styles.titleText}>
-            {`[即時觀戰] ${ch.name} | Lv.${ch.level} | 銀幣 ${ch.silver}`}
+            {`${ch.name} | Lv.${ch.level} | 銀幣 ${ch.silver}`}
           </Text>
           {onRefresh && (
             <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh}>

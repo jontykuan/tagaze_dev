@@ -47,7 +47,7 @@ export const PartyView: React.FC<any> = () => {
     return (
       <ScrollView style={styles.container}>
         <View style={styles.readOnlyCard}>
-          <Text style={styles.readOnlyHeader}>[隊伍觀戰 — 唯讀模式]</Text>
+          <Text style={styles.readOnlyHeader}>[隊伍現況]</Text>
           {mission ? (
             <Text style={styles.readOnlyText}>
               {`委託進行中：${mission.destination} | Tick ${mission.currentTick}/${mission.maxTicks}`}
@@ -57,7 +57,7 @@ export const PartyView: React.FC<any> = () => {
               {`隊伍目標：${party.destination} | 人數：${party.memberCount}/${party.maxMembers} | 崗位：${party.role}`}
             </Text>
           ) : (
-            <Text style={styles.readOnlyText}>目前尚未加入任何隊伍，組隊與出發由 MUSE 自主執行。</Text>
+            <Text style={styles.readOnlyText}>目前尚未加入任何隊伍。</Text>
           )}
         </View>
       </ScrollView>

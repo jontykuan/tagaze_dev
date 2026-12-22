@@ -121,7 +121,7 @@ export const IrcChatPane: React.FC<IrcChatPaneProps> = ({ readOnly }) => {
       {/* Input Box */}
       <View style={styles.inputRow}>
         {isReadOnly ? (
-          <Text style={styles.readOnlyNotice}>[唯讀觀戰模式 — 角色由 MUSE 自主發言]</Text>
+          <Text style={styles.readOnlyNotice}>[酒館頻道紀錄]</Text>
         ) : (
           <>
             <Text style={styles.promptSymbol}>&gt;</Text>

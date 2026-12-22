@@ -38,7 +38,7 @@ export const RegionModal: React.FC<Partial<RegionModalProps>> = ({
 
         <Text style={styles.descText}>
           {isReadOnly
-            ? '[唯讀觀戰模式] 目前城鎮與大陸據點一覽（移動由 MUSE 執行）：'
+            ? '大陸據點一覽：'
             : '選擇目標目的地。傳送後將自動前往該城鎮設施列表 [行動]：'}
         </Text>
 
@@ -52,7 +52,7 @@ export const RegionModal: React.FC<Partial<RegionModalProps>> = ({
                   style={[styles.regionItem, isCurrent && styles.regionItemCurrent]}
                 >
                   <Text style={[styles.regionText, isCurrent && styles.regionTextCurrent]}>
-                    {isCurrent ? `* ${region} [當前駐紮]` : `  ${region} [唯讀檢視]`}
+                    {isCurrent ? `* ${region} [當前駐紮]` : `  ${region}`}
                   </Text>
                 </View>
               );

@@ -536,7 +536,7 @@ describe('React Component Rendering Smoke & Integration Test Suite', () => {
       return extractText(node.children);
     };
     const renderedText = extractText(renderer.toJSON());
-    expect(renderedText).toContain('[唯讀觀戰模式');
+    expect(renderedText).toContain('[酒館頻道紀錄]');
     expect(renderedText).not.toContain('[送出]');
   });
 

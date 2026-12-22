@@ -314,7 +314,7 @@ export const CharacterSelectScreen: React.FC = () => {
             ) : (
               <>
                 <TouchableOpacity style={styles.primaryBtn} onPress={handleSelect}>
-                  <Text style={styles.primaryBtnText}>[ 進入觀戰 ]</Text>
+                  <Text style={styles.primaryBtnText}>[ 進入 ]</Text>
                 </TouchableOpacity>
 
                 {!isOwnerSpectator && (

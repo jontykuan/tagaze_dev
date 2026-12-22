@@ -26,7 +26,7 @@ export const ActionView: React.FC<any> = () => {
       {isReadOnly && (
         <View style={styles.readOnlyBanner}>
           <Text style={styles.readOnlyBannerText}>
-            [城鎮設施 — 唯讀觀戰模式] 買賣、鍛造與 NPC 互動由 MUSE 自主執行。
+            [城鎮設施一覽]
           </Text>
         </View>
       )}
