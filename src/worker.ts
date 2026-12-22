@@ -614,12 +614,29 @@ async function routeAuth(
 
   // 4. Save Character Progress
   if (method === 'POST' && path === '/api/auth/save-character') {
+    const authHeader = request.headers.get('Authorization') || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const verifiedOwner = bearer ? await verifyAuthToken(bearer, authSecret(env)) : null;
+    if (verifiedOwner) {
+      return jsonResponse(
+        { error: 'PERMISSION_DENIED', message: '觀戰模式唯讀，禁止覆寫角色存檔。' },
+        403,
+        extraHeaders
+      );
+    }
     const body = await readJsonBody(request);
     const character = body?.character as StoredCharacter | undefined;
     if (!character || !character.id) {
       return jsonResponse({ error: 'Invalid Data', message: '缺少角色資料或 ID。' }, 400, extraHeaders);
     }
     const existing = await store.getCharacterById(character.id);
+    if (existing?.userId?.startsWith('agent_user_')) {
+      return jsonResponse(
+        { error: 'PERMISSION_DENIED', message: 'MUSE 角色禁止透過此端點覆寫，請使用 MCP 工具。' },
+        403,
+        extraHeaders
+      );
+    }
     if (existing) {
       // [STEP6] 出戰鎖定（AGENTS.md Rule 2.6；K 2026-12-11 10:21）：
       // 角色正在出委託時，只擋裝備／技能／屬性變更；其餘城鎮行動欄位
@@ -1031,9 +1048,18 @@ async function routeCharacter(
     return jsonResponse(feedPayload, 200, extraHeaders);
   }
 
-  // GET /api/characters/user/:userId - Fetch all characters for user
+  // GET /api/characters/user/:userId - Fetch all characters for user (owner auth required)
   if (method === 'GET' && path.startsWith('/api/characters/user/')) {
+    const authHeader = request.headers.get('Authorization') || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const verified = bearer ? await verifyAuthToken(bearer, authSecret(env)) : null;
+    if (!verified) {
+      return jsonResponse({ error: 'Unauthorized', message: '請先登入。' }, 401, extraHeaders);
+    }
     const userId = decodeURIComponent(path.slice('/api/characters/user/'.length));
+    if (verified.userId !== userId) {
+      return jsonResponse({ error: 'Forbidden', message: '無權讀取其他帳號之角色資料。' }, 403, extraHeaders);
+    }
     const rawChars = await store.getCharactersForUser(userId);
     const chars = await hydrateCharactersStoryProgress(store, rawChars);
     return jsonResponse({ success: true, characters: chars }, 200, extraHeaders);

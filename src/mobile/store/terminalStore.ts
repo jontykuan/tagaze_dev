@@ -523,6 +523,10 @@ class TerminalStore {
     if (!char || !char.id || !char.name || char.name === '未知' || char.name === '未知的冒險者') {
       return false;
     }
+    const isMuseChar = Boolean((char as any)?.userId?.startsWith?.('agent_user_'));
+    if (isMuseChar || (this.isReadOnlySpectator && (Boolean(this.spectatorFeed?.character) || !this.currentUser))) {
+      return false;
+    }
 
     const fullSnapshot = {
       ...char,
@@ -638,7 +642,9 @@ class TerminalStore {
       const baseUrl = typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
         ? 'http://localhost:3000'
         : '';
-      const res = await fetch(`${baseUrl}/api/characters/user/${userId}`);
+      const res = await fetch(`${baseUrl}/api/characters/user/${userId}`, {
+        headers: this.authToken ? { Authorization: `Bearer ${this.authToken}` } : undefined
+      });
       if (!res.ok) return;
       const data = await res.json();
       const chars = data.characters || [];
@@ -1159,6 +1165,14 @@ class TerminalStore {
     return gameDataRepo.getMailsForCharacter(this.character.id || 'hero');
   }
   public async claimMailReward(mailId: string) {
+    if (this.isReadOnlySpectator) {
+      return {
+        success: false,
+        rewardSilver: 0,
+        items: [] as string[],
+        message: '[唯讀觀戰模式] 主人無法領取信件附件。'
+      };
+    }
     const res = await gameDataRepo.claimMailReward(this.character.id || 'hero', mailId);
     if (res.success) {
       this.character.silver += res.rewardSilver;

@@ -230,4 +230,64 @@ describe('Ticket 33: Owner Spectator Live Feed & Private Muse Monologue API', ()
     expect(withReportFeed.body.lastMissionReport.settlementMetrics?.summaryNote).toBe('全隊無傷達成 S 級評價');
     expect(withReportFeed.body.lastMissionReport.settlementLines.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('PT-354: rejects owner and unauthenticated POST /api/auth/save-character overwrites on Muse characters', async () => {
+    const db = createTestD1();
+    const env = makeEnv(db);
+    const store = new D1Store(db);
+
+    const regA = await apiPost(env, '/api/auth/register', { email: 'ownerPT354@example.com', password: 'password123' });
+    const ownerAToken = regA.body.token as string;
+    await apiPost(env, '/api/auth/muse-token/apply', { token: KEY_M1 }, ownerAToken);
+
+    const createRes = await mcpCall(env, 'game_create_character', { playerName: '防覆寫繆斯', race: 'human', gender: 'female' }, KEY_M1);
+    const charId = JSON.parse(createRes.body.result.content[0].text).character.id as string;
+    const ch = await store.getCharacterById(charId);
+    expect(ch).toBeDefined();
+    ch!.silver = 1640;
+    await store.saveCharacter(ch!);
+
+    // Owner tries to overwrite with stale silver=1500 -> 403
+    const ownerSave = await apiPost(
+      env,
+      '/api/auth/save-character',
+      { character: { ...ch, silver: 1500 } },
+      ownerAToken
+    );
+    expect(ownerSave.status).toBe(403);
+
+    // Unauthenticated client tries to overwrite Muse character -> 403
+    const anonSave = await apiPost(
+      env,
+      '/api/auth/save-character',
+      { character: { ...ch, silver: 1500 } }
+    );
+    expect(anonSave.status).toBe(403);
+
+    // Server value untouched
+    const after = await store.getCharacterById(charId);
+    expect(after?.silver).toBe(1640);
+  });
+
+  it('PT-356: GET /api/characters/user/:userId requires auth (401) and forbids cross-user read (403)', async () => {
+    const db = createTestD1();
+    const env = makeEnv(db);
+
+    const regA = await apiPost(env, '/api/auth/register', { email: 'ownerPT356A@example.com', password: 'password123' });
+    const ownerAToken = regA.body.token as string;
+    const ownerAId = regA.body.user.id as string;
+
+    const regB = await apiPost(env, '/api/auth/register', { email: 'ownerPT356B@example.com', password: 'password123' });
+    const ownerBToken = regB.body.token as string;
+
+    const unauth = await apiGet(env, `/api/characters/user/${ownerAId}`);
+    expect(unauth.status).toBe(401);
+
+    const crossUser = await apiGet(env, `/api/characters/user/${ownerAId}`, ownerBToken);
+    expect(crossUser.status).toBe(403);
+
+    const selfRead = await apiGet(env, `/api/characters/user/${ownerAId}`, ownerAToken);
+    expect(selfRead.status).toBe(200);
+    expect(selfRead.body.success).toBe(true);
+  });
 });

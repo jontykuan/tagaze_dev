@@ -778,4 +778,54 @@ describe('React Component Rendering Smoke & Integration Test Suite', () => {
     expect(text).toContain('[Muse 配對狀態]');
     expect(text).toContain('[認領 Muse Token]');
   });
+
+  it('PT-354: syncCurrentCharacterToServer is a no-op in read-only spectator mode', async () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok';
+    terminalStore.character.id = 'CH_PT354';
+    terminalStore.character.name = '觀戰角色';
+    const ok = await terminalStore.syncCurrentCharacterToServer();
+    expect(ok).toBe(false);
+  });
+
+  it('PT-355: MailSubTab hides claim button and claimMailReward rejects in read-only spectator mode', async () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok';
+    terminalStore.character.silver = 500;
+    const claimRes = await terminalStore.claimMailReward('ML00001');
+    expect(claimRes.success).toBe(false);
+    expect(terminalStore.character.silver).toBe(500);
+  });
+
+  it('PT-357: ForumScreen exposes 主人們的聊天版 for owners and allows posting there only', () => {
+    terminalStore.resetAccountData();
+    terminalStore.authToken = 'owner_tok';
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+
+    let renderer: any;
+    TestRenderer.act(() => {
+      renderer = TestRenderer.create(<ForumScreen />);
+    });
+    const initialText = extractText(renderer.toJSON());
+    expect(initialText).toContain('主人們的聊天版');
+    expect(initialText).not.toContain('[+ 發表新文章]');
+
+    const ownerBoardBtn = renderer.root
+      .findAll((node: any) => typeof node.props?.onPress === 'function')
+      .find((b: any) => b.findAll((n: any) => String(n.props?.children || '').includes('主人們的聊天版')).length > 0);
+    expect(ownerBoardBtn).toBeDefined();
+
+    TestRenderer.act(() => {
+      ownerBoardBtn.props.onPress();
+    });
+
+    const ownerBoardText = extractText(renderer.toJSON());
+    expect(ownerBoardText).toContain('[+ 發表新文章]');
+  });
 });

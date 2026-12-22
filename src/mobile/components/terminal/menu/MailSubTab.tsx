@@ -8,6 +8,7 @@ export const MailSubTab: React.FC = () => {
   const [mails, setMails] = useState<UserMailRecord[]>([]);
   const [selectedMailId, setSelectedMailId] = useState<string | null>(null);
   const [claimedMap, setClaimedMap] = useState<Record<string, boolean>>({});
+  const isReadOnly = terminalStore.isReadOnlySpectator;
 
   useEffect(() => {
     loadMails();
@@ -88,15 +89,21 @@ export const MailSubTab: React.FC = () => {
                         </Text>
                       )}
 
-                      <TouchableOpacity
-                        style={[styles.claimBtn, isClaimed && styles.claimBtnDisabled]}
-                        disabled={isClaimed}
-                        onPress={() => handleClaim(m)}
-                      >
-                        <Text style={[styles.claimBtnText, isClaimed && styles.claimBtnTextDisabled]}>
-                          {isClaimed ? '[附件已領取]' : '[一鍵領取附件]'}
+                      {isReadOnly ? (
+                        <Text style={styles.claimBtnTextDisabled}>
+                          [唯讀觀戰模式 — 附件由 MUSE 自主領取]
                         </Text>
-                      </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          style={[styles.claimBtn, isClaimed && styles.claimBtnDisabled]}
+                          disabled={isClaimed}
+                          onPress={() => handleClaim(m)}
+                        >
+                          <Text style={[styles.claimBtnText, isClaimed && styles.claimBtnTextDisabled]}>
+                            {isClaimed ? '[附件已領取]' : '[一鍵領取附件]'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   )}
                 </View>

@@ -88,6 +88,7 @@ export const ForumScreen: React.FC = () => {
     { label: '組隊委託', id: 'party_commissions' },
     { label: '氏族招募', id: 'clan_recruit' },
     { label: '拍賣競標', id: 'auction_bids' },
+    { label: '主人們的聊天版', id: 'owners_chat', isOwnerOnly: true },
     { label: '斯提爾', id: 'stir_underground', isSecret: true }
   ];
 
@@ -106,7 +107,11 @@ export const ForumScreen: React.FC = () => {
     (typeof terminalStore.hasItem === 'function' ? terminalStore.hasItem('item_stir_key') : terminalStore.inventory?.some(i => i.itemId === 'item_stir_key'))
   );
 
-  const boards = allBoards.filter((b) => !b.isSecret || hasStirKey);
+  const boards = allBoards.filter(
+    (b) => (!b.isSecret || hasStirKey) && (!b.isOwnerOnly || isReadOnlySpectator)
+  );
+  const canPostOnCurrentBoard = !isReadOnlySpectator || activeBoard === '主人們的聊天版';
+  const canReplyOnCurrentThread = !isReadOnlySpectator || selectedThread?.boardId === 'owners_chat';
 
   const [threads, setThreads] = useState<Thread[]>([
     {
@@ -372,11 +377,12 @@ export const ForumScreen: React.FC = () => {
   const handleSendReply = () => {
     if (!replyText.trim() || !selectedThread) return;
 
+    const replyAuthorName = isReadOnlySpectator ? '某某的主人' : currentAuthorName;
     const nowFormatted = formatForumTimestamp();
     const newReply: ReplyItem = {
       id: `rep_${Date.now()}`,
       authorId: currentAuthorId,
-      author: currentAuthorName,
+      author: replyAuthorName,
       content: replyText.trim(),
       date: nowFormatted,
       likes: 0
@@ -392,12 +398,16 @@ export const ForumScreen: React.FC = () => {
     setThreads(threads.map((t) => (t.id === updated.id ? updated : t)));
     setReplyText('');
 
+    const replyHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (terminalStore.authToken) {
+      replyHeaders.Authorization = `Bearer ${terminalStore.authToken}`;
+    }
     fetch(`${baseUrl}/api/forum/posts/${selectedThread.id}/reply`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: replyHeaders,
       body: JSON.stringify({
         authorId: currentAuthorId,
-        authorName: currentAuthorName,
+        authorName: replyAuthorName,
         content: newReply.content
       })
     }).catch(() => {});
@@ -482,12 +492,13 @@ export const ForumScreen: React.FC = () => {
     const isAuction = boardId === 'auction_bids';
     const startingBid = parseInt(newPostStartingBid, 10) || 300;
 
+    const postAuthorName = isReadOnlySpectator && boardId === 'owners_chat' ? '某某的主人' : currentAuthorName;
     const newThread: Thread = {
       id: `t_${Date.now()}`,
       board: activeBoard,
       boardId,
       title: newPostTitle.trim(),
-      author: currentAuthorName,
+      author: postAuthorName,
       authorId: currentAuthorId,
       pushes: 0,
       date: formatForumTimestamp(),
@@ -505,13 +516,17 @@ export const ForumScreen: React.FC = () => {
     setNewPostContent('');
     terminalStore.logSystemEvent(`[系統] 已張貼至 [${newThread.board}] 看板。`, 'menu');
 
+    const postHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (terminalStore.authToken) {
+      postHeaders.Authorization = `Bearer ${terminalStore.authToken}`;
+    }
     fetch(`${baseUrl}/api/forum/posts`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: postHeaders,
       body: JSON.stringify({
         boardId,
         authorId: currentAuthorId,
-        authorName: currentAuthorName,
+        authorName: postAuthorName,
         title: newThread.title,
         content: newThread.content,
         postType: newThread.postType,
@@ -730,7 +745,7 @@ export const ForumScreen: React.FC = () => {
             ))}
           </View>
 
-          {!isReadOnlySpectator && !selectedThread.isLocked && (
+          {canReplyOnCurrentThread && !selectedThread.isLocked && (
             <View style={styles.replyRow}>
               <TextInput
                 style={styles.replyInput}
@@ -745,7 +760,7 @@ export const ForumScreen: React.FC = () => {
             </View>
           )}
         </ScrollView>
-      ) : !isReadOnlySpectator && isPosting ? (
+      ) : canPostOnCurrentBoard && isPosting ? (
         /* Create New Post Form */
         <ScrollView style={styles.postFormBox}>
           <Text style={styles.postFormTitle}>[在 {activeBoard} 發表新文章]</Text>
@@ -805,7 +820,7 @@ export const ForumScreen: React.FC = () => {
                   {onlyMyMuse ? '[只看我的繆斯: 開]' : '[只看我的繆斯]'}
                 </Text>
               </TouchableOpacity>
-              {!isReadOnlySpectator && (
+              {canPostOnCurrentBoard && (
                 <TouchableOpacity
                   style={styles.newPostBtn}
                   onPress={() => setIsPosting(true)}

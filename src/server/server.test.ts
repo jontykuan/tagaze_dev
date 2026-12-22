@@ -254,7 +254,7 @@ describe('Worker HTTP API Tests (fetch against wrangler dev --local)', () => {
   });
 
   it('should create a character and read it back', async () => {
-    const { userId, characterId, characterName } = await registerAndCreateCharacter('char');
+    const { userId, token, characterId, characterName } = await registerAndCreateCharacter('char');
     const created = await api(`/api/characters/${characterId}`);
     expect(created.status).toBe(200);
     expect(created.body.character.id).toBe(characterId);
@@ -263,7 +263,9 @@ describe('Worker HTTP API Tests (fetch against wrangler dev --local)', () => {
     expect(created.body.character.attributes.SPR).toBe(8);
     expect(created.body.character.silver).toBe(500);
 
-    const byUser = await api(`/api/characters/user/${userId}`);
+    const byUser = await api(`/api/characters/user/${userId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
     expect(byUser.status).toBe(200);
     expect(byUser.body.characters.map((c: any) => c.id)).toContain(characterId);
 
