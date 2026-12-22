@@ -4,6 +4,7 @@ import TestRenderer from 'react-test-renderer';
 import { terminalStore } from '../../store/terminalStore';
 import { StoryDialogueCard } from './story/StoryDialogueCard';
 import { StoryChronicleTree } from './story/StoryChronicleTree';
+import { SpectatorLiveFeed } from './story/SpectatorLiveFeed';
 import { StoryView } from './StoryView';
 import { TownFacilityDirectory } from './action/TownFacilityDirectory';
 import { NpcInteractionPanel } from './action/NpcInteractionPanel';
@@ -386,5 +387,76 @@ describe('React Component Rendering Smoke & Integration Test Suite', () => {
       .join(' ');
     expect(allStoryTexts).toContain('推開公會酒館大門');
     expect(allStoryTexts).not.toContain('多多羅會長在酒館等你');
+  });
+
+  it('Ticket 34: renders SpectatorLiveFeed with Muse name, mission tick, museNotes, and recentActivity', () => {
+    let renderer: any;
+    expect(() => {
+      TestRenderer.act(() => {
+        renderer = TestRenderer.create(
+          <SpectatorLiveFeed
+            feed={{
+              character: {
+                id: 'CH000000000000000034',
+                name: '觀戰繆斯',
+                race: 'human',
+                level: 3,
+                exp: 120,
+                silver: 450,
+                reputation: 12,
+                currentRegion: '聖都安迦羅',
+                currentFacilityId: 'FC00103',
+                currentStoryActId: 'act_10030_02',
+                completedActsCount: 6
+              },
+              activeParty: {
+                partyId: 'PT000000000000000034',
+                destination: 'CM40201',
+                status: 'in_mission',
+                memberCount: 2,
+                maxMembers: 4,
+                role: 'guerrilla',
+                isLeader: true
+              },
+              activeMission: {
+                missionId: 'm_34',
+                destination: '安卡拉下水道',
+                currentTick: 3,
+                maxTicks: 8,
+                status: 'in_progress',
+                latestLogs: ['[勘查] 發現可疑足跡']
+              },
+              museNotes: '決定響應召喚',
+              recentActivity: [
+                { tool: 'game_visit_facility', summary: '前往鍛造鋪', timestamp: '2026-12-22T06:00:00Z', isError: false }
+              ]
+            }}
+            onRefresh={() => {}}
+          />
+        );
+      });
+    }).not.toThrow();
+
+    const extractText = (node: any): string => {
+      if (node == null) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join(' ');
+      return extractText(node.children);
+    };
+    const renderedText = extractText(renderer.toJSON());
+    expect(renderedText).toContain('觀戰繆斯');
+    expect(renderedText).toContain('Tick 3/8');
+    expect(renderedText).toContain('決定響應召喚');
+    expect(renderedText).toContain('前往鍛造鋪');
+  });
+
+  it('Ticket 34: StoryView gracefully falls back when spectatorFeed is null', () => {
+    terminalStore.resetAccountData();
+    terminalStore.spectatorFeed = null;
+    let renderer: any;
+    expect(() => {
+      renderer = TestRenderer.create(<StoryView />);
+    }).not.toThrow();
+    expect(renderer.toJSON()).toBeDefined();
   });
 });

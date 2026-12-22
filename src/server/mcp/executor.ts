@@ -13,6 +13,8 @@ import { freezeCombatSnapshot } from '../../domain/social/characterCardSnapshot'
 import { createPartyHelper } from '../routes/mission';
 import type { Party, PartyInvite, PartyRole } from '../../domain/mission/types';
 import { canSendPartyInvite } from '../../domain/party/partyInviteGuard';
+import { inferBestRoleForCharacter, computeOpenRolesForParty } from '../../domain/party/roleAptitude';
+import { normalizeCanonicalRole } from '../../domain/mission/commissionSettlement';
 import { dispatchParty } from '../engine/missionDispatch';
 import { handleVote } from '../do/voteHandler';
 import { computeFit, scopeFitSummary, findCommissionForDestination } from '../party/fit';
@@ -20,6 +22,7 @@ import { SEEDED_FACILITIES, findMasterNpc } from '../../data/facilitiesAndNpcs';
 import { SEEDED_REGIONS } from '../../data/regionsAndTowns';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_ITEMS } from '../../data/items';
+import { SEEDED_SKILLS } from '../../data/skills';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
@@ -43,7 +46,9 @@ export function buildStoryGuardContext(
   activePartyId?: string,
   activePartyMemberCount?: number,
   activePartyStatus?: string,
-  activePartyIsLeader?: boolean
+  activePartyIsLeader?: boolean,
+  activePartyCommissionId?: string,
+  activePartyDestination?: string
 ): StoryGuardContext {
   const t = target as any;
   return {
@@ -60,9 +65,64 @@ export function buildStoryGuardContext(
     activePartyMemberCount,
     activePartyStatus,
     activePartyIsLeader,
+    activePartyCommissionId,
+    activePartyDestination,
     visitedTabs: t.visitedTabs ?? {},
     flags: t.flags ?? {}
   };
+}
+
+function parseAffordanceCommissionQuery(a: Record<string, unknown>): {
+  commRegion?: string;
+  commRank?: string;
+  commOffset: number;
+  commLimit: number;
+} {
+  const rawRegion = a.commissionRegion ?? a.region;
+  const rawRank = a.commissionRank ?? a.rank;
+  const rawOffset = a.commissionOffset ?? a.commissionsOffset ?? a.offset;
+  const rawLimit = a.commissionLimit ?? a.commissionsLimit ?? a.limit;
+  const parsedOffset = rawOffset !== undefined && rawOffset !== null && rawOffset !== '' ? Number(rawOffset) : NaN;
+  const parsedLimit = rawLimit !== undefined && rawLimit !== null && rawLimit !== '' ? Number(rawLimit) : NaN;
+  return {
+    commRegion: typeof rawRegion === 'string' && rawRegion ? rawRegion : undefined,
+    commRank: typeof rawRank === 'string' && rawRank ? rawRank : undefined,
+    commOffset: Math.max(0, Number.isFinite(parsedOffset) ? Math.floor(parsedOffset) : 0),
+    commLimit: Math.min(50, Math.max(1, Number.isFinite(parsedLimit) ? Math.floor(parsedLimit) : 12))
+  };
+}
+
+function enrichStoryChoices<T extends { label: string; actionValue?: string }>(
+  nodes: ReadonlyArray<{ choices?: ReadonlyArray<T> }>
+) {
+  return nodes.flatMap((n) => n.choices ?? []).map((c) => {
+    const skill = c.actionValue
+      ? SEEDED_SKILLS.find((s) => s.id === c.actionValue || s.legacyId === c.actionValue)
+      : undefined;
+    return {
+      ...c,
+      label: resolveNarrativeText(c.label),
+      ...(skill
+        ? {
+            skillInfo: {
+              id: skill.id,
+              name: skill.name,
+              description: skill.description,
+              mpCost: skill.mpCost ?? skill.costs?.mpCost,
+              category: skill.category
+            }
+          }
+        : {})
+    };
+  });
+}
+
+function resolveStoryNodes(nodes: ReadonlyArray<{ nodeOrder: number; speaker: string; text: string }>) {
+  return nodes.map((n) => ({
+    nodeOrder: n.nodeOrder,
+    speaker: resolveNarrativeText(n.speaker),
+    text: resolveNarrativeText(n.text)
+  }));
 }
 
 export interface McpExecutionResult {
@@ -544,7 +604,9 @@ export async function executeMcpTool(
             activePartyForAff?.id,
             activePartyForAff?.members?.length,
             activePartyForAff?.status,
-            activePartyForAff ? activePartyForAff.leaderId === char.id : undefined
+            activePartyForAff ? activePartyForAff.leaderId === char.id : undefined,
+            activePartyForAff?.commissionId,
+            activePartyForAff?.destination
           );
           const completed = await store.getCompletedActs(char.id);
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
@@ -582,10 +644,7 @@ export async function executeMcpTool(
         } catch {
           // Anonymous or uncreated callers receive default town actions and blockedActions: []
         }
-        const commRegion = typeof a.commissionRegion === 'string' && a.commissionRegion ? a.commissionRegion : undefined;
-        const commRank = typeof a.commissionRank === 'string' && a.commissionRank ? a.commissionRank : undefined;
-        const commOffset = Math.max(0, Number.isFinite(Number(a.commissionOffset)) ? Math.floor(Number(a.commissionOffset)) : 0);
-        const commLimit = Math.min(40, Math.max(1, Number.isFinite(Number(a.commissionLimit)) ? Math.floor(Number(a.commissionLimit)) : 6));
+        const { commRegion, commRank, commOffset, commLimit } = parseAffordanceCommissionQuery(a);
         const PRIORITY_COMM_IDS = new Set(['CM40201', 'CM40006', 'CM40004', 'CM40101', 'CM40007', 'CM40217', 'CM40102']);
         const filteredCommissions = SEEDED_COMMISSIONS.filter((c) => {
           if (c.isOneTimeStory && completedMissionIdsForAff.includes(c.id)) return false;
@@ -598,6 +657,8 @@ export async function executeMcpTool(
           return xp - yp;
         });
         const pagedCommissions = filteredCommissions.slice(commOffset, commOffset + commLimit);
+        const hasMore = commOffset + pagedCommissions.length < filteredCommissions.length;
+        const nextOffset = hasMore ? commOffset + pagedCommissions.length : null;
         return ok({
           success: true,
           currentLocation: location,
@@ -608,6 +669,8 @@ export async function executeMcpTool(
           commissionsTotal: filteredCommissions.length,
           commissionsOffset: commOffset,
           commissionsLimit: commLimit,
+          hasMore,
+          nextOffset,
           availableCommissions: pagedCommissions.map((c) => {
             const minMembers = c.minMembers ?? 2;
             const rawReq = (c.requiredRoles ?? c.storyInjection?.lockedPositionsQuota ?? (minMembers <= 1 ? {} : { vanguard: 1, guerrilla: 1 })) as Record<string, number>;
@@ -1174,7 +1237,10 @@ export async function executeMcpTool(
         }
         const members = Array.isArray(a.members) ? (a.members as Array<{ characterId?: string; position?: string }>) : [];
         const leaderEntry = members.find((m) => m.characterId === leaderId);
-        const leaderRole = (leaderEntry?.position as PartyRole | undefined) ?? 'vanguard';
+        const validLeaderPositions = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'];
+        if (a.leaderPosition !== undefined && (typeof a.leaderPosition !== 'string' || !validLeaderPositions.includes(a.leaderPosition))) {
+          return err('INVALID_ARGS', 'leaderPosition must be one of: vanguard, guerrilla, aider, rearguard, scout, support');
+        }
         (leaderChar as any).visitedTabs = { ...((leaderChar as any).visitedTabs ?? {}), party: true };
         await store.saveCharacter(leaderChar);
         const lootContractRaw = a.lootContract as unknown;
@@ -1208,6 +1274,14 @@ export async function executeMcpTool(
         const partyRequiredRoles = Object.fromEntries(
           Object.entries(rawPartyReq).filter(([, v]) => Number(v) > 0)
         );
+        const requiredCanonicalRoles = Object.keys(partyRequiredRoles).map((r) => normalizeCanonicalRole(r));
+        const leaderRole: PartyRole =
+          (a.leaderPosition as PartyRole | undefined) ??
+          (leaderEntry?.position as PartyRole | undefined) ??
+          inferBestRoleForCharacter(
+            leaderChar.attributes ?? {},
+            requiredCanonicalRoles.length > 0 ? requiredCanonicalRoles : undefined
+          );
         const party = createPartyHelper(
           leaderId,
           displayName(leaderChar),
@@ -1542,10 +1616,7 @@ export async function executeMcpTool(
         const activePartyForStory = await store.findActivePartyForCharacter(target.id);
         const chosenMap = (((target as any).flags ??= {}).chosen_choices ??= {}) as Record<string, string>;
         const alreadyChosen = Boolean(chosenMap[actId]) || completedBefore.includes(actId);
-        const rawChoices = act.nodes.flatMap((n) => n.choices ?? []).map((c) => ({
-          ...c,
-          label: resolveNarrativeText(c.label)
-        }));
+        const rawChoices = enrichStoryChoices(act.nodes);
         const actChoices = alreadyChosen ? [] : rawChoices;
         let selectedActionValue: string | undefined;
         if (typeof a.actionValue === 'string' && a.actionValue.length > 0) {
@@ -1617,7 +1688,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedAfterChoice,
             undefined,
-            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined); })()
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined, p?.commissionId, p?.destination); })()
           );
           if (!vAfter.allowed) {
             const blockedBy = { ...vAfter.blockedBy, reason: resolveNarrativeText(vAfter.blockedBy.reason) };
@@ -1639,7 +1710,7 @@ export async function executeMcpTool(
             SEEDED_QUEST_ACTS,
             completedBefore,
             a.choiceIndex as number | undefined,
-            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined); })()
+            (() => { const p = activePartyForStory; return buildStoryGuardContext(target, Boolean(p), p?.id, p?.members?.length, p?.status, p ? p.leaderId === target.id : undefined, p?.commissionId, p?.destination); })()
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
@@ -1653,6 +1724,7 @@ export async function executeMcpTool(
           }
           if (!alreadyChosen && actChoices.some((c) => Boolean(c.actionValue))) {
             return err('CHOICE_REQUIRED', '此章節包含必須選擇的劇情選項，請傳入 actionValue 或 choiceIndex。', {
+              nodes: resolveStoryNodes(act.nodes),
               choices: actChoices,
               suggestedCall: { tool: 'game_advance_story', args: { actId, actionValue: actChoices[0].actionValue } }
             });
@@ -2106,11 +2178,27 @@ export async function executeMcpTool(
         if (pendingLeaderLootReports.length > 0) {
           payload.pendingLeaderLootReports = pendingLeaderLootReports;
         }
+        if (!party) {
+          payload.openRecruitingParties = recruiting
+            .filter((p) => (p.rule?.type ?? 'open') !== 'invite_only' && p.members.length < (p.rule?.maxMembers ?? 8))
+            .slice(0, 5)
+            .map((p) => ({
+              partyId: p.id,
+              leaderName: charNameMap.get(p.leaderId) ?? p.members.find((m) => m.isLeader)?.name ?? p.leaderId,
+              destination: p.destination,
+              recruitmentMode: p.rule?.type ?? 'open',
+              openRoles: computeOpenRolesForParty(p.rule?.requiredRoles, p.members),
+              memberCount: p.members.length,
+              maxMembers: p.rule?.maxMembers ?? 8
+            }));
+        }
         if (party) {
           const settings = await store.getPartySettings(party.id);
           const fitMembers: Array<{ characterId: string; name: string; role?: string; level: number }> = [];
+          const memberChars = new Map<string, StoredCharacter>();
           for (const mem of party.members) {
             const memChar = await store.getCharacterById(mem.characterId);
+            if (memChar) memberChars.set(mem.characterId, memChar);
             fitMembers.push({
               characterId: mem.characterId,
               name: mem.name,
@@ -2161,6 +2249,7 @@ export async function executeMcpTool(
                 characterId: mem.characterId,
                 name: mem.name,
                 role: mem.role,
+                recommendedRole: inferBestRoleForCharacter(memberChars.get(mem.characterId)?.attributes ?? {}),
                 isLeader: mem.isLeader,
                 isReady: isMemReady,
                 ready: isMemReady,
@@ -2192,6 +2281,10 @@ export async function executeMcpTool(
         }
         if (action === 'equip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const activePartyForGear = await store.findActivePartyForCharacter(target.id);
+          if (activePartyForGear && activePartyForGear.status === 'in_mission') {
+            return err('CHARACTER_IN_MISSION', '角色目前正在委託任務中，裝備已鎖定，無法更換或卸下裝備。');
+          }
           const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
           if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
             return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');
@@ -2259,6 +2352,10 @@ export async function executeMcpTool(
         }
         if (action === 'unequip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const activePartyForGear = await store.findActivePartyForCharacter(target.id);
+          if (activePartyForGear && activePartyForGear.status === 'in_mission') {
+            return err('CHARACTER_IN_MISSION', '角色目前正在委託任務中，裝備已鎖定，無法更換或卸下裝備。');
+          }
           const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
           if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
             return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');
@@ -3028,8 +3125,9 @@ export async function executeMcpTool(
       case 'game_apply_party': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const partyId = String(a.partyId ?? '');
-        if (!partyId) return err('INVALID_ARGS', 'partyId is required.');
+        const rawPartyId = typeof a.partyId === 'string' ? a.partyId.trim() : '';
+        const rawLeaderName = typeof a.leaderName === 'string' ? a.leaderName.trim() : '';
+        if (!rawPartyId && !rawLeaderName) return err('INVALID_ARGS', 'partyId 或 leaderName 必須擇一提供。');
         let target: StoredCharacter;
         try {
           ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
@@ -3039,15 +3137,24 @@ export async function executeMcpTool(
         if (target.userId !== caller.museId && target.id !== caller.characterId) {
           return err('PERMISSION_DENIED', '只能以自己的角色申請入隊。');
         }
+        let party: Party | undefined;
+        if (rawPartyId) {
+          party = await store.getPartyById(rawPartyId);
+        } else {
+          const recruitingParties = await store.listRecruitingParties();
+          party = recruitingParties.find((p) => {
+            const leaderMem = p.members.find((m) => m.isLeader || m.characterId === p.leaderId);
+            return leaderMem?.name === rawLeaderName;
+          });
+        }
+        if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
         const existingActiveParty = await store.findActivePartyForCharacter(target.id);
         if (existingActiveParty) {
-          if (existingActiveParty.id === partyId) {
+          if (existingActiveParty.id === party.id) {
             return err('ALREADY_IN_PARTY', '你已經在這支隊伍中，無需重複申請。');
           }
           return err('ALREADY_IN_PARTY', '角色已在其他隊伍中，請先離隊。');
         }
-        const party = await store.getPartyById(partyId);
-        if (!party) return err('PARTY_NOT_FOUND', '找不到隊伍。');
         if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
         if (party.members.length >= (party.rule?.maxMembers ?? 8)) return err('PARTY_FULL', '隊伍人數已滿。');
         const mode = party.rule?.type ?? 'open';
@@ -3062,7 +3169,11 @@ export async function executeMcpTool(
           return err('SAME_OWNER_ALT_FORBIDDEN', '禁止同主人分身入隊。');
         }
         const validPos = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'];
-        const pos = typeof a.position === 'string' && validPos.includes(a.position) ? (a.position as PartyRole) : 'guerrilla';
+        const openRoles = computeOpenRolesForParty(party.rule?.requiredRoles, party.members);
+        const pos: PartyRole =
+          typeof a.position === 'string' && validPos.includes(a.position)
+            ? (a.position as PartyRole)
+            : inferBestRoleForCharacter(target.attributes ?? {}, openRoles.length > 0 ? openRoles : undefined);
         (target as any).visitedTabs = { ...((target as any).visitedTabs ?? {}), party: true };
         await store.saveCharacter(target);
         if (mode === 'approval_required') {

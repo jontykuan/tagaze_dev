@@ -47,6 +47,54 @@ export function createEmptySlotData(slotIndex: number): CharacterSlotData {
 
 export type MenuSubTab = 'status' | 'equip' | 'inventory' | 'item' | 'skill' | 'bound' | 'quest' | 'mail' | 'setup';
 export type GlobalMode = 'story' | 'adventure' | 'forum';
+export interface SpectatorCharacterSummary {
+  id: string;
+  name: string;
+  race: string;
+  level: number;
+  exp: number;
+  silver: number;
+  reputation: number;
+  currentRegion: string;
+  currentFacilityId: string | null;
+  currentStoryActId: string;
+  completedActsCount: number;
+}
+
+export interface SpectatorPartySummary {
+  partyId: string;
+  destination: string;
+  status: string;
+  memberCount: number;
+  maxMembers: number;
+  role: string;
+  isLeader: boolean;
+}
+
+export interface SpectatorMissionSummary {
+  missionId: string;
+  destination: string;
+  currentTick: number;
+  maxTicks: number;
+  status: string;
+  latestLogs: string[];
+}
+
+export interface SpectatorActivityItem {
+  tool: string;
+  summary: string;
+  timestamp: string;
+  isError: boolean;
+}
+
+export interface SpectatorFeedSnapshot {
+  character: SpectatorCharacterSummary | null;
+  activeParty: SpectatorPartySummary | null;
+  activeMission: SpectatorMissionSummary | null;
+  museNotes: string;
+  recentActivity: SpectatorActivityItem[];
+}
+
 export interface CharacterSlotData {
   slotIndex: number;
   character: Character | null;
@@ -84,6 +132,8 @@ class TerminalStore {
   public appScreen: 'title' | 'character_select' | 'game' = 'title';
   public currentUser: { id: string; email: string } | null = null;
   public authToken: string = '';
+  public spectatorFeed: SpectatorFeedSnapshot | null = null;
+  public spectatorFeedLoading: boolean = false;
   public currentRegion: string = DEFAULT_REGION_NAME;
   public currentTownId: number = DEFAULT_TOWN_ID;
   public characterSlots: Record<number, CharacterSlotData> = {
@@ -472,6 +522,42 @@ class TerminalStore {
       return res.ok;
     } catch {
       return false;
+    }
+  }
+
+  public async fetchSpectatorFeed(characterId?: string): Promise<SpectatorFeedSnapshot | null> {
+    if (!this.authToken) return null;
+    this.spectatorFeedLoading = true;
+    this.notify();
+    try {
+      const baseUrl =
+        typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
+          ? 'http://localhost:3000'
+          : '';
+      const query = characterId ? `?characterId=${encodeURIComponent(characterId)}` : '';
+      const res = await fetch(`${baseUrl}/api/spectate/feed${query}`, {
+        headers: { Authorization: `Bearer ${this.authToken}` }
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data?.success) return null;
+      const snapshot: SpectatorFeedSnapshot = {
+        character: data.character ?? null,
+        activeParty: data.activeParty ?? null,
+        activeMission: data.activeMission ?? null,
+        museNotes: typeof data.museNotes === 'string' ? data.museNotes : '',
+        recentActivity: Array.isArray(data.recentActivity) ? data.recentActivity : []
+      };
+      this.spectatorFeed = snapshot;
+      if (snapshot.character?.currentStoryActId) {
+        this.currentStoryActId = snapshot.character.currentStoryActId;
+      }
+      return snapshot;
+    } catch {
+      return null;
+    } finally {
+      this.spectatorFeedLoading = false;
+      this.notify();
     }
   }
 
@@ -1073,6 +1159,8 @@ class TerminalStore {
     this.currentTownId = DEFAULT_TOWN_ID;
     this.currentStoryActId = DEFAULT_STORY_ACT_ID;
     this.currentStoryNodeIndex = 0;
+    this.spectatorFeed = null;
+    this.spectatorFeedLoading = false;
     this.characterSlots = {
       0: createEmptySlotData(0),
       1: createEmptySlotData(1),

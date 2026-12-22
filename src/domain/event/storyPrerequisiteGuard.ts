@@ -15,6 +15,8 @@ export interface StoryGuardContext {
     activePartyMemberCount?: number;
     activePartyStatus?: string;
     activePartyIsLeader?: boolean;
+    activePartyCommissionId?: string;
+    activePartyDestination?: string;
     visitedTabs?: Record<string, boolean>;
     flags?: Record<string, unknown>;
 }
@@ -107,6 +109,38 @@ const LOCK_TOOL_MAP: Record<string, string> = {
     COMPLETE_STANDARD_MISSION: 'game_dispatch_mission',
 };
 
+function suggestCommissionAction(
+    commId: string,
+    ctx: StoryGuardContext
+): { call?: { tool: string; args: Record<string, unknown> }; hint: string } {
+    const comm = SEEDED_COMMISSIONS.find((c) => c.id === commId);
+    const injectedCount = (comm?.storyInjection?.requiredNpcIds ?? []).length;
+    const reqMin = Math.max(1, (comm?.minMembers ?? 2) - injectedCount);
+    if (!ctx.activePartyId) {
+        return { call: { tool: 'game_form_party', args: { destination: commId, commissionId: commId } }, hint: '' };
+    }
+    if (ctx.activePartyStatus === 'in_mission') {
+        return { hint: '（隊伍正在委託進行中，請等待結算完成）' };
+    }
+    const partyTarget = ctx.activePartyCommissionId || ctx.activePartyDestination;
+    if (partyTarget && partyTarget !== commId) {
+        return {
+            call: { tool: 'game_leave_party', args: {} },
+            hint: `（目前隊伍目標為 ${partyTarget}，與此步驟所需委託 ${commId} 不符，請先離隊再重新開隊）`
+        };
+    }
+    if (ctx.activePartyIsLeader === false) {
+        return { hint: '（目前為隊員身分，請先呼叫 game_ready 並等待隊長邀請／派遣）' };
+    }
+    if (typeof ctx.activePartyMemberCount === 'number' && ctx.activePartyMemberCount < reqMin) {
+        const npcNote = injectedCount > 0 ? `（含隨隊 NPC ${injectedCount} 名，玩家至少需 ${reqMin} 名）` : '';
+        return {
+            hint: `（此委託至少需 ${comm?.minMembers ?? reqMin} 人${npcNote}，目前隊伍玩家 ${ctx.activePartyMemberCount} 人，請先從 game_look 的 nearbyAdventurers 挑選隊友，再以 game_invite_party 邀請入隊）`
+        };
+    }
+    return { call: { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }, hint: '' };
+}
+
 export function validateStoryAdvance(
     act: { id: string; nodes: ReadonlyArray<{ eventLock?: EventLockDefinition }> },
     acts: ReadonlyArray<{ id: string }>,
@@ -138,27 +172,6 @@ export function validateStoryAdvance(
             const cond = (lock.condition ?? lock) as Record<string, any>;
             let suggestedCall: { tool: string; args: Record<string, unknown> } | undefined;
             let extraHint = '';
-            const suggestCommissionAction = (commId: string): { call?: { tool: string; args: Record<string, unknown> }; hint: string } => {
-                const comm = SEEDED_COMMISSIONS.find((c) => c.id === commId);
-                const injectedCount = (comm?.storyInjection?.requiredNpcIds ?? []).length;
-                const reqMin = Math.max(1, (comm?.minMembers ?? 2) - injectedCount);
-                if (!ctx.activePartyId) {
-                    return { call: { tool: 'game_form_party', args: { destination: commId, commissionId: commId } }, hint: '' };
-                }
-                if (ctx.activePartyStatus === 'in_mission') {
-                    return { hint: '（隊伍正在委託進行中，請等待結算完成）' };
-                }
-                if (ctx.activePartyIsLeader === false) {
-                    return { hint: '（目前為隊員身分，請先呼叫 game_ready 並等待隊長邀請／派遣）' };
-                }
-                if (typeof ctx.activePartyMemberCount === 'number' && ctx.activePartyMemberCount < reqMin) {
-                    const npcNote = injectedCount > 0 ? `（含隨隊 NPC ${injectedCount} 名，玩家至少需 ${reqMin} 名）` : '';
-                    return {
-                        hint: `（此委託至少需 ${comm?.minMembers ?? reqMin} 人${npcNote}，目前隊伍玩家 ${ctx.activePartyMemberCount} 人，請先從 game_look 的 nearbyAdventurers 挑選隊友，再以 game_invite_party 邀請入隊）`
-                    };
-                }
-                return { call: { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }, hint: '' };
-            };
             if (ev.lockType === 'EQUIP_GEAR') {
                 const reqItems = Array.isArray(cond.itemIds) ? cond.itemIds : (cond.itemId ? [cond.itemId] : ['WP01001', 'AR04001']);
                 const invIds = new Set((ctx.inventory ?? []).map((e: any) => (typeof e === 'string' ? e : String(e?.itemId ?? e?.id ?? ''))));
@@ -192,7 +205,7 @@ export function validateStoryAdvance(
                 }
             } else if (ev.lockType === 'COMPLETE_STANDARD_MISSION') {
                 const commId = cond.commissionId || cond.targetKey || 'CM40201';
-                const res = suggestCommissionAction(commId);
+                const res = suggestCommissionAction(commId, ctx);
                 suggestedCall = res.call;
                 extraHint = res.hint;
             } else if (ev.lockType === 'HAVE_ITEM_QTY' || ev.lockType === 'HOLD_ITEM') {
@@ -204,11 +217,11 @@ export function validateStoryAdvance(
                 }, 0);
                 extraHint = `（目前進度：${curQty}/${reqQty}）`;
                 if (itemId === 'MT21006') {
-                    const res = suggestCommissionAction('CM40217');
+                    const res = suggestCommissionAction('CM40217', ctx);
                     suggestedCall = res.call;
                     extraHint += `（可承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇）${res.hint}`;
                 } else if (itemId === 'MT21004') {
-                    const res = suggestCommissionAction('CM40207');
+                    const res = suggestCommissionAction('CM40207', ctx);
                     suggestedCall = res.call;
                     extraHint += `（可承接委託 CM40207／CM40101／CM40102 取得晨星淚）${res.hint}`;
                 }

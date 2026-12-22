@@ -33,9 +33,15 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       properties: {
         location: { type: 'string' },
         commissionRegion: { type: 'string' },
+        region: { type: 'string' },
         commissionRank: { type: 'string' },
+        rank: { type: 'string' },
         commissionOffset: { type: 'number' },
-        commissionLimit: { type: 'number' }
+        commissionsOffset: { type: 'number' },
+        offset: { type: 'number' },
+        commissionLimit: { type: 'number' },
+        commissionsLimit: { type: 'number' },
+        limit: { type: 'number' }
       }
     }
   },
@@ -71,6 +77,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       type: 'object',
       properties: {
         leaderId: { type: 'string' },
+        leaderPosition: { type: 'string', enum: ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'] },
         members: {
           type: 'array',
           items: {
@@ -249,11 +256,11 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       type: 'object',
       properties: {
         partyId: { type: 'string' },
+        leaderName: { type: 'string', description: '隊長角色名稱，可替代 partyId 申請加入其招募中隊伍。' },
         position: { type: 'string', enum: ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'] },
         password: { type: 'string', description: '隊伍 recruitmentMode 為 password 時必填。' },
         characterId: { type: 'string' }
-      },
-      required: ['partyId']
+      }
     }
   },
   {

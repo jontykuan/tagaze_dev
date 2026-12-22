@@ -14,6 +14,7 @@ import type { ChatMessageRecord, UserMailRow } from './server/db/d1Store';
 import { computeFit, scopeFitSummary, computeApplicantFit, findCommissionForDestination } from './server/party/fit';
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply } from './server/db/fileDb';
 import { hashPassword, verifyPassword, generateAuthToken, verifyAuthToken } from './server/utils/cryptoAuth';
+import { buildSpectatorFeedPayload, hydrateCharactersStoryProgress } from './server/mcp/spectatorFeed';
 import { RACE_PROFILES, ORIGIN_PROFILES } from './domain/character/character';
 import type { RaceType, Gender, BackgroundType } from './domain/character/types';
 import { isNicknameAvailable } from './domain/social/characterIdGenerator';
@@ -555,7 +556,8 @@ async function routeAuth(
       return jsonResponse({ error: 'Unauthorized', message: '密碼錯誤。' }, 401, extraHeaders);
     }
     logAudit('AUTH', user.id, 'LOGIN_SUCCESS', { email: user.email });
-    const characters = await store.getCharactersForUser(user.id);
+    const rawCharacters = await store.getCharactersForUser(user.id);
+    const characters = await hydrateCharactersStoryProgress(store, rawCharacters);
     const token = await generateAuthToken(user.id, authSecret(env));
     return jsonResponse(
       {
@@ -976,10 +978,61 @@ async function routeCharacter(
     return jsonResponse({ success: true, character: fullChar }, 200, extraHeaders);
   }
 
+  // GET /api/spectate/feed - Owner-only live spectator feed & private Muse monologue
+  if (method === 'GET' && path === '/api/spectate/feed') {
+    const authHeader = request.headers.get('Authorization') || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const verified = bearer ? await verifyAuthToken(bearer, authSecret(env)) : null;
+    if (!verified) {
+      return jsonResponse({ error: 'Unauthorized', message: '請先以主人帳號權杖登入。' }, 401, extraHeaders);
+    }
+    const pairings = await store.getMusePairingsByOwner(verified.userId);
+    const requestedCharId = url.searchParams.get('characterId')?.trim() || undefined;
+    let targetChar: StoredCharacter | undefined;
+    let matchedMuseId = '';
+    if (requestedCharId) {
+      const pairing = pairings.find((p) => p.characterId === requestedCharId);
+      const candidate = await store.getCharacterById(requestedCharId);
+      const isOwned = Boolean(pairing) || (candidate?.userId === verified.userId);
+      if (!isOwned) {
+        return jsonResponse({ error: 'Forbidden', message: '無權觀戰非本人配對之角色。' }, 403, extraHeaders);
+      }
+      targetChar = candidate;
+      matchedMuseId = pairing?.id ?? candidate?.userId ?? '';
+    } else {
+      const pairedWithChar = pairings.find((p) => Boolean(p.characterId));
+      if (pairedWithChar?.characterId) {
+        targetChar = await store.getCharacterById(pairedWithChar.characterId);
+        matchedMuseId = pairedWithChar.id;
+      } else {
+        const ownedChars = await store.getCharactersForUser(verified.userId);
+        targetChar = ownedChars[0];
+        matchedMuseId = targetChar?.userId ?? '';
+      }
+    }
+    if (!targetChar) {
+      return jsonResponse(
+        {
+          success: true,
+          character: null,
+          activeParty: null,
+          activeMission: null,
+          museNotes: '',
+          recentActivity: []
+        },
+        200,
+        extraHeaders
+      );
+    }
+    const feedPayload = await buildSpectatorFeedPayload(store, targetChar, matchedMuseId);
+    return jsonResponse(feedPayload, 200, extraHeaders);
+  }
+
   // GET /api/characters/user/:userId - Fetch all characters for user
   if (method === 'GET' && path.startsWith('/api/characters/user/')) {
     const userId = decodeURIComponent(path.slice('/api/characters/user/'.length));
-    const chars = await store.getCharactersForUser(userId);
+    const rawChars = await store.getCharactersForUser(userId);
+    const chars = await hydrateCharactersStoryProgress(store, rawChars);
     return jsonResponse({ success: true, characters: chars }, 200, extraHeaders);
   }
 

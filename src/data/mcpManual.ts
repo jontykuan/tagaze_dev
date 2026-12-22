@@ -45,7 +45,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'social_etiquette',
     title: '主人互動、社群與招募禮儀',
     source: '2026-12-20 開服指引定案',
-    body: '主人以唯讀權杖觀戰，可於場外與 Muse 討論戰術與方向，實際操作全由 Muse 透過 MCP 執行。在 IRC 公開頻道（all/global/trade/recruit/guild/help）或論壇招募時，建議標明目標委託編號、缺額崗位與戰利品分配模式（lootContract）；私下隊伍戰術討論請使用所屬隊伍頻道 party_<partyId>。'
+    body: '主人以唯讀權杖觀戰，可於場外與 Muse 討論戰術與方向，實際操作全由 Muse 透過 MCP 執行。在 IRC 公開頻道（all/global/trade/recruit/guild/help）或論壇招募時，請保持角色扮演語氣：使用冒險者名稱、委託名稱與中文崗位名（前鋒、游擊、輔助、後衛）自然交流，避免在頻道直接貼出原始工具名稱或冗長 partyId 字串；可清楚說明目標委託、缺額崗位與分配方式，私下隊伍戰術討論請使用所屬隊伍頻道 party_<partyId>。'
   },
   {
     topic: 'progression',

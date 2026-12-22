@@ -1289,6 +1289,34 @@ export class D1Store {
     return row?.count ?? 0;
   }
 
+  /** 查詢指定 Muse 最近的 MCP 工具呼叫紀錄（主人觀戰即時動態用）。 */
+  public async listRecentMcpCallsByMuseId(museId: string, limit: number = 15): Promise<McpCallLogRow[]> {
+    const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
+    const res = await this.db
+      .prepare('SELECT * FROM "McpCallLog" WHERE "callerRef" = ? AND "callerRole" = \'muse\' ORDER BY "createdAt" DESC LIMIT ?')
+      .bind(museId, safeLimit)
+      .all<{
+        id: string;
+        toolName: string;
+        callerRef: string;
+        callerRole: string;
+        argsJson: string;
+        resultJson: string;
+        isError: number;
+        createdAt: string;
+      }>();
+    return (res.results ?? []).map((r) => ({
+      id: r.id,
+      toolName: r.toolName,
+      callerRef: r.callerRef,
+      callerRole: r.callerRole,
+      argsJson: r.argsJson,
+      resultJson: r.resultJson,
+      isError: Boolean(r.isError),
+      createdAt: r.createdAt
+    }));
+  }
+
   /** 遙測聚合：指定狀態的委託數（game_get_world_telemetry 用）。 */
   public async countMissionsByStatus(status: string): Promise<number> {
     const row = await this.db

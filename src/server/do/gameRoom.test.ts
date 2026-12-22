@@ -1,8 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import { createTestStore } from '../mcp/testUtils';
+import { describe, it, expect, vi } from 'vitest';
+import { createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from '../mcp/testUtils';
 import { GameRoom } from './gameRoom';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { spawnMatrixToPoolTokens } from '../engine/spawnMatrixPool';
+import { D1Store } from '../db/d1Store';
+import { executeMcpTool } from '../mcp/executor';
+import { hashPassword } from '../utils/cryptoAuth';
+import { claimMuseToken } from '../mcp/identity';
+import type { McpCaller } from '../mcp/types';
 
 describe('GameRoom.advanceOneTick', () => {
   it('CM40201 tick 1 injects phase 2 spawnMatrix and returns full incident summary', async () => {
@@ -178,5 +183,167 @@ describe('GameRoom.advanceOneTick', () => {
     const resetParty = await store.getPartyById('party_cm40201_done');
     expect(resetParty?.status).toBe('recruiting');
     expect(resetParty?.commissionId).toBeUndefined();
+  });
+
+  it('PT-343: preserves equippedItems and merges concurrent D1 flags/gear alongside settlement rewards and skill proficiency', async () => {
+    const store = createTestStore();
+    const now = new Date().toISOString();
+    const u1 = await store.createUser('p31@test.local', 'hash');
+    const initialChar = {
+      id: 'char_p31',
+      userId: u1.id,
+      name: 'MergeHero',
+      level: 1,
+      exp: 0,
+      silver: 50,
+      reputation: 0,
+      completedMissionsCount: 0,
+      inventory: [{ itemId: 'WP01001', quantity: 1 }, { itemId: 'AR04001', quantity: 1 }],
+      equippedItems: ['WP01001', 'AR04001'],
+      equippedSkills: [{ skillId: 'SK10101', slotIndex: 0, tactics: [] }],
+      learnedSkills: ['SK10101'],
+      attributes: { str: 10, agi: 10, vit: 10, int: 10, dex: 10, luk: 10, spr: 10 },
+      skills: { SK10101: 1 },
+      flags: { initialFlag: true },
+      createdAt: now
+    } as never;
+    await store.saveCharacter(initialChar);
+
+    const party = {
+      id: 'party_p31',
+      leaderId: 'char_p31',
+      destination: '安卡拉下水道',
+      commissionId: 'CM40201',
+      status: 'in_mission',
+      rule: {
+        type: 'open',
+        departureRule: 'manual_by_leader',
+        lootContract: 'equal_split',
+        maxMembers: 8,
+        requiredRoles: { vanguard: 1 }
+      },
+      members: [
+        { characterId: 'char_p31', name: 'MergeHero', role: 'vanguard', isLeader: true, joinedAt: now }
+      ],
+      pendingApplicants: [],
+      createdAt: now
+    } as never;
+    await store.createParty(party, { captainDominantBias: 'CAUTIOUS' });
+
+    const cm40201 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40201')!;
+    const phase4Tokens = spawnMatrixToPoolTokens(cm40201.phases![cm40201.phases!.length - 1].spawnMatrix, 4);
+    await store.createMissionSession({
+      id: 'm_p31',
+      partyId: 'party_p31',
+      destination: '安卡拉下水道',
+      commissionId: 'CM40201',
+      currentTick: 3,
+      maxTicks: 4,
+      status: 'in_progress',
+      poolTokensJson: JSON.stringify(phase4Tokens),
+      logsJson: '[]',
+      createdAt: now,
+      lastTickAt: now
+    });
+
+    // Simulate a concurrent town D1 update after GameRoom loads the pre-tick character snapshot
+    const origGet = D1Store.prototype.getCharacterById;
+    let firstFetchDone = false;
+    const spy = vi.spyOn(D1Store.prototype, 'getCharacterById').mockImplementation(async function (this: D1Store, id: string) {
+      const res = await origGet.call(this, id);
+      if (id === 'char_p31' && !firstFetchDone && res) {
+        firstFetchDone = true;
+        // Concurrent town update writes new flags and equippedItems directly into D1
+        const concurrent = {
+          ...res,
+          equippedItems: ['WP01001', 'AR04001', 'AR13001'],
+          flags: { ...((res as any).flags ?? {}), concurrentTownFlag: 'preserved' }
+        };
+        await this.saveCharacter(concurrent as any);
+        // Simulate tick mutating skill proficiency on the stale pre-tick object
+        (res as any).skills = { ...((res as any).skills ?? {}), SK10101: 2 };
+      }
+      return res;
+    });
+
+    try {
+      const state = {
+        id: { name: 'm_p31', toString: () => 'm_p31' },
+        storage: { get: async () => undefined, put: async () => {} },
+        getWebSockets: () => []
+      } as unknown as DurableObjectState;
+      const env = {
+        DB: (store as unknown as { db: D1Database }).db,
+        CHAT_HUB: {} as DurableObjectNamespace
+      };
+      const room = new GameRoom(state, env);
+      const res = await room.fetch(new Request('http://do/api/missions/m_p31/tick', { method: 'POST' }));
+      expect(res.status).toBe(200);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const finalChar = (await store.getCharacterById('char_p31')) as any;
+    expect(finalChar.equippedItems).toEqual(['WP01001', 'AR04001', 'AR13001']);
+    expect(finalChar.flags?.concurrentTownFlag).toBe('preserved');
+    expect(finalChar.silver).toBeGreaterThan(50);
+    expect(finalChar.exp).toBeGreaterThan(0);
+    expect(finalChar.completedMissionsCount).toBe(1);
+    expect(finalChar.completedMissionIds).toContain('CM40201');
+    expect(finalChar.inventory.length).toBeGreaterThan(2);
+  });
+
+  it('PT-343: rejects equip_gear and unequip_gear with CHARACTER_IN_MISSION when character is in_mission', async () => {
+    const store = createTestStore();
+    const deps = makeTestDeps(store);
+    const owner = await store.createUser('lock@test.local', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId } = await claimMuseToken(store, owner.id, 'MUSE_LOCK_KEY', ['MUSE_LOCK_KEY']);
+    const createdRes = await executeMcpTool(
+      'game_create_character',
+      { playerName: '任務鎖定者', race: 'human', gender: 'male' },
+      { role: 'muse', museId },
+      deps
+    );
+    const charId = parseResult(createdRes).character.id as string;
+    const museCaller: McpCaller = { role: 'muse', museId, characterId: charId };
+
+    const ch = (await store.getCharacterById(charId))!;
+    ch.inventory = [{ itemId: 'WP01001', quantity: 1 }, { itemId: 'AR04001', quantity: 1 }] as any;
+    ch.equippedItems = ['WP01001'];
+    await store.saveCharacter(ch);
+
+    const now = new Date().toISOString();
+    await store.createParty({
+      id: 'party_lock_1',
+      leaderId: charId,
+      destination: 'CM40201',
+      commissionId: 'CM40201',
+      status: 'in_mission',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 4, requiredRoles: { vanguard: 1 } },
+      members: [{ characterId: charId, name: '任務鎖定者', role: 'vanguard', isLeader: true, joinedAt: now }],
+      pendingApplicants: [],
+      createdAt: now
+    } as never, { captainDominantBias: 'CAUTIOUS' });
+
+    const equipRes = await executeMcpTool(
+      'game_act',
+      { action: 'equip_gear', itemIds: ['AR04001'] },
+      museCaller,
+      deps
+    );
+    expect(equipRes.isError).toBe(true);
+    expect(parseResult(equipRes).error).toBe('CHARACTER_IN_MISSION');
+
+    const unequipRes = await executeMcpTool(
+      'game_act',
+      { action: 'unequip_gear', itemIds: ['WP01001'] },
+      museCaller,
+      deps
+    );
+    expect(unequipRes.isError).toBe(true);
+    expect(parseResult(unequipRes).error).toBe('CHARACTER_IN_MISSION');
+
+    const after = (await store.getCharacterById(charId))!;
+    expect(after.equippedItems).toEqual(['WP01001']);
   });
 });

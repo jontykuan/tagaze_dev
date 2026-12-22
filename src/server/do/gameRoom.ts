@@ -1,5 +1,6 @@
 /// <reference path="../../../worker-configuration.d.ts" />
 import { D1Store, type MissionSessionRow } from '../db/d1Store';
+import type { StoredCharacter } from '../db/fileDb';
 import type { MissionSession } from '../db/inMemoryDb';
 import { TickScheduler } from '../engine/tickScheduler';
 import { dispatchParty, newMissionId } from '../engine/missionDispatch';
@@ -58,6 +59,60 @@ import { jsonResponse, isWebSocketUpgrade, missionIdFromPath, eventIdFromPath } 
 export interface GameRoomEnv {
   DB: D1Database;
   CHAT_HUB: DurableObjectNamespace;
+}
+
+interface CharacterMissionDelta {
+  silverDelta?: number;
+  expDelta?: number;
+  reputationDelta?: number;
+  completedMissionsCountDelta?: number;
+  completedMissionId?: string;
+  lootDrops?: Array<{ itemId: string; quantity: number }>;
+  skills?: Record<string, number>;
+}
+
+function mergeLootDropsIntoInventory(
+  rawInventory: unknown,
+  lootDrops: Array<{ itemId: string; quantity: number }>
+): Array<{ itemId: string; quantity: number }> {
+  const inv = Array.isArray(rawInventory)
+    ? rawInventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e }))
+    : [];
+  for (const drop of lootDrops) {
+    const existing = inv.find((e: { itemId?: string }) => e.itemId === drop.itemId);
+    if (existing) existing.quantity = (existing.quantity ?? 1) + drop.quantity;
+    else inv.push({ itemId: drop.itemId, quantity: drop.quantity });
+  }
+  return inv;
+}
+
+async function mergeMissionDeltaAndSave(
+  store: D1Store,
+  characterId: string,
+  fallback: StoredCharacter,
+  delta: CharacterMissionDelta
+): Promise<StoredCharacter> {
+  const fresh = ((await store.getCharacterById(characterId)) ?? fallback) as any;
+  if (delta.silverDelta) fresh.silver = (fresh.silver ?? 0) + delta.silverDelta;
+  if (delta.expDelta) fresh.exp = (fresh.exp ?? 0) + delta.expDelta;
+  if (delta.reputationDelta) fresh.reputation = (fresh.reputation ?? 0) + delta.reputationDelta;
+  if (delta.completedMissionsCountDelta) {
+    fresh.completedMissionsCount = (fresh.completedMissionsCount ?? 0) + delta.completedMissionsCountDelta;
+  }
+  if (delta.completedMissionId) {
+    const prevIds: string[] = Array.isArray(fresh.completedMissionIds) ? fresh.completedMissionIds : [];
+    if (!prevIds.includes(delta.completedMissionId)) {
+      fresh.completedMissionIds = [...prevIds, delta.completedMissionId];
+    }
+  }
+  if (delta.lootDrops && delta.lootDrops.length > 0) {
+    fresh.inventory = mergeLootDropsIntoInventory(fresh.inventory, delta.lootDrops);
+  }
+  if (delta.skills) {
+    fresh.skills = { ...(fresh.skills ?? {}), ...delta.skills };
+  }
+  await store.saveCharacter(fresh);
+  return fresh;
 }
 
 export class GameRoom {
@@ -422,25 +477,19 @@ export class GameRoom {
         const overLevel = Math.max(0, (ch.level ?? 1) - (recLevel + 2));
         const expFactor = Math.max(0.2, 1 - overLevel * 0.15);
         const gainedExp = Math.max(1, Math.floor(baseExpShare * expFactor));
-        ch.silver = (ch.silver ?? 0) + silverShare;
-        ch.exp = (ch.exp ?? 0) + gainedExp;
-        session.logs.push(
-          `[結算] ${ch.name} 獲得 銀幣 ${silverShare}、經驗 ${gainedExp} EXP（累計 ${ch.exp} EXP，可透過 upgrade_stat 消耗經驗提升屬性與等級）。`
-        );
-        ch.reputation = (ch.reputation ?? 0) + (commission.rewardReputation ?? 0);
-        ch.completedMissionsCount = (ch.completedMissionsCount ?? 0) + 1;
-        const prevIds = Array.isArray(ch.completedMissionIds) ? ch.completedMissionIds : [];
         const completedCommId = row.commissionId || session.destination;
-        if (completedCommId && !prevIds.includes(completedCommId)) {
-          ch.completedMissionIds = [...prevIds, completedCommId];
-        }
-        const inv = Array.isArray(ch.inventory) ? ch.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
         const memberDrops = lootRes.perMemberLoot[ch.id] ?? [];
-        for (const drop of memberDrops) {
-          const existing = inv.find((e: { itemId?: string }) => e.itemId === drop.itemId);
-          if (existing) existing.quantity = (existing.quantity ?? 1) + drop.quantity;
-          else inv.push({ itemId: drop.itemId, quantity: drop.quantity });
-        }
+        const saved = await mergeMissionDeltaAndSave(store, ch.id, ch, {
+          silverDelta: silverShare,
+          expDelta: gainedExp,
+          reputationDelta: commission.rewardReputation ?? 0,
+          completedMissionsCountDelta: 1,
+          completedMissionId: completedCommId,
+          lootDrops: memberDrops
+        });
+        session.logs.push(
+          `[結算] ${ch.name} 獲得 銀幣 ${silverShare}、經驗 ${gainedExp} EXP（累計 ${saved.exp} EXP，可透過 upgrade_stat 消耗經驗提升屬性與等級）。`
+        );
         rewardsSummary.push({
           characterId: ch.id,
           name: ch.name,
@@ -456,8 +505,6 @@ export class GameRoom {
             quantity: d.quantity
           }))
         });
-        ch.inventory = inv;
-        await store.saveCharacter(ch);
       }
     }
 
@@ -475,10 +522,12 @@ export class GameRoom {
     };
     await store.saveMissionSession(updatedRow);
 
-    // 熟練度變更寫回角色列（只寫 skills 真有變動的成員）。
+    // 熟練度變更寫回角色列（只寫 skills 真有變動的成員，重撈最新 D1 列避免覆寫城鎮裝備與結算獎勵）。
     for (const [characterId, ch] of characters) {
       if (JSON.stringify((ch as { skills?: unknown }).skills ?? {}) !== skillsBefore.get(characterId)) {
-        await store.saveCharacter(ch);
+        await mergeMissionDeltaAndSave(store, characterId, ch, {
+          skills: (ch as { skills?: Record<string, number> }).skills ?? {}
+        });
       }
     }
 
