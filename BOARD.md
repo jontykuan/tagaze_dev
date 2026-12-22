@@ -1058,3 +1058,8 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測 look.party.rule/invite 驗證/單人清單文案。詳細：荷姆本機 cover17-summary.md、cover17-player-1~6.md。
 結果：PT-320~322 未重現（rule 三處一致且密碼零洩漏、成員 fitSummary 非空、invite 錯誤碼正確、單人清單 8 支含 CM40304）。
 問題：PT-323~329 皆低（rule 無 lootContract、成員 requirements 只列本人崗位、quickstart 未列 departureRule enum、form 無 injectedNpcs、invite 去重/冷卻、文案數字差、序章提示錯位）。
+
+### open15 10人模擬開服紀錄（2026-12-22，荷姆協調者＋10 玩家，main `597a026`，純 MCP＋觀戰截圖）
+
+經過：序章 10/10，第一章選邊 2/10（皆 03a，理由記經歷檔），其餘分散經濟/支線/論壇/拍賣/天賦。詳細：荷姆本機 open15-summary.md、open15-player-1~10.md、open15-spectate-*.png。
+問題：PT-330（中）affordances 委託只回 6/46 分頁不生效；PT-331（中）學技二選一只有技能 ID；PT-332（中）換委託 suggestedCall 舊隊 dispatch 必失敗；PT-333（中）選邊不含信件內容；PT-343（中）委託後 equippedItems 被清空無提示；PT-334~342/344~345 低。
