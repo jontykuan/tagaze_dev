@@ -604,7 +604,7 @@ export async function executeMcpTool(
           semanticDescription: '安迦羅聖都（上城區／下城區／城郊暗渠）。',
           availableActions,
           blockedActions,
-          commissionRewardSplitRule: '每人基準獎池×多崗位協作×達成率：F/E 級低階委託（minMembers=1 可單人）單人不扣減，D/C 級隨不同崗位數拉開倍率與達成率上限（同崗位封頂 0.75x/0.65x），3–4 崗位達標加發超額戰利品（依 lootContract 分配）',
+          commissionRewardSplitRule: '每人基準獎池×多崗位協作×達成率：部分低階委託（minMembers=1，如 F 級 CM40401~40403、E 級 CM40204/40209/40212/40217，另含 C 級單人劇情 CM40304）可單人出發且 F/E 單人不扣減；D/C 級組隊隨不同崗位數拉開倍率與達成率上限（同崗位封頂 0.75x/0.65x），3–4 崗位達標加發超額戰利品（依 lootContract 分配）',
           commissionsTotal: filteredCommissions.length,
           commissionsOffset: commOffset,
           commissionsLimit: commLimit,
@@ -2129,13 +2129,16 @@ export async function executeMcpTool(
             .map((id) => findCombatNpcPrototype(id))
             .filter((p): p is NonNullable<typeof p> => Boolean(p))
             .map((p) => ({ id: p.id, name: p.name, role: p.role, position: p.position }));
+          const safePartyView = sanitizePartyForResponse(party);
           payload.party = {
             partyId: party.id,
             status: party.status,
             destination: party.destination,
-            recruitmentMode: party.rule?.type ?? 'open',
-            hasPassword: Boolean(party.rule?.password),
-            lootContract: party.rule?.lootContract ?? 'equal_split',
+            recruitmentMode: safePartyView.recruitmentMode,
+            departureRule: safePartyView.departureRule,
+            hasPassword: safePartyView.hasPassword,
+            lootContract: safePartyView.lootContract,
+            rule: safePartyView.rule,
             divisionVersion: settings.divisionVersion,
             isReady: settings.isReady,
             ...(partyInjectedNpcs.length > 0 ? { injectedNpcs: partyInjectedNpcs } : {}),
@@ -2871,9 +2874,18 @@ export async function executeMcpTool(
       case 'game_invite_party': {
         const museErr = requireMuse(caller);
         if (museErr) return museErr;
-        const party = await store.getPartyById(String(a.partyId ?? ''));
-        if (!party || party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以邀請成員。');
+        const invitePartyId = typeof a.partyId === 'string' ? a.partyId.trim() : '';
+        if (!invitePartyId) return err('INVALID_ARGS', 'partyId is required.');
+        const party = await store.getPartyById(invitePartyId);
+        if (!party) return err('PARTY_NOT_FOUND', `找不到隊伍 "${invitePartyId}"。`);
+        if (party.leaderId !== caller.characterId) return err('PERMISSION_DENIED', '只有隊長可以邀請成員。');
         if (party.status !== 'recruiting') return err('PARTY_NOT_RECRUITING', '隊伍目前非招募中。');
+        const rawPos = a.position ?? a.role;
+        const validInvitePositions = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'];
+        if (rawPos !== undefined && (typeof rawPos !== 'string' || !validInvitePositions.includes(rawPos))) {
+          return err('INVALID_ARGS', `position/role 必須為 ${validInvitePositions.join('/')} 之一。`);
+        }
+        const invitePosition = (rawPos as PartyRole | undefined) ?? 'vanguard';
         const rawInvitee = String(a.characterId ?? a.characterName ?? a.name ?? '');
         let targetChar = await store.getCharacterById(rawInvitee);
         if (!targetChar && rawInvitee) {
@@ -2891,7 +2903,7 @@ export async function executeMcpTool(
           party.members = party.members.map((m) => ({ ...m, isReady: false, readyDivisionVersion: undefined }));
           await store.resetPartyReadiness(party.id);
         }
-        const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: (a.position as PartyRole | undefined) ?? 'vanguard', createdAt: new Date().toISOString() };
+        const invite: PartyInvite = { partyId: party.id, inviterId: caller.characterId!, inviteeId: targetChar.id, position: invitePosition, createdAt: new Date().toISOString() };
         party.pendingInvites = [...(party.pendingInvites ?? []), invite];
         await store.saveParty(party);
         return ok({ success: true, party: sanitizePartyForResponse(party), invite });

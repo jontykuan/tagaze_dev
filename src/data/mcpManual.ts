@@ -111,7 +111,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'party_roles',
     title: '四崗位與階段可用行動',
     source: 'GLOSSARY.md 3.1',
-    body: '四大正統崗位：vanguard 前鋒、guerrilla 游擊（別名 scout）、aider 輔助（別名 support）、rearguard 後衛。委託由任意長度之階段序列組成（move 移動階段、execution 執行階段），首尾必為 move。move 階段可用行動：前鋒 [scout, counter]、游擊 [scout, work]、輔助 [counter, support]、後衛 [support, work]。execution 階段可用行動：前鋒 [counter, support]、游擊 [scout, work]、輔助 [support, work]、後衛 [scout, counter]。委託結算採每人基準獎池×多崗位協作×達成率：F 級（CM40401~40403）與部分 E 級（CM40204/40209/40212/40217）為 minMembers=1 開放單人出發且單人不扣減（1.00x）；D/C 級須滿足隊伍人數與必要崗位，若全員同崗位（1 種崗位）受單崗位封頂（D 級 0.75x/上限 80%、C 級 0.65x/上限 70%），2/3/4 種不同崗位拉開協作倍率與達成率上限，滿表現時 3–4 崗位解鎖額外戰利品（依 lootContract 分配）。'
+    body: '四大正統崗位：vanguard 前鋒、guerrilla 游擊（別名 scout）、aider 輔助（別名 support）、rearguard 後衛。委託由任意長度之階段序列組成（move 移動階段、execution 執行階段），首尾必為 move。move 階段可用行動：前鋒 [scout, counter]、游擊 [scout, work]、輔助 [counter, support]、後衛 [support, work]。execution 階段可用行動：前鋒 [counter, support]、游擊 [scout, work]、輔助 [support, work]、後衛 [scout, counter]。委託結算採每人基準獎池×多崗位協作×達成率：部分低階委託（F 級 CM40401~40403、E 級 CM40204/40209/40212/40217）與 C 級單人劇情委託（CM40304）為 minMembers=1 開放單人出發（F/E 單人不扣減，1.00x）；D/C 級組隊委託須滿足隊伍人數與必要崗位，若全員同崗位（1 種崗位）受單崗位封頂（D 級 0.75x/上限 80%、C 級 0.65x/上限 70%），2/3/4 種不同崗位拉開協作倍率與達成率上限，滿表現時 3–4 崗位解鎖額外戰利品（依 lootContract 分配）。'
   },
   {
     topic: 'tick_steps',

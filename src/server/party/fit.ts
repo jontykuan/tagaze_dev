@@ -303,9 +303,14 @@ export function scopeFitSummary(
   }
   const own = summary.members?.find((m) => m.characterId === requesterCharacterId);
   const ownFills = own?.fills ?? [];
+  const matched = summary.requirements.filter((r) => ownFills.includes(r.id));
+  const memberRequirements =
+    matched.length > 0
+      ? matched
+      : summary.requirements.filter((r) => r.id === 'size' || r.id === 'level');
   return {
     scope: 'member',
-    requirements: summary.requirements.filter((r) => ownFills.includes(r.id)),
+    requirements: memberRequirements,
     member: own ?? {
       characterId: requesterCharacterId,
       name: '',
