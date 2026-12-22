@@ -1063,3 +1063,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 
 經過：序章 10/10，第一章選邊 2/10（皆 03a，理由記經歷檔），其餘分散經濟/支線/論壇/拍賣/天賦。詳細：荷姆本機 open15-summary.md、open15-player-1~10.md、open15-spectate-*.png。
 問題：PT-330（中）affordances 委託只回 6/46 分頁不生效；PT-331（中）學技二選一只有技能 ID；PT-332（中）換委託 suggestedCall 舊隊 dispatch 必失敗；PT-333（中）選邊不含信件內容；PT-343（中）委託後 equippedItems 被清空無提示；PT-334~342/344~345 低。
+
+### Ticket30-34 複測紀錄（2026-12-22，荷姆協調者＋6 玩家，main `04e9b33`，純 MCP＋觀戰 API）
+
+經過：複測分頁/學技/結算裝備/崗位適性/觀戰 feed。詳細：荷姆本機 cover18-summary.md、cover18-player-1~6.md。
+結果：分頁翻完 46 支、結算裝備保留、in_mission 換裝擋下、leaderName 申請入隊、觀戰 feed 401/403/200 與獨白呈現皆實測有回傳。
+問題：PT-346（中）學技/選邊被擋無 nodes、無 CHOICE_REQUIRED；PT-347~353 低。
