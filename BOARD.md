@@ -1052,3 +1052,9 @@ act_10030_02 選項「將信件交給多多羅」加「這封信感覺是騙人�
 經過：複測三處 requiredRoles 一致與 settlementLines。詳細：荷姆本機 cover16-summary.md、cover16-player-1~6.md；cover15 明細 brief 同步留檔。
 結果：PT-311/312 未重現（七支單人委託三處一致無缺崗位、CM40101 三處 {rearguard:1}、F/E/D 結算皆含 settlementLines 首行 [結算評級]）。
 問題：PT-320（低）成員視角 fitSummary requirements=[]、look.party 無 rule；PT-321（低）invite 未帶 partyId 誤回 PERMISSION_DENIED、role 參數靜默忽略；PT-322（低）CM40304 不在 manual 單人清單、affordances 文案泛稱 F/E 可單人。延續 PT-314~318。
+
+### PT-320~322 複測紀錄（2026-12-22，荷姆協調者＋6 玩家，main `fee9ea4`，純 MCP）
+
+經過：複測 look.party.rule/invite 驗證/單人清單文案。詳細：荷姆本機 cover17-summary.md、cover17-player-1~6.md。
+結果：PT-320~322 未重現（rule 三處一致且密碼零洩漏、成員 fitSummary 非空、invite 錯誤碼正確、單人清單 8 支含 CM40304）。
+問題：PT-323~329 皆低（rule 無 lootContract、成員 requirements 只列本人崗位、quickstart 未列 departureRule enum、form 無 injectedNpcs、invite 去重/冷卻、文案數字差、序章提示錯位）。
