@@ -45,6 +45,73 @@ export interface TownNpcSeed {
   dialogues: string[];
 }
 
+export interface RegionalTownSeed {
+  id: string;
+  name: string;
+  regionId: string;
+  operationTier: TownOperationTier;
+  requiredAct: string;
+  description: string;
+  supportsItemShop?: boolean;
+  supportsEquipShop?: boolean;
+  supportsCraft?: boolean;
+}
+
+export const REGIONAL_TOWNS: readonly RegionalTownSeed[] = [
+  {
+    id: 'TW01003',
+    name: '希歐司綠洲',
+    regionId: 'sios_oasis',
+    operationTier: 'mid',
+    requiredAct: 'act_10010_06',
+    description: '提美亞拉沙漠中的重要商隊綠洲據點，提供中階藥水草藥買賣，並於後續解鎖高階封印工藝鍛造。',
+    supportsItemShop: true,
+    supportsCraft: true
+  },
+  {
+    id: 'TW01004',
+    name: '森之城寨祈魯雅',
+    regionId: 'mist_forest',
+    operationTier: 'mid',
+    requiredAct: 'act_10020_07',
+    description: '迷霧森林外圍的精靈與混血聚落城寨，提供中階森林皮革防具與林地物資補給。',
+    supportsEquipShop: true
+  },
+  {
+    id: 'TW01008',
+    name: '北境城鎮',
+    regionId: 'northern_highlands',
+    operationTier: 'high',
+    requiredAct: 'act_20000_01',
+    description: '高原人鎮守的北境邊城，集結高階魔法學堂、遺跡殘件鑑定與雪原情報網。',
+    supportsItemShop: true
+  },
+  {
+    id: 'TW01009',
+    name: '沼人聚落',
+    regionId: 'swamp_settlement',
+    operationTier: 'high',
+    requiredAct: 'act_20000_01',
+    description: '半封閉的沼人祖地暗河聚落，提供水淬鍛造、水道裝備改裝與汙染毒素診治。',
+    supportsCraft: true
+  },
+  {
+    id: 'TW01010',
+    name: '獸化人聚落',
+    regionId: 'beastkin_settlement',
+    operationTier: 'high',
+    requiredAct: 'act_20000_01',
+    description: '獸化人隱居聚落，獨有降靈術傳承與對外行商物資交易窗口。',
+    supportsItemShop: true
+  }
+];
+
+export function findRegionalTown(idOrName: string): RegionalTownSeed | undefined {
+  const clean = idOrName.trim();
+  if (!clean) return undefined;
+  return REGIONAL_TOWNS.find((t) => t.id === clean || t.name === clean || t.regionId === clean);
+}
+
 export const REGIONAL_TOWN_NPC_ROSTER: TownNpcSeed[] = [
   // === 希歐司綠洲 (TW01003, 中階；地下宮殿開啟後升級高階) ===
   {

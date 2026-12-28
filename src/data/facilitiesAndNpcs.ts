@@ -1,5 +1,5 @@
-import { REGIONAL_TOWN_NPC_ROSTER, type TownNpcSeed } from './townNpcRoster';
-export { REGIONAL_TOWN_NPC_ROSTER, type TownNpcSeed, type TownOperationTier } from './townNpcRoster';
+import { REGIONAL_TOWN_NPC_ROSTER, REGIONAL_TOWNS, findRegionalTown, type TownNpcSeed, type RegionalTownSeed } from './townNpcRoster';
+export { REGIONAL_TOWN_NPC_ROSTER, REGIONAL_TOWNS, findRegionalTown, type TownNpcSeed, type RegionalTownSeed, type TownOperationTier } from './townNpcRoster';
 
 /**
  * Town Facilities and NPCs Master Seed Data

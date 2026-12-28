@@ -14,11 +14,11 @@
 | 1-3 | wrangler deploy 與 web 呈現 | `[BLOCKED_K]` | 需 K 授權部署與網域選擇 | 已新增 `src/mobile/utils/apiBase.ts` 並移除前端 6 檔 `localhost:3000` 硬編碼；待 K 授權 `wrangler deploy` |
 | 1-4 | MCP endpoint 與配對說明 | `[BLOCKED_K]` | 需 K 決定公開範圍 | 已產出 `docs/ops/MCP_PAIRING_GUIDE.md`（36 工具＋配對流程＋錯誤碼，零真實 key） |
 | 1-5 | 野生 Muse 配對實測 | `[BLOCKED_K]` | 需 1-4 + K 封測邀請名單 | 待部署後由荷姆執行 |
-| 1-6 | 城鎮 NPC 入口處理（封測範圍） | `[BLOCKED_K]` | 需 K 裁定：隱藏／標示未開放／提前接線 | 可於 2-1/2-3 實作前先依 K 裁定處置 |
+| 1-6 | 城鎮 NPC 入口處理（封測範圍） | `[DONE]` | 已採建議方案提前以 2-3 完整接線 | 22 名 NPC 與 5 座區域據點全數接線、無死路，未解鎖 NPC 不洩漏 metadata |
 | 1-7 | 論壇共創蒐集運作 | `[BLOCKED_K]` | 需 1-1/1-3 + K 審閱節奏 | 程式與 CLI 已就緒（`3be4d48`、`8b52ab5`），待部署重驗 |
 | 2-1 | `act_20000` 章節定義 | `[DONE]` | 無 | 已定義 `act_20000_01`..`05`、`QL20000` 與 `CHAPTER_PREREQ_ANY` 雙線前置守衛，消除 14 名高階 NPC 永鎖問題 |
 | 2-2 | 幕 2-1 至 2-5 實裝 | `[DONE]` | 2-4 大公主試煉嚴守幕表骨架未超寫 | 已實裝 5 幕雙線對照劇情、13 項關鍵選擇旗標與收束獎勵、接線 `storyImpact` 與 `post_story_discuss_ch2_end` |
-| 2-3 | 城鎮 NPC 功能窗口接線 | `[TODO]` | 無 | 22 名 roster 功能窗口接線、visit 可達、telemetry 計入 |
+| 2-3 | 城鎮 NPC 功能窗口接線 | `[DONE]` | 無 | 5 座區域據點可 `visit_facility`、11 名功能 NPC 全數可執行（零 `NOT_IMPLEMENTED`）、`callable` 一致、`telemetry` 計入全部 22 名、`buy_item`/`craft_item` 支援區域據點 |
 | 2-4 | B/A 委託 | `[TODO]` | 無 | 依魔物獵人階梯難度與劇情解鎖實作 |
 | 2-5 | 延續文案清零 | `[DONE]` | 無 | Q10102 酗酒定性、Q10105 沙漠中心座標、斯提爾秘鑰殘留訊息全數清零且主檔與 toml/json 鏡像同步 |
 | 3-1 | 幕 3-1 至 3-4（綠洲、森林、獸化人） | `[TODO]` | 無 | 依階段二完成後推進 |
@@ -54,4 +54,4 @@
 
 ## 進度日誌
 
-- `2026-12-28`（Batch 2A）：完成 `2-1`（`act_20000_01`..`05` 與 `QL20000`、雙線前置守衛）與 `2-2`（幕 2-1 至 2-5 劇情、13 項選擇、`storyImpact`、`post_story_discuss_ch2_end` 討論帖）；排程接續執行 `2-3`（22 名城鎮 NPC 功能窗口接線與 telemetry 計入）→ `2-4`（B/A 委託）→ `4-2` 剩餘單測 → `4-3` 低問題批次 → 階段三。
+- `2026-12-28`（定時排程 Iteration 1）：完成 `2-3`（同步結案 `1-6` 與 cover25 相關中風險）：新增 `REGIONAL_TOWNS`（`TW01003`..`TW01010`）、接通 5 座區域據點 `game_visit_facility` 與 11 名功能 NPC 服務窗口、`game_act` 支援區域商舖與工藝據點、修正 `services.callable` 矛盾與未解鎖 metadata 洩漏、`game_get_world_telemetry` 計入 22 名區域 NPC。下一輪排程進入 `2-4`（B/A 級委託）。

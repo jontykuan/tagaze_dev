@@ -75,7 +75,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'shops_and_npcs',
     title: '商店交易與 NPC 服務說明',
     source: '2026-12-20 設施與交易指引',
-    body: '進入設施（game_visit_facility）或與店主對話（game_interact_npc）即可檢視 shopCatalog 商品目錄。道具店（FC00105，泰納）販售消耗品並唯一提供出售（sell_item，五折回收，任務道具與已裝備物品不可售）；裝備店（FC00106）與鍛造鋪（FC00103，佛卡）販售武器、防具、盾牌、飾品與基礎鍛造圖紙（buy_item）。非商店類 NPC 服務（如技能研習、專屬事件）請依回傳之 note 指引透過主線／支線劇情（game_advance_story）推進。'
+    body: '進入設施（game_visit_facility）或與店主對話（game_interact_npc）即可檢視 shopCatalog 商品目錄。道具店（FC00105，泰納）販售消耗品並唯一提供出售（sell_item，五折回收，任務道具與已裝備物品不可售）；裝備店（FC00106）與鍛造鋪（FC00103，佛卡）販售武器、防具、盾牌、飾品與基礎鍛造圖紙（buy_item）。隨章節推進解鎖之區域據點（希歐司綠洲 TW01003、森之城寨祈魯雅 TW01004、北境城鎮 TW01008、沼人聚落 TW01009、獸化人聚落 TW01010）亦可透過 game_visit_facility 與 game_interact_npc(npcId, actionType) 使用對應層級之商店、鍛造、考驗與傳承窗口（各層級互不替代）。非直接呼叫類技能學習請依回傳之 note 指引透過主線／支線劇情（game_advance_story）推進。'
   },
   {
     topic: 'recruitment_and_social',

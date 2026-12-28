@@ -19,7 +19,7 @@ import { normalizeCanonicalRole } from '../../domain/mission/commissionSettlemen
 import { dispatchParty } from '../engine/missionDispatch';
 import { handleVote } from '../do/voteHandler';
 import { computeFit, scopeFitSummary, findCommissionForDestination } from '../party/fit';
-import { SEEDED_FACILITIES, REGIONAL_TOWN_NPC_ROSTER, findMasterNpc, findRegionalTownNpc } from '../../data/facilitiesAndNpcs';
+import { SEEDED_FACILITIES, REGIONAL_TOWN_NPC_ROSTER, REGIONAL_TOWNS, findMasterNpc, findRegionalTownNpc, findRegionalTown } from '../../data/facilitiesAndNpcs';
 import { canViewSeededPost, isSystemStoryDiscussionPost } from '../../data/forumSeedPosts';
 import {
   buildStoryImpactSummary,
@@ -814,12 +814,22 @@ export async function executeMcpTool(
             race: rNpc.race,
             operationTier: rNpc.operationTier,
             hasFunction: rNpc.hasFunction,
-            ...(rNpc.functionWindow ? { functionWindow: rNpc.functionWindow } : {}),
-            ...(rNpc.serviceActionType ? { serviceActionType: rNpc.serviceActionType } : {}),
-            requiredAct: rNpc.requiredAct,
+            ...(npcUnlocked && rNpc.functionWindow ? { functionWindow: rNpc.functionWindow } : {}),
+            ...(npcUnlocked && rNpc.serviceActionType ? { serviceActionType: rNpc.serviceActionType } : {}),
+            ...(npcUnlocked ? { requiredAct: rNpc.requiredAct } : {}),
             ...(rNpc.unlockRequirement ? { unlockRequirement: rNpc.unlockRequirement } : {}),
             unlocked: npcUnlocked
           });
+        }
+        for (const rTown of REGIONAL_TOWNS) {
+          if (completedActsForAff.includes(rTown.requiredAct)) {
+            availableActions.push({
+              action: 'visit_facility',
+              tool: 'game_visit_facility',
+              target: rTown.id,
+              label: `${rTown.name}(${rTown.id})`
+            });
+          }
         }
         const regionalTowns = Array.from(regionalTownMap.values());
         return ok({
@@ -946,7 +956,68 @@ export async function executeMcpTool(
         }
         const facility = resolveFacility(facilityId);
         if (!facility) {
-          return err('FACILITY_NOT_FOUND', `找不到設施 "${facilityId}"。`);
+          const regionalTown = findRegionalTown(facilityId);
+          if (!regionalTown) {
+            return err('FACILITY_NOT_FOUND', `找不到設施 "${facilityId}"。`);
+          }
+          const completed = await store.getCompletedActs(target.id);
+          if (!completed.includes(regionalTown.requiredAct)) {
+            return err(
+              'FACILITY_LOCKED',
+              `據點「${regionalTown.name}」須先完成章節 ${regionalTown.requiredAct} 才能前往。`
+            );
+          }
+          (target as unknown as Record<string, unknown>).currentRegion = regionalTown.name;
+          (target as unknown as Record<string, unknown>).currentFacilityId = regionalTown.id;
+          await store.saveCharacter(target);
+          const townNpcs = REGIONAL_TOWN_NPC_ROSTER
+            .filter((n) => n.townId === regionalTown.id && completed.includes(n.requiredAct))
+            .map((n) => ({
+              id: n.id,
+              name: n.title ? `${n.title}‧${n.name}` : n.name,
+              role: n.roleSummary,
+              hasFunction: n.hasFunction,
+              ...(n.functionWindow ? { functionWindow: n.functionWindow } : {}),
+              ...(n.serviceActionType ? { serviceActionType: n.serviceActionType } : {})
+            }));
+          const hasUnlockedCraft = REGIONAL_TOWN_NPC_ROSTER.some(
+            (n) => n.townId === regionalTown.id && n.serviceActionType === 'craft' && completed.includes(n.requiredAct)
+          );
+          return ok({
+            success: true,
+            facility: {
+              id: regionalTown.id,
+              name: regionalTown.name,
+              districtId: regionalTown.regionId,
+              regionId: regionalTown.regionId,
+              regionName: regionalTown.name,
+              operationTier: regionalTown.operationTier,
+              description: regionalTown.description
+            },
+            npcs: townNpcs,
+            ...(regionalTown.supportsItemShop
+              ? {
+                  shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
+                    itemId: i.id,
+                    name: i.name,
+                    priceSilver: i.priceSilver
+                  }))
+                }
+              : regionalTown.supportsEquipShop
+                ? {
+                    shopCatalog: SEEDED_ITEMS.filter(
+                      (i) => ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) && i.priceSilver > 0
+                    ).slice(0, 32).map((i) => ({
+                      itemId: i.id,
+                      name: i.name,
+                      itemType: i.itemType,
+                      priceSilver: i.priceSilver
+                    }))
+                  }
+                : {}),
+            ...(hasUnlockedCraft ? { forgeCatalog: buildForgeCatalog() } : {}),
+            characterLocation: { currentRegion: regionalTown.name, currentFacilityId: regionalTown.id }
+          });
         }
         if (facility.requiredAct) {
           const completed = await store.getCompletedActs(target.id);
@@ -1032,23 +1103,6 @@ export async function executeMcpTool(
           return err('NPC_NOT_FOUND', `找不到 NPC "${npcId}"。`);
         }
         const actionType = (a.actionType as string | undefined) ?? 'dialogue';
-        if (actionType === 'foca_refund_knife_deposit' && npc.id === 'NP50050') {
-          const refundRes = executeStoryChoice('foca_refund_knife_deposit', target, {
-            currentActId: (target as any).currentStoryActId ?? 'act_10101_08b',
-            completedActs: await store.getCompletedActs(target.id)
-          });
-          if (!refundRes.applied) {
-            return err('REFUND_PRECONDITION_UNMET', refundRes.message);
-          }
-          await store.saveCharacter(target);
-          return ok({ success: true, npcId: npc.id, actionType, message: refundRes.message, silver: target.silver });
-        }
-        if (actionType !== 'dialogue') {
-          return err(
-            'NOT_IMPLEMENTED',
-            `NPC 服務 "${actionType}" 尚未接實線：NPC 主檔只有服務項目（services），沒有 NPC->技能／型錄／製作的資料層對照，無法在不編造規則的前提下執行。`
-          );
-        }
         const completed = await store.getCompletedActs(target.id);
         const regionalNpc = findRegionalTownNpc(npc.id);
         if (regionalNpc && !completed.includes(regionalNpc.requiredAct)) {
@@ -1061,6 +1115,109 @@ export async function executeMcpTool(
               townName: regionalNpc.townName,
               requiredAct: regionalNpc.requiredAct
             }
+          );
+        }
+        if (actionType === 'foca_refund_knife_deposit' && npc.id === 'NP50050') {
+          const refundRes = executeStoryChoice('foca_refund_knife_deposit', target, {
+            currentActId: (target as any).currentStoryActId ?? 'act_10101_08b',
+            completedActs: completed
+          });
+          if (!refundRes.applied) {
+            return err('REFUND_PRECONDITION_UNMET', refundRes.message);
+          }
+          await store.saveCharacter(target);
+          return ok({ success: true, npcId: npc.id, actionType, message: refundRes.message, silver: target.silver });
+        }
+        if (regionalNpc && actionType !== 'dialogue') {
+          if (!regionalNpc.hasFunction || actionType !== regionalNpc.serviceActionType) {
+            return err(
+              'SERVICE_UNAVAILABLE',
+              `NPC「${regionalNpc.name}」未提供服務 "${actionType}"。`
+            );
+          }
+          const flags = (((target as any).flags ??= {}) as Record<string, unknown>);
+          flags[`window_visited_${regionalNpc.id}`] = true;
+          (target as any).visitedNpcs = { ...((target as any).visitedNpcs ?? {}), [regionalNpc.id]: true };
+          await store.saveCharacter(target);
+          if (actionType === 'catalog_items') {
+            return ok({
+              success: true,
+              npcId: regionalNpc.id,
+              townId: regionalNpc.townId,
+              townName: regionalNpc.townName,
+              operationTier: regionalNpc.operationTier,
+              actionType,
+              functionWindow: regionalNpc.functionWindow,
+              shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
+                itemId: i.id,
+                name: i.name,
+                priceSilver: i.priceSilver
+              })),
+              howToUse: `先呼叫 game_visit_facility({ facilityId: "${regionalNpc.townId}" })，再以 game_act({ action: "buy_item", itemId, quantity }) 購買。`
+            });
+          }
+          if (actionType === 'catalog_armor' || actionType === 'catalog_weapon') {
+            return ok({
+              success: true,
+              npcId: regionalNpc.id,
+              townId: regionalNpc.townId,
+              townName: regionalNpc.townName,
+              operationTier: regionalNpc.operationTier,
+              actionType,
+              functionWindow: regionalNpc.functionWindow,
+              shopCatalog: SEEDED_ITEMS.filter(
+                (i) => ['WEAPON', 'ARMOR', 'SHIELD', 'ACCESSORY'].includes(i.itemType) && i.priceSilver > 0
+              ).slice(0, 32).map((i) => ({
+                itemId: i.id,
+                name: i.name,
+                itemType: i.itemType,
+                priceSilver: i.priceSilver
+              })),
+              howToUse: `先呼叫 game_visit_facility({ facilityId: "${regionalNpc.townId}" })，再以 game_act({ action: "buy_item", itemId, quantity }) 購買。`
+            });
+          }
+          if (actionType === 'craft') {
+            return ok({
+              success: true,
+              npcId: regionalNpc.id,
+              townId: regionalNpc.townId,
+              townName: regionalNpc.townName,
+              operationTier: regionalNpc.operationTier,
+              actionType,
+              functionWindow: regionalNpc.functionWindow,
+              forgeCatalog: buildForgeCatalog(),
+              howToUse: `先呼叫 game_visit_facility({ facilityId: "${regionalNpc.townId}" })，再以 game_act({ action: "craft_item", blueprintId }) 或 attach_gear 執行鍛造與鑲嵌。`
+            });
+          }
+          if (actionType === 'train_skills') {
+            return ok({
+              success: true,
+              npcId: regionalNpc.id,
+              townId: regionalNpc.townId,
+              townName: regionalNpc.townName,
+              operationTier: regionalNpc.operationTier,
+              actionType,
+              functionWindow: regionalNpc.functionWindow,
+              registered: true,
+              message: `已完成「${regionalNpc.functionWindow}」窗口登記；專屬進階技能隨對應區域章節推進解鎖。`
+            });
+          }
+          return ok({
+            success: true,
+            npcId: regionalNpc.id,
+            townId: regionalNpc.townId,
+            townName: regionalNpc.townName,
+            operationTier: regionalNpc.operationTier,
+            actionType,
+            functionWindow: regionalNpc.functionWindow,
+            completed: true,
+            message: `已完成「${regionalNpc.functionWindow}」窗口互動（${regionalNpc.name}）。`
+          });
+        }
+        if (actionType !== 'dialogue') {
+          return err(
+            'NOT_IMPLEMENTED',
+            `NPC 服務 "${actionType}" 須改由對應工具（game_act 或 game_advance_story）執行，非直接呼叫項目。`
           );
         }
         const facility = SEEDED_FACILITIES.find((f) =>
@@ -1134,16 +1291,24 @@ export async function executeMcpTool(
                 train_skills: '技能學習請透過主線／支線劇情選項執行（game_advance_story）',
                 custom_action: '專屬事件請透過對應主線／支線章節觸發（game_advance_story）'
               };
+              const isRegionalCallable = Boolean(regionalNpc && regionalNpc.hasFunction && s.actionType === regionalNpc.serviceActionType);
               return {
                 id: s.id,
                 label: s.label,
                 actionType: s.actionType,
-                callable: isShopService || isCraftService,
-                ...(isShopService
-                  ? { howToUse: '檢視下方 shopCatalog 挑選欲購品項，再呼叫 game_act({ action: "buy_item", itemId, quantity })' }
-                  : isCraftService
-                    ? { howToUse: '於鍛造鋪 FC00103 呼叫 game_act({ action: "craft_item", blueprintId }) 或 game_act({ action: "attach_gear", itemId, attachmentId })' }
-                    : { note: noteByType[s.actionType] ?? '非直接呼叫項目，請依對應遊戲系統操作' })
+                callable: isRegionalCallable,
+                ...(isRegionalCallable
+                  ? {
+                      suggestedCall: {
+                        tool: 'game_interact_npc',
+                        args: { npcId: regionalNpc!.id, actionType: s.actionType }
+                      }
+                    }
+                  : isShopService
+                    ? { howToUse: '檢視下方 shopCatalog 挑選欲購品項，再呼叫 game_act({ action: "buy_item", itemId, quantity })' }
+                    : isCraftService
+                      ? { howToUse: '於鍛造鋪 FC00103 或對應據點呼叫 game_act({ action: "craft_item", blueprintId }) 或 game_act({ action: "attach_gear", itemId, attachmentId })' }
+                      : { note: noteByType[s.actionType] ?? '非直接呼叫項目，請依對應遊戲系統操作' })
               };
             }),
             ...(hasKnifeDeposit
@@ -2228,13 +2393,17 @@ export async function executeMcpTool(
       case 'game_get_world_telemetry': {
         const completed = await store.countMissionsByStatus('completed');
         const inProgress = await store.countMissionsByStatus('in_progress');
-        const activeNpcCount = SEEDED_FACILITIES.reduce((n, f) => n + (f.npcs?.length ?? 0), 0);
+        const ankalaNpcCount = SEEDED_FACILITIES.reduce((n, f) => n + (f.npcs?.length ?? 0), 0);
+        const regionalNpcCount = REGIONAL_TOWN_NPC_ROSTER.length;
+        const activeNpcCount = ankalaNpcCount + regionalNpcCount;
         return ok({
           telemetry: {
             serverStatus: 'online',
             totalCommissionCompletions: completed,
             inProgressMissions: inProgress,
-            activeNpcCount
+            activeNpcCount,
+            ankalaNpcCount,
+            regionalNpcCount
           },
           unavailable: [
             { field: 'inflationIndex', reason: 'D1 沒有銀幣經濟時間序列，無法計算通膨指標；不編數字。' }
@@ -2843,10 +3012,11 @@ export async function executeMcpTool(
         if (action === 'buy_item') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
           const curFac = (target as any).currentFacilityId as string | undefined;
-          const isItemShop = curFac === 'FC00105';
-          const isEquipShop = curFac === 'FC00106' || curFac === 'FC00103';
+          const curRegionalTown = curFac ? findRegionalTown(curFac) : undefined;
+          const isItemShop = curFac === 'FC00105' || Boolean(curRegionalTown?.supportsItemShop);
+          const isEquipShop = curFac === 'FC00106' || curFac === 'FC00103' || Boolean(curRegionalTown?.supportsEquipShop);
           if (!isItemShop && !isEquipShop) {
-            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105)、裝備店 (FC00106) 或鍛造鋪 (FC00103) 才能購買商品。');
+            return err('FACILITY_MISMATCH', '請先前往道具店 (FC00105)、裝備店 (FC00106)、鍛造鋪 (FC00103) 或已解鎖之具商舖功能區域據點才能購買商品。');
           }
           const itemId = a.itemId as string | undefined;
           if (a.quantity !== undefined && (typeof a.quantity !== 'number' || !Number.isInteger(a.quantity) || a.quantity <= 0)) {
@@ -3057,8 +3227,10 @@ export async function executeMcpTool(
         }
         if (action === 'craft_item') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          if ((target as any).currentFacilityId !== 'FC00103') {
-            return err('FACILITY_MISMATCH', '請先前往鍛造鋪 (FC00103) 才能進行鍛造。');
+          const curCraftFac = (target as any).currentFacilityId as string | undefined;
+          const curCraftTown = curCraftFac ? findRegionalTown(curCraftFac) : undefined;
+          if (curCraftFac !== 'FC00103' && !curCraftTown?.supportsCraft) {
+            return err('FACILITY_MISMATCH', '請先前往鍛造鋪 (FC00103) 或具鍛造工藝窗口之區域據點才能進行鍛造。');
           }
           const blueprintId = (a.blueprintId as string | undefined) ?? (a.itemId as string | undefined);
           if (!blueprintId) return err('INVALID_ARGS', 'blueprintId 為必填。');
@@ -3134,8 +3306,10 @@ export async function executeMcpTool(
         }
         if (action === 'attach_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          if ((target as any).currentFacilityId !== 'FC00103') {
-            return err('FACILITY_MISMATCH', '請先前往鍛造鋪 (FC00103) 才能鑲嵌附件。');
+          const curAttachFac = (target as any).currentFacilityId as string | undefined;
+          const curAttachTown = curAttachFac ? findRegionalTown(curAttachFac) : undefined;
+          if (curAttachFac !== 'FC00103' && !curAttachTown?.supportsCraft) {
+            return err('FACILITY_MISMATCH', '請先前往鍛造鋪 (FC00103) 或具鍛造工藝窗口之區域據點才能鑲嵌附件。');
           }
           const itemId = a.itemId as string | undefined;
           const attachmentId = a.attachmentId as string | undefined;
