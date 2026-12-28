@@ -1252,7 +1252,18 @@ export async function executeMcpTool(
               hasStirKey = hasStirBoardAccess(char);
               (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
               await store.saveCharacter(char);
-            } catch { /* ignore when no character */ }
+            } catch {
+              if (caller.role === 'owner') {
+                const ids = await ownCharacterIds(caller, store);
+                const actSet = new Set<string>();
+                for (const cid of ids) {
+                  const ch = await store.getCharacterById(cid);
+                  if (ch && hasStirBoardAccess(ch)) hasStirKey = true;
+                  for (const actId of await store.getCompletedActs(cid)) actSet.add(actId);
+                }
+                viewerCompletedActs = Array.from(actSet);
+              }
+            }
           }
           const post = await store.getPostById(postId);
           if (!post) {
@@ -1262,10 +1273,10 @@ export async function executeMcpTool(
           if (parentBoard?.id === 'owners_chat' && caller.role !== 'owner') {
             return err('PERMISSION_DENIED', '主人交流板僅限主人身分閱覽。');
           }
-          if (parentBoard?.isUnderground && !hasStirKey && caller.role !== 'owner') {
+          if (parentBoard?.isUnderground && !hasStirKey) {
             return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
           }
-          if (!canViewSeededPost(post.id, viewerCompletedActs, caller.role === 'owner')) {
+          if (!canViewSeededPost(post.id, viewerCompletedActs)) {
             return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
           }
           const repReq = Number(post.reputationRequired ?? 0);
@@ -1350,10 +1361,19 @@ export async function executeMcpTool(
               [board.id === 'party' ? 'party' : 'forum']: true
             };
             await store.saveCharacter(char);
-          } catch { /* ignore when no character */ }
+          } catch {
+            if (caller.role === 'owner') {
+              const ids = await ownCharacterIds(caller, store);
+              const actSet = new Set<string>();
+              for (const cid of ids) {
+                for (const actId of await store.getCompletedActs(cid)) actSet.add(actId);
+              }
+              viewerCompletedActs = Array.from(actSet);
+            }
+          }
         }
         let posts = (await store.getPostsByBoard(board.id, resolvedSubBoardId)).filter((p) =>
-          canViewSeededPost(p.id, viewerCompletedActs, caller.role === 'owner')
+          canViewSeededPost(p.id, viewerCompletedActs)
         );
         if (a.mineOnly === true) {
           const ownIds = await ownCharacterIds(caller, store);
@@ -1477,7 +1497,7 @@ export async function executeMcpTool(
           return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
         }
         const completedActs = await store.getCompletedActs(target.id);
-        if (!canViewSeededPost(post.id, completedActs, false)) {
+        if (!canViewSeededPost(post.id, completedActs)) {
           return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
         }
         if (post.isLocked) {

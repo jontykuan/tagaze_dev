@@ -65,7 +65,13 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
       if (verified?.userId) {
         const chars = fileDb.getCharactersForUser(verified.userId);
         const hasStirKey = chars.some((c) => Boolean(c?.flags?.stir_secret_unlocked || c?.flags?.pigeon_hideout_unlocked));
-        return { isOwner: true, hasStirKey, completedActs: [] };
+        const actSet = new Set<string>();
+        for (const c of chars) {
+          if (Array.isArray((c as any)?.completedActs)) {
+            for (const actId of (c as any).completedActs) actSet.add(actId);
+          }
+        }
+        return { isOwner: true, hasStirKey, completedActs: Array.from(actSet) };
       }
     }
     return { isOwner: false, hasStirKey: false, completedActs: [] };
@@ -105,7 +111,7 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
 
     const posts = fileDb
       .getPostsByBoard(boardId, subBoardId)
-      .filter((p) => canViewSeededPost(p.id, viewer.completedActs, viewer.isOwner));
+      .filter((p) => canViewSeededPost(p.id, viewer.completedActs));
     return { posts };
   });
 
@@ -118,7 +124,7 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     if (
       !post ||
       (post.boardId === 'stir_underground' && !viewer.hasStirKey) ||
-      !canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)
+      !canViewSeededPost(post.id, viewer.completedActs)
     ) {
       reply.status(404);
       return { error: 'Not Found', message: '文章不存在。' };
@@ -222,7 +228,7 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     if (
       !post ||
       (post.boardId === 'stir_underground' && !authorHasStirKey) ||
-      !canViewSeededPost(post.id, authorCompletedActs, false)
+      !canViewSeededPost(post.id, authorCompletedActs)
     ) {
       reply.status(404);
       return { error: 'Not Found', message: '文章不存在。' };
@@ -580,7 +586,7 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     if (
       !post ||
       (post.boardId === 'stir_underground' && !viewer.hasStirKey) ||
-      !canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)
+      !canViewSeededPost(post.id, viewer.completedActs)
     ) {
       reply.status(404);
       return { error: 'Not Found', message: '文章不存在。' };

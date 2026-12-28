@@ -150,19 +150,17 @@ export function isSystemStoryDiscussionPost(postId: string): boolean {
  */
 export function getUnlockedStoryDiscussionPostIds(completedActs: readonly string[]): string[] {
   return SHARED_FORUM_SEED_POSTS
-    .filter((p) => p.isStoryDiscussion && canViewSeededPost(p.id, completedActs, false))
+    .filter((p) => p.isStoryDiscussion && canViewSeededPost(p.id, completedActs))
     .map((p) => p.id);
 }
 
 /**
- * 檢查讀者是否達標可檢視特定種子貼文（防未選邊開局劇透）
+ * 檢查讀者是否達標可檢視特定種子貼文（防未選邊開局劇透；K 2026-12-28 裁定：主人同樣依配對角色進度放行，不得繞過）
  */
 export function canViewSeededPost(
   postId: string,
-  completedActs: readonly string[],
-  isOwner = false
+  completedActs: readonly string[]
 ): boolean {
-  if (isOwner) return true;
   const reqAny = SEED_POST_GATE_MAP.get(postId);
   if (!reqAny || reqAny.length === 0) return true;
   return reqAny.some((actId) => completedActs.includes(actId));

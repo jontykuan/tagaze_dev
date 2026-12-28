@@ -1922,27 +1922,30 @@ async function resolveForumViewer(
   }
   if (caller.kind === 'owner') {
     const pairings = await store.getMusePairingsByOwner(caller.userId);
+    const ownChars = await store.getCharactersForUser(caller.userId);
+    const seenCharIds = new Set<string>();
+    const completedSet = new Set<string>();
     let hasStirKey = false;
-    for (const p of pairings) {
-      if (!p.characterId) continue;
-      const ch = await store.getCharacterById(p.characterId);
-      const fl = ch ? charFlags(ch) : {};
+
+    const inspectChar = async (ch: StoredCharacter | undefined) => {
+      if (!ch || seenCharIds.has(ch.id)) return;
+      seenCharIds.add(ch.id);
+      const fl = charFlags(ch);
       if (fl.stir_secret_unlocked || fl.pigeon_hideout_unlocked) {
         hasStirKey = true;
-        break;
       }
+      const acts = await store.getCompletedActs(ch.id);
+      for (const actId of acts) completedSet.add(actId);
+    };
+
+    for (const p of pairings) {
+      if (!p.characterId) continue;
+      await inspectChar(await store.getCharacterById(p.characterId));
     }
-    if (!hasStirKey) {
-      const ownChars = await store.getCharactersForUser(caller.userId);
-      for (const ch of ownChars) {
-        const fl = charFlags(ch);
-        if (fl.stir_secret_unlocked || fl.pigeon_hideout_unlocked) {
-          hasStirKey = true;
-          break;
-        }
-      }
+    for (const ch of ownChars) {
+      await inspectChar(ch);
     }
-    return { caller, isOwner: true, completedActs: [], hasStirKey };
+    return { caller, isOwner: true, completedActs: Array.from(completedSet), hasStirKey };
   }
   const char = await resolveMuseOwnCharacter(caller, store);
   if (!char) {
@@ -2124,7 +2127,7 @@ async function routeForum(
       return jsonResponse({ error: 'Not Found', message: 'Board not found' }, 404, extraHeaders);
     }
     const posts = (await store.getPostsByBoard(boardId, subBoardId)).filter((p) =>
-      canViewSeededPost(p.id, viewer.completedActs, viewer.isOwner)
+      canViewSeededPost(p.id, viewer.completedActs)
     );
     return jsonResponse({ posts }, 200, extraHeaders);
   }
@@ -2143,7 +2146,7 @@ async function routeForum(
     if (post.boardId === 'stir_underground' && !viewer.hasStirKey) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
-    if (!canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)) {
+    if (!canViewSeededPost(post.id, viewer.completedActs)) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
     const replies = await store.getReplies(postId);
@@ -2243,7 +2246,7 @@ async function routeForum(
     if (post.boardId === 'stir_underground' && !viewer.hasStirKey) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
-    if (!canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)) {
+    if (!canViewSeededPost(post.id, viewer.completedActs)) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
     if (post.isLocked) {
@@ -2307,7 +2310,7 @@ async function routeForum(
     if (post.boardId === 'stir_underground' && !viewer.hasStirKey) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
-    if (!canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)) {
+    if (!canViewSeededPost(post.id, viewer.completedActs)) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
     const auth = await resolveForumAuthorStrict(viewer, post.boardId, undefined, extraHeaders);

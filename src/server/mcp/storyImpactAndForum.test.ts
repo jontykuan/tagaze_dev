@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { executeMcpTool } from './executor';
 import { claimMuseToken } from './identity';
-import { hashPassword } from '../utils/cryptoAuth';
+import { hashPassword, generateAuthToken } from '../utils/cryptoAuth';
 import { createTestD1, createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from './testUtils';
 import worker, { type Env } from '../../worker';
 import { D1Store } from '../db/d1Store';
@@ -309,6 +309,74 @@ describe('storyImpact perception, MCP forum replies, REST anti-spoiler, and admi
     const spoofedReplyBody = (await spoofReplyNameRes.json()) as { reply: { authorId: string; authorName: string } };
     expect(spoofedReplyBody.reply.authorId).toBe(charDoneId);
     expect(spoofedReplyBody.reply.authorName).toBe('已通關旅人');
+
+    // cover27 / K ruling: Owner MUST ALSO follow paired character progress (no spoiler bypass), while owners_chat stays accessible
+    const freshOwnerToken = await generateAuthToken(owner2.id, env.AUTH_SECRET);
+    const doneOwnerToken = await generateAuthToken(owner.id, env.AUTH_SECRET);
+
+    // Fresh owner (paired char has NOT completed ch1) -> REST & MCP both hide gated posts
+    const freshOwnerBoard = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/boards/main_story/posts', {
+        headers: { Authorization: `Bearer ${freshOwnerToken}` }
+      }),
+      envWithTwoKeys
+    );
+    const freshOwnerBoardBody = (await freshOwnerBoard.json()) as { posts: Array<{ id: string }> };
+    expect(freshOwnerBoardBody.posts.some((p) => p.id === 'post_puzzle_2_2')).toBe(false);
+    expect(freshOwnerBoardBody.posts.some((p) => p.id === 'post_story_discuss_ch1_branch')).toBe(false);
+
+    const freshOwnerSingle = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2', {
+        headers: { Authorization: `Bearer ${freshOwnerToken}` }
+      }),
+      envWithTwoKeys
+    );
+    expect(freshOwnerSingle.status).toBe(404);
+
+    const freshOwnerMcpSingle = parseResult(
+      await executeMcpTool('game_read_board', { postId: 'post_puzzle_2_2' }, { role: 'owner', ownerUserId: owner2.id }, depsForWorker)
+    );
+    expect(freshOwnerMcpSingle.error).toBe('POST_NOT_FOUND');
+
+    // owners_chat remains accessible to owner
+    const ownerChatRes = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/boards/owners_chat/posts', {
+        headers: { Authorization: `Bearer ${freshOwnerToken}` }
+      }),
+      envWithTwoKeys
+    );
+    expect(ownerChatRes.status).toBe(200);
+
+    // Progressed owner (paired char completed act_10030_03a) -> REST & MCP both allow reading post_puzzle_2_2
+    const doneOwnerSingle = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2', {
+        headers: { Authorization: `Bearer ${doneOwnerToken}` }
+      }),
+      envWithTwoKeys
+    );
+    expect(doneOwnerSingle.status).toBe(200);
+
+    const doneOwnerMcpSingle = parseResult(
+      await executeMcpTool('game_read_board', { postId: 'post_puzzle_2_2' }, { role: 'owner', ownerUserId: owner.id }, depsForWorker)
+    );
+    expect(doneOwnerMcpSingle.post?.id).toBe('post_puzzle_2_2');
+
+    // cover27 medium: HTML script/img tags stripped from replies
+    const xssReplyRes = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2/reply', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer k1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: '<script>alert(1)</script><img src=x onerror=alert(1)>這是一則乾淨的劇情推演'
+        })
+      }),
+      envWithTwoKeys
+    );
+    expect(xssReplyRes.status).toBe(200);
+    const xssReplyBody = (await xssReplyRes.json()) as { reply: { content: string } };
+    expect(xssReplyBody.reply.content).not.toContain('<script');
+    expect(xssReplyBody.reply.content).not.toContain('<img');
+    expect(xssReplyBody.reply.content).toContain('這是一則乾淨的劇情推演');
 
     // Add duplicate replies from two accounts for export deduplication test
     await store.addReply({
