@@ -716,7 +716,13 @@ export async function executeMcpTool(
             const v = validateStoryAdvance(act, SEEDED_QUEST_ACTS, completed, undefined, ctx);
             const chosenMapForAff = ((char as any).flags?.chosen_choices ?? {}) as Record<string, string>;
             const rawAffChoices = !chosenMapForAff[act.id] ? enrichStoryChoices(act.nodes) : [];
-            const canExposeChoices = v.allowed || (v.blockedBy?.code !== 'CHAPTER_LOCKED' && v.blockedBy?.code !== 'PREREQ_ACT_REQUIRED');
+            const blockedCode = v.allowed ? undefined : v.blockedBy?.code;
+            const isPrereqLocked =
+              blockedCode === 'PREREQUISITE_ACT_INCOMPLETE' ||
+              blockedCode === 'BRANCH_MUTUALLY_EXCLUSIVE' ||
+              blockedCode === 'CHAPTER_LOCKED' ||
+              blockedCode === 'PREREQ_ACT_REQUIRED';
+            const canExposeChoices = v.allowed || !isPrereqLocked;
             const affChoices = canExposeChoices && rawAffChoices.length > 0 ? rawAffChoices : undefined;
             if (v.allowed) {
               availableActions.push({
@@ -1812,7 +1818,11 @@ export async function executeMcpTool(
           );
           if (!v.allowed) {
             const blockedBy = { ...v.blockedBy, reason: resolveNarrativeText(v.blockedBy.reason) };
-            const isChapterLocked = blockedBy.code === 'CHAPTER_LOCKED' || blockedBy.code === 'PREREQ_ACT_REQUIRED';
+            const isChapterLocked =
+              blockedBy.code === 'PREREQUISITE_ACT_INCOMPLETE' ||
+              blockedBy.code === 'BRANCH_MUTUALLY_EXCLUSIVE' ||
+              blockedBy.code === 'CHAPTER_LOCKED' ||
+              blockedBy.code === 'PREREQ_ACT_REQUIRED';
             const hasPendingChoice = !alreadyChosen && actChoices.some((c) => Boolean(c.actionValue));
             return err(blockedBy.code, blockedBy.reason, {
               blockedBy,

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Character } from '../../domain/character/types';
 import { OFFICIAL_TUTORIAL_POSTS } from '../../data/forumTutorials';
+import { SHARED_FORUM_SEED_POSTS } from '../../data/forumSeedPosts';
 import { isUserWhitelisted } from './wipeWhiteList';
 
 export interface UserAccount {
@@ -249,20 +250,13 @@ export class FileDatabase {
       createdAt: new Date(Date.now() - 1800000).toISOString()
     };
 
-    const p3: StoredPost = {
-      id: 'post_stir_1',
-      boardId: 'stir_underground',
-      authorId: 'char_stir_messenger',
-      authorName: '影之信使',
-      title: '[機密] 暗渠調查筆記：克門答與藥水異狀',
-      content: '據暗渠線人回報，克門答因追查聖都配發藥水異常而脫離舊部、自組地下組織。另查：斯提爾相關勢力似分三層——潛伏的真王子舊部、真偽莫辨的假血脈號召者，以及受王國權臣操控的殘存王家。注意聖都的深處。',
-      postType: 'general',
-      pushCount: 8,
-      booCount: 0,
-      reputationRequired: 100,
-      isLocked: false,
-      createdAt: new Date().toISOString()
-    };
+    for (let i = 0; i < SHARED_FORUM_SEED_POSTS.length; i++) {
+      const sp = SHARED_FORUM_SEED_POSTS[i];
+      this.data.posts[sp.id] = {
+        ...sp,
+        createdAt: new Date(Date.now() - i * 3600000).toISOString()
+      };
+    }
 
     // Seed official tutorial posts into announcements
     for (const post of OFFICIAL_TUTORIAL_POSTS) {
@@ -308,7 +302,6 @@ export class FileDatabase {
 
     this.data.posts[p1.id] = p1;
     this.data.posts[p2.id] = p2;
-    this.data.posts[p3.id] = p3;
     this.data.posts[p4.id] = p4;
     this.data.posts[p5.id] = p5;
     this.data.replies[p1.id] = [

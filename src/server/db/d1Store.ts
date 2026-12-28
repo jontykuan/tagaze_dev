@@ -1,6 +1,7 @@
 /// <reference path="../../../worker-configuration.d.ts" />
 import type { StoredCharacter, StoredMail, StoredPost, StoredReply, UserAccount } from './fileDb';
 import { OFFICIAL_TUTORIAL_POSTS } from '../../data/forumTutorials';
+import { SHARED_FORUM_SEED_POSTS } from '../../data/forumSeedPosts';
 import type { Party } from '../../domain/mission/types';
 import type { CommissionReportData } from '../do/spectatorLog';
 import type { SsoConsumeResult } from '../../domain/auth/ssoTicketService';
@@ -1995,34 +1996,10 @@ const FORUM_SEED_POSTS: StoredPost[] = (() => {
       isLocked: false,
       createdAt: iso(now + 1000)
     },
-    {
-      id: 'post_stir_1',
-      boardId: 'stir_underground',
-      authorId: 'char_stir_messenger',
-      authorName: '影之信使',
-      title: '[機密] 暗渠調查筆記：克門答與藥水異狀',
-      content: '據暗渠線人回報，克門答因追查聖都配發藥水異常而脫離舊部、自組地下組織。另查：斯提爾相關勢力似分三層——潛伏的真王子舊部、真偽莫辨的假血脈號召者，以及受王國權臣操控的殘存王家。注意聖都的深處。',
-      postType: 'general',
-      pushCount: 8,
-      booCount: 0,
-      reputationRequired: 100,
-      isLocked: false,
-      createdAt: iso(now)
-    },
-    {
-      id: 'post_puzzle_2_2',
-      boardId: 'announcements',
-      authorId: 'char_guild_clerk',
-      authorName: '公會書記官',
-      title: '[見聞彙整] 近期大陸異常線索拼圖（綠洲／林海／斷盾）',
-      content: '公會近期收錄三則待查異象：1. 希歐司綠洲水源危機加劇，哈奇商行帳本與保護費流向成謎；2. 祈魯雅外圍由半精靈與高原人駐守，核心精靈部族仍採半封閉態度；3. 荒原拾回之蓋勒烏札斷盾邊緣留有異常爪痕與撤退標記，詳情尚未結案。',
-      postType: 'general',
-      pushCount: 6,
-      booCount: 0,
-      reputationRequired: 0,
-      isLocked: false,
-      createdAt: iso(now - 3600000)
-    },
+    ...SHARED_FORUM_SEED_POSTS.map((p, idx) => ({
+      ...p,
+      createdAt: iso(now - idx * 3600000)
+    })),
     {
       id: 'post_recruit_1',
       boardId: 'party_recruit',

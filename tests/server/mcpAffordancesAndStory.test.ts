@@ -193,4 +193,14 @@ describe('Ticket 30: MCP Affordances Pagination, Story Choice Context & Suggeste
     expect(adv.choices[0].skillInfo?.id).toBe('SK10101');
     expect(adv.choiceRequired).toBe(true);
   });
+
+  it('does NOT leak nodes or choices when an act is blocked by PREREQUISITE_ACT_INCOMPLETE', async () => {
+    const { deps, museCaller } = await setupMuse('防劇透測試者');
+    const res = await executeMcpTool('game_advance_story', { actId: 'act_10030_02' }, museCaller, deps);
+    expect(res.isError).toBe(true);
+    const parsed = parseResult(res);
+    expect(parsed.error).toBe('PREREQUISITE_ACT_INCOMPLETE');
+    expect(parsed.nodes).toBeUndefined();
+    expect(parsed.choices).toBeUndefined();
+  });
 });

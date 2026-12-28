@@ -114,9 +114,33 @@ export const SEEDED_REGIONS: MasterRegion[] = [
     status: '未開放',
     weather: '寒風',
     adventurers: 0,
-    description: '接壤北境裂縫的邊境城鎮（原舊稱北方要塞），為巴巴利項鍊流向與高階鍛造／決戰前哨據點。',
+    description: '接壤北境裂縫的邊境城鎮（原舊稱北方要塞），高階層操作據點（高階魔法學堂、契約之法典籍、遺跡鑑定）。',
     districts: [
-      { id: 'border_gate', name: '北境哨卡', description: '通往北境裂縫的高階據點與邊境工坊' }
+      { id: 'border_gate', name: '北境哨卡', description: '通往北境裂縫的高階據點與魔法學堂' }
+    ]
+  },
+  {
+    id: 'TW01009',
+    name: '沼人聚落',
+    rank: 'B~A（後續章節解鎖）',
+    status: '未開放',
+    weather: '潮濕',
+    adventurers: 0,
+    description: '暗河祖地與水淬鍛造傳承聚落（半封閉社群，需議會同意進入），由沼人大姊頭‧薩洛瑪主持，提供暗河通行、水淬祕法與汙染治療。',
+    districts: [
+      { id: 'council_dock', name: '暗河議會碼頭', description: '薩洛瑪議會廳、修船匠與聚落醫坊' }
+    ]
+  },
+  {
+    id: 'TW01010',
+    name: '獸化人聚落',
+    rank: 'C~B（後續章節解鎖）',
+    status: '未開放',
+    weather: '荒原風',
+    adventurers: 0,
+    description: '魔物同源與降靈術傳承聚落，由薩滿‧烏娜坐鎮，為全大陸唯一開放降靈術傳承的高階層據點。',
+    districts: [
+      { id: 'shaman_hearth', name: '薩滿祖火廣場', description: '烏娜降靈術傳承地與行商交易點' }
     ]
   }
 ];

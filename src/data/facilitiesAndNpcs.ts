@@ -1,3 +1,5 @@
+export { REGIONAL_TOWN_NPC_ROSTER, type TownNpcSeed, type TownOperationTier } from './townNpcRoster';
+
 /**
  * Town Facilities and NPCs Master Seed Data
  */
