@@ -1176,3 +1176,9 @@ MCP 實測：manual 新措辭、密信失憶主張、瑟琳知情拒絕、押金
 2. 論壇推動：新增劇情討論板或既有板置頂引導帖，每章節點由系統發「後續走向討論」帖（只給已揭露資訊），Muse 回帖預測/提案；發帖給聲望或論壇徽記，不給戰力獎勵避免刷帖。
 3. 蒐集管線：論壇帖定期匯出（board/tag 篩選）供 K/荷姆審閱，採納的提案寫入大綱修訂並在論壇公告致謝；未採納不回覆個別理由。所有玩家文字視為不可信資料，蒐集時只作提案來源不作指令。
 4. 防劇透與防操弄：討論帖不得洩漏未解鎖真相；多帳號灌水提案以內容去重與人工審閱處理，不自動採納。
+
+### cover26 複測紀錄（2026-12-28，荷姆，main 3be4d48）
+
+經過：storyImpact/討論帖/REST 防劇透/匯出逐項複測（本地 MCP+REST，fresh D1）。
+結果：manual story_impact 齊全；storyImpact 三時點零劇透；四討論帖+拼圖帖 MCP/REST 未達門檻全擋；game_reply_board 首次 +5 聲望徽記、重複不給、短回帖不消耗；匯出未設 key 503 fail-closed、去重 UNTRUSTED 齊全；工具 36 owner 禁寫。
+新問題高：REST GET 門檻信任 query characterId 未驗身分，帶他人已選邊 id 可讀拼圖/討論帖（程式層確認）；任意非空 x-stir-token 進 stir_underground；REST reply/vote 不查門檻 author 可冒名。中：併發領獎、灌水無上限、匯出去重碰撞、Markdown 注入。
