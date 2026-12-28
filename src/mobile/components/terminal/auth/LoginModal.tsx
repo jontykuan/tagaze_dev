@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, ActivityIndicator } from 'react-native';
 import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../../../theme/terminal';
 import { terminalStore } from '../../../store/terminalStore';
+import { getApiBaseUrl } from '../../../utils/apiBase';
 
 interface LoginModalProps {
   visible: boolean;
@@ -21,10 +22,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ visible, onClose }) => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      // In web, fetch against relative /api/auth/login or localhost:3000
-      const baseUrl = typeof window !== 'undefined' && window.location.origin.includes('localhost')
-        ? 'http://localhost:3000'
-        : '';
+      const baseUrl = getApiBaseUrl();
       const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const res = await fetch(`${baseUrl}${endpoint}`, {
         method: 'POST',

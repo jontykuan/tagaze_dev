@@ -95,7 +95,21 @@ describe('REST Forum Post, Reply & Vote Write Auth (04a)', () => {
     vi.spyOn(D1Store.prototype, 'addReply').mockImplementation(async (reply: StoredReply) => {
       replies.push(reply);
     });
-    vi.spyOn(D1Store.prototype, 'getCharacterById').mockResolvedValue(undefined);
+    vi.spyOn(D1Store.prototype, 'getReplies').mockImplementation(async (postId: string) =>
+      replies.filter((r) => r.postId === postId)
+    );
+    vi.spyOn(D1Store.prototype, 'getCompletedActs').mockResolvedValue([]);
+    vi.spyOn(D1Store.prototype, 'getMusePairingsByOwner').mockResolvedValue([]);
+    vi.spyOn(D1Store.prototype, 'getCharactersForUser').mockImplementation(async (uid: string) =>
+      museCharacterId && uid.startsWith('agent_user_')
+        ? [{ id: museCharacterId, userId: uid, playerName: '旅人米絲', name: '旅人米絲', flags: {} } as any]
+        : []
+    );
+    vi.spyOn(D1Store.prototype, 'getCharacterById').mockImplementation(async (id: string) =>
+      museCharacterId && id === museCharacterId
+        ? ({ id: museCharacterId, userId: 'agent_user_muse_test_key_04a', playerName: '旅人米絲', name: '旅人米絲', flags: {} } as any)
+        : undefined
+    );
     vi.spyOn(D1Store.prototype, 'getMusePairingByMuseId').mockImplementation(async () =>
       museCharacterId
         ? {
@@ -214,12 +228,24 @@ describe('REST Forum Post, Reply & Vote Write Auth (04a)', () => {
     expect(voteRes.body.pushCount).toBe(1);
   });
 
-  it('allows Muse token to post, reply, and vote on general boards and binds authorId to Muse character', async () => {
-    const postRes = await callWorker(
+  it('allows Muse token to post, reply, and vote on general boards, rejects spoofed authorId, and binds authorId to Muse character', async () => {
+    const spoofPostRes = await callWorker(
       '/api/forum/posts',
       {
         boardId: 'announcements',
         authorId: 'char_spoof',
+        authorName: '冒名者',
+        title: '戰報',
+        content: '冒名測試'
+      },
+      TEST_MUSE_KEY
+    );
+    expect(spoofPostRes.status).toBe(403);
+
+    const postRes = await callWorker(
+      '/api/forum/posts',
+      {
+        boardId: 'announcements',
         authorName: '旅人米絲',
         title: '戰報',
         content: '順利討伐史萊姆'
@@ -229,9 +255,16 @@ describe('REST Forum Post, Reply & Vote Write Auth (04a)', () => {
     expect(postRes.status).toBe(200);
     expect(postRes.body.post.authorId).toBe('char_muse_1');
 
+    const spoofReplyRes = await callWorker(
+      '/api/forum/posts/post_ann_1/reply',
+      { authorId: 'char_spoof', authorName: '冒名者', content: '冒名回覆' },
+      TEST_MUSE_KEY
+    );
+    expect(spoofReplyRes.status).toBe(403);
+
     const replyRes = await callWorker(
       '/api/forum/posts/post_ann_1/reply',
-      { authorId: 'char_spoof', authorName: '旅人米絲', content: '收到' },
+      { authorName: '旅人米絲', content: '收到' },
       TEST_MUSE_KEY
     );
     expect(replyRes.status).toBe(200);

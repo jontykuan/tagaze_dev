@@ -52,6 +52,8 @@ describe('Auction Listing Circulation Checkpoint (11b)', () => {
     vi.spyOn(D1Store.prototype, 'getCharacterById').mockImplementation(async (id: string) =>
       id === seller.id ? seller : undefined
     );
+    vi.spyOn(D1Store.prototype, 'getCompletedActs').mockResolvedValue([]);
+    vi.spyOn(D1Store.prototype, 'getCharactersForUser').mockResolvedValue([seller]);
     saveCharacterSpy = vi.spyOn(D1Store.prototype, 'saveCharacter').mockResolvedValue(undefined);
     createPostSpy = vi.spyOn(D1Store.prototype, 'createPost').mockImplementation(async (post: StoredPost) => {
       posts.push(post);

@@ -919,7 +919,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
     phases: [
       { phaseIndex: 1, phaseName: '夜間避開巡邏', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_night_patrol'] } },
       { phaseIndex: 2, phaseName: '穿越沙漠邊緣', ticksCount: 3, spawnMatrix: { revealedMonsters: ['token_sand_scorpion_1'], environmentHazards: ['env_heat'] } },
-      { phaseIndex: 3, phaseName: '抵達沙漠中心枯木', ticksCount: 2, spawnMatrix: { revealedResources: ['res_cactus_flesh'] } }
+      { phaseIndex: 3, phaseName: '抵達沙漠枯木交界處', ticksCount: 2, spawnMatrix: { revealedResources: ['res_cactus_flesh'] } }
     ],
     lootTable: [{ itemId: 'MT21012', minQty: 1, maxQty: 2, weight: 100 }]
   },

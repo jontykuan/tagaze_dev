@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { terminalStore, CharacterSlotData } from '../store/terminalStore';
+import { getApiBaseUrl } from '../utils/apiBase';
 import { RACE_PROFILES, RaceType } from '../../domain/character/character';
 
 export const CharacterSelectScreen: React.FC = () => {
@@ -19,10 +20,7 @@ export const CharacterSelectScreen: React.FC = () => {
   const [, setTick] = useState<number>(0);
   const isOwnerSpectator = terminalStore.isReadOnlySpectator;
 
-  const apiBaseUrl =
-    typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-      ? 'http://localhost:3000'
-      : '';
+  const apiBaseUrl = getApiBaseUrl();
 
   const fetchPairingStatus = async () => {
     if (!terminalStore.authToken || typeof fetch !== 'function') return;

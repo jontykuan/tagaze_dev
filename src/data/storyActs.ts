@@ -1065,7 +1065,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10102_01',
     title: '支線：神聖的煩惱 (第一節：宣教台下的紅酒)',
-    summary: '在聖所察覺異樣酒氣，揭開穆姆修女酗酒的秘密。',
+    summary: '在聖所察覺異樣酒氣，發現穆姆修女私下頻頻飲酒的舉動。',
     nodes: [
       {
         nodeOrder: 1,
@@ -1085,7 +1085,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 4,
         speaker: '劇情旁白',
-        text: '(嘔吐)\n\n一陣手忙腳亂整理好後，穆姆才滿臉通紅地坦承，因為整天聆聽信徒告解壓力太大，染上了酗酒的習慣；她雙手合十，拜託你替她向醫護所的貝加要一些解酒的藥。',
+        text: '(乾嘔)\n\n一陣手忙腳亂整理好後，穆姆滿臉通紅地支吾說，最近總覺聖所氛圍悶得發慌，只能靠喝點酒壓壓神，順便推掉例行配發的舒緩藥劑；她雙手合十，拜託你替她向醫護所的貝加要一些解酒的藥。',
         eventLock: { lockType: 'TALK_NPC', targetKey: 'NP50020', promptText: '請前往 [城外] -> [醫護所] 向 貝加 求取解酒藥' }
       }
     ]
@@ -1397,12 +1397,12 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '凱德拉',
-        text: '她現在藏在暗巷中。我需要你護衛她安全離開聖都，抵達沙漠中心座標即可折返。……切記，不要邀請聖都的居民參加委託，只能找你所信任的朋友。'
+        text: '她現在藏在暗巷中。我需要你護衛她安全離開聖都，抵達沙漠外緣枯木交界處即可折返。……切記，不要邀請聖都的居民參加委託，只能找你所信任的朋友。'
       },
       {
         nodeOrder: 3,
         speaker: '劇情旁白',
-        text: '承接特殊秘密委託 [護衛被誤解的藥草師至沙漠中心]！請前往 [{{tab:party}}] 頁籤組建專屬好友隊伍委託。',
+        text: '承接特殊秘密委託 [護衛被誤解的藥草師至沙漠枯木交界處]！請前往 [{{tab:party}}] 頁籤組建專屬好友隊伍委託。',
         choices: [
           { label: '前往 [{{tab:party}}] 頁籤組隊承接委託', actionValue: 'kaidra_quest_start' }
         ]
@@ -1411,8 +1411,8 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   },
   {
     id: 'act_10105_02',
-    title: '支線：凝視深處 (第二節：沙漠中心的離別)',
-    summary: '護衛隊抵達沙漠中心，藥草師致謝離去。',
+    title: '支線：凝視深處 (第二節：沙漠枯木交界處的離別)',
+    summary: '護衛隊抵達沙漠枯木交界處，藥草師致謝離去。',
     nodes: [
       {
         nodeOrder: 1,
@@ -1448,7 +1448,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 3,
         speaker: '多多羅',
-        text: '(公會長辦公室內，多多羅目光銳利地審視著委託報告) 護衛任務通常要抵達綠洲哨所才算交接完成，你怎麼會在沙漠中心就草草結案？你是否在虛報委託進度？給我一個合理解釋。',
+        text: '(公會長辦公室內，多多羅目光銳利地審視著委託報告) 護衛任務通常要抵達綠洲哨所才算交接完成，你怎麼會在沙漠枯木交界處就草草結案？你是否在虛報委託進度？給我一個合理解釋。',
         choices: [
           { label: '護衛對象尿急', actionValue: 'kaidra_choice_pee' },
           { label: '護衛對象腹痛', actionValue: 'kaidra_choice_belly' },

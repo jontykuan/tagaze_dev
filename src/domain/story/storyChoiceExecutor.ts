@@ -418,7 +418,7 @@ export function executeStoryChoice(
     character.flags.stir_secret_unlocked = true;
     return {
       applied: true,
-      message: '解鎖斯提爾秘鑰與專屬論壇板塊（stir_underground）。',
+      message: '已回應地下線人的聯絡，並取得通往斯提爾暗渠板塊的暗號權限（stir_underground）。',
       nextActId: 'act_10030_03a',
       nextNodeIndex: 0,
       sendMailId: 'mail_stir_awakening',

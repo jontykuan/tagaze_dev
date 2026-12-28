@@ -1,3 +1,5 @@
+import { getApiBaseUrl as resolveApiBaseUrl, getWsUrl as resolveWsUrl } from '../../utils/apiBase';
+
 export type IrcChannel = 'town' | 'party' | 'world' | 'clan' | 'story' | 'private';
 export type TopTab = 'story' | 'action' | 'party' | 'region' | 'menu';
 
@@ -44,24 +46,11 @@ export class ChatSlice {
   }
 
   private getApiBaseUrl(): string {
-    if (typeof window !== 'undefined' && window.location && typeof window.location.origin === 'string') {
-      if (window.location.origin.includes('localhost')) {
-        return 'http://localhost:3000';
-      }
-      return '';
-    }
-    return 'http://localhost:3000';
+    return resolveApiBaseUrl();
   }
 
   private getWsUrl(): string {
-    if (typeof window !== 'undefined' && window.location && typeof window.location.host === 'string') {
-      if (window.location.origin && window.location.origin.includes('localhost')) {
-        return 'ws://localhost:3000/ws';
-      }
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${protocol}//${window.location.host}/ws`;
-    }
-    return 'ws://localhost:3000/ws';
+    return resolveWsUrl();
   }
 
   private connectWebSocket() {

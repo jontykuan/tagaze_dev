@@ -306,7 +306,7 @@ export class StorySlice {
       }
       this.advanceSidequestAct('act_10104_04', undefined, '完成支線【肌肉百鍛成鋼！】！獲得 1,500 銀幣與 800 經驗值！');
     } else if (actId === 'act_10105_01') {
-      this.advanceSidequestAct('act_10105_01', 'act_10105_02', '護衛隊抵達沙漠中心，藥草師致謝離去。');
+      this.advanceSidequestAct('act_10105_01', 'act_10105_02', '護衛隊抵達沙漠枯木交界處，藥草師致謝離去。');
     } else if (actId === 'act_10105_02') {
       this.advanceSidequestAct('act_10105_02', 'act_10105_03', '返回訓練場向凱德拉覆命，卻被巴尼請至公會酒館。');
     } else if (actId === 'act_10105_03') {

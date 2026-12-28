@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal } from 'react-native';
 import { TERMINAL_COLORS, TERMINAL_TYPOGRAPHY } from '../theme/terminal';
 import { terminalStore } from '../store/terminalStore';
+import { getApiBaseUrl } from '../utils/apiBase';
 import { SEEDED_NPCS, SEEDED_FRIENDS } from '../../server/db/gameData';
 
 interface ReplyItem {
@@ -173,9 +174,7 @@ export const ForumScreen: React.FC = () => {
     }
   ]);
 
-  const baseUrl = typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-    ? 'http://localhost:3000'
-    : '';
+  const baseUrl = getApiBaseUrl();
 
   useEffect(() => {
     if (!hasStirKey && activeBoard === '斯提爾') {

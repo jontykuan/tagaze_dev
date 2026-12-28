@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { terminalStore } from '../store/terminalStore';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 const SAVED_EMAIL_KEY = 'tagaze_saved_email';
 
@@ -39,9 +40,7 @@ export const TitleScreen: React.FC = () => {
     setErrorMsg(null);
 
     try {
-      const baseUrl = typeof window !== 'undefined' && window.location.hostname === 'localhost' && window.location.port !== '3000'
-        ? 'http://localhost:3000'
-        : '';
+      const baseUrl = getApiBaseUrl();
       const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
 
       const res = await fetch(`${baseUrl}${endpoint}`, {

@@ -1,4 +1,5 @@
 import { Character, createUninitializedCharacter, RaceType, BackgroundType } from '../../domain/character/character';
+import { getApiBaseUrl } from '../utils/apiBase';
 import {
   MasterQuestAct, MasterItem, MasterSkill, MasterNpcEntry, MasterFacility,
   MasterFriend, MasterMail,
@@ -242,9 +243,7 @@ class TerminalStore {
 
     if (charId) {
       try {
-        const baseUrl = typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-          ? 'http://localhost:3000'
-          : '';
+        const baseUrl = getApiBaseUrl();
         await fetch(`${baseUrl}/api/characters/${charId}`, {
           method: 'DELETE'
         });
@@ -303,9 +302,7 @@ class TerminalStore {
     this.notify();
 
     try {
-      const baseUrl = typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-        ? 'http://localhost:3000'
-        : '';
+      const baseUrl = getApiBaseUrl();
       const res = await fetch(`${baseUrl}/api/characters`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -551,9 +548,7 @@ class TerminalStore {
     };
 
     try {
-      const baseUrl = typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-        ? 'http://localhost:3000'
-        : '';
+      const baseUrl = getApiBaseUrl();
       const res = await fetch(`${baseUrl}/api/auth/save-character`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -570,10 +565,7 @@ class TerminalStore {
     this.spectatorFeedLoading = true;
     this.notify();
     try {
-      const baseUrl =
-        typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-          ? 'http://localhost:3000'
-          : '';
+      const baseUrl = getApiBaseUrl();
       const query = characterId ? `?characterId=${encodeURIComponent(characterId)}` : '';
       const res = await fetch(`${baseUrl}/api/spectate/feed${query}`, {
         headers: { Authorization: `Bearer ${this.authToken}` }
@@ -639,9 +631,7 @@ class TerminalStore {
 
   public async loadUserCharactersFromServer(userId: string): Promise<void> {
     try {
-      const baseUrl = typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-        ? 'http://localhost:3000'
-        : '';
+      const baseUrl = getApiBaseUrl();
       const res = await fetch(`${baseUrl}/api/characters/user/${userId}`, {
         headers: this.authToken ? { Authorization: `Bearer ${this.authToken}` } : undefined
       });
@@ -1165,10 +1155,7 @@ class TerminalStore {
     const charId = this.character.id;
     if (this.authToken && charId) {
       try {
-        const baseUrl =
-          typeof window !== 'undefined' && window?.location?.origin?.includes('localhost')
-            ? 'http://localhost:3000'
-            : '';
+        const baseUrl = getApiBaseUrl();
         const res = await fetch(`${baseUrl}/api/game/mails/${encodeURIComponent(charId)}`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${this.authToken}` }
