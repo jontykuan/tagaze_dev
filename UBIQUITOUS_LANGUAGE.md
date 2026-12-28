@@ -1,15 +1,15 @@
 # Ubiquitous Language
 
-Domain terminology glossary for the **TAGAZE (塔迦澤)** project.
+Domain terminology glossary for the **TAGAZE (塔珈澤)** project.
 
 ## Core World & Narrative
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **TAGAZE** | Project and continent name derived from Tavern + Gazette + Target | Tagaze Continent, 塔迦澤 |
-| **Angaro (安迦羅)** | The Holy City acting as the primary starter hub and guild tavern location | 聖都, Holy City |
-| **Stir (斯提爾)** | The fallen Allied Kingdom whose agents were brainwashed by Angaro | 斯提爾聯合王國, Resistance |
-| **Awakening (甦醒)** | Chapter 2 narrative trigger unlocking Stir alignment and underground forum permission | Unbrainwashing, 覺醒 |
+| **TAGAZE** | Project and continent name derived from Tavern + Gazette + Target | Tagaze Continent, 塔珈澤 |
+| **Ank'alos (安迦羅)** | The Holy City acting as the primary starter hub and guild tavern location | 聖都, Holy City |
+| **Stir (斯提爾)** | Former Allied Kingdom whose royal survivors are covertly controlled; protagonist's amnesia stems from memory potions, not bloodline | 斯提爾聯合王國, Resistance |
+| **Awakening (甦醒)** | Chapter 1 epilogue faction choice (converging narrative, differing in perspective only) unlocking the Stir underground forum or Guild counter-intel path | Unbrainwashing, 覺醒 |
 | **Stir Token (斯提爾密碼)** | Account-bound permission token granting access to the underground forum section | Secret code, 密碼 |
 
 ## Party & Mission Engine
@@ -39,9 +39,9 @@ Domain terminology glossary for the **TAGAZE (塔迦澤)** project.
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Angaro Silver (安迦羅銀幣)** | Primary closed in-game currency used for NPC trades and mechanisms (daily mail limit 1000) | Gold, Coins, 銀幣 |
+| **Ank'alos Silver (安迦羅銀幣)** | Primary closed in-game currency used for NPC trades and mechanisms (daily mail limit 1000) | Gold, Coins, 銀幣 |
 | **Reputation (聲望 / 論壇幣)** | Non-tradable community point earned via missions, used for forum activities and clan pools | Forum points, 貢獻值 |
-| **Ancient Angaro Gold (古安迦羅金幣)** | Premium currency bought with fiat for cosmetics and utility items | Diamonds, Gems, 課金幣 |
+| **Ancient Ank'alos Gold (古安迦羅金幣)** | Premium currency bought with fiat for cosmetics and utility items | Diamonds, Gems, 課金幣 |
 | **Tavern Hub (冒險者酒館)** | Social space transitioning from text channels (Phase 1) to 2D graphical space (Phase 2) | Chatroom, Town |
 | **Guild Board / Forum (公會告示板 / 冒險者論壇)** | Asynchronous community board for recruitment, trade posts, guides, and UGC task voting | BBS, Message board |
 
@@ -50,7 +50,7 @@ Domain terminology glossary for the **TAGAZE (塔迦澤)** project.
 - A **Party Leader** manages a party of up to 8 **Party Members** assigned to specific **Job Roles**.
 - Each **Tick** evaluates **Job Role** checks, updates the **Mission Log**, and may trigger an async voting event.
 - Accrued EXP is directly spent on **7 Attributes**, where each stat point increases the character level by 1 under **Attribute Investment Leveling**.
-- **Angaro Silver** can be traded between players up to 1000/day via mail, while **Reputation** is non-tradable and earned only via missions.
+- **Ank'alos Silver** can be traded between players up to 1000/day via mail, while **Reputation** is non-tradable and earned only via missions.
 
 ## Example Dialogue
 

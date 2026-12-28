@@ -248,7 +248,7 @@ export const ZomiNpc: MasterNpcSheet = {
 export const SanaiNpc: MasterNpcSheet = {
   id: NPC_ID.SANAI,
   stringKey: 'sanai_babali',
-  name: '莎奈·巴巴利',
+  name: '沙奈·巴巴利',
   roleTitle: '貴族夫人',
   race: 'beastman',
   gender: 'female',
@@ -294,7 +294,7 @@ export const HachiNpc: MasterNpcSheet = {
 export const MiraNpc: MasterNpcSheet = {
   id: NPC_ID.MIRA,
   stringKey: 'mira',
-  name: '米拉',
+  name: '妮拉',
   roleTitle: '喀喀里希湖漁獵者',
   race: 'marsh_dweller',
   gender: 'female',

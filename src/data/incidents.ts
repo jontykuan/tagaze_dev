@@ -886,12 +886,12 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
   {
     id: 'IN00026',
     canonicalId: 'IN00026',
-    title: '[鑿岩坑道的拾荒矮人]',
+    title: '[鑿岩坑道的返祖半身人]',
     archetype: 'DISCOVERY',
     untriggerableReason: '礦坑地區委託尚未實裝，現行地區池無法觸發。',
     displayTier: 'beast',
     trueTier: 'beast',
-    description: '廢棄採礦面裡一名滿身煤灰的矮人正瘋狂掄鎬偷掘錫礦，頂棚的盲眼蝙蝠被金屬撞擊聲激怒，尖叫著撲向兩撥人馬。正面拔刀制伏毒蝠驅散矮人可獨佔富礦但受黑霧遮目，若不作糾纏直接離開則相安無事。',
+    description: '廢棄採礦面裡一名渴望返祖重現先祖工藝的半身人礦工正滿身煤灰地掄鎬偷掘錫礦，頂棚的盲眼蝙蝠被金屬撞擊聲激怒，尖叫著撲向兩撥人馬。正面拔刀制伏毒蝠驅散礦工可獨佔富礦但受黑霧遮目，若不作糾纏直接離開則相安無事。',
     applicableRegions: ['region_mines'],
     applicableCommissionRanks: ['D', 'C', 'B'],
     applicableCommissionTypes: ['gathering', 'exploration'],
@@ -902,7 +902,7 @@ export const CANONICAL_INCIDENTS: MasterIncident[] = [
       {
         id: 'choice_in00026_agg',
         title: '[積極: 驅逐]',
-        description: '斬殺毒蝠並驅退矮人，獨佔礦脈。',
+        description: '斬殺毒蝠並驅退返祖半身人礦工，獨佔礦脈。',
         stance: 'AGGRESSIVE',
         replacementPhases: [
           {

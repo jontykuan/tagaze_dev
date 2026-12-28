@@ -103,9 +103,9 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
       {
         id: 'NP50100', canonicalId: 'NP50100', legacyId: 'NP05010', numericId: 5010, variantIndex: 0,
         name: '沙奈‧巴巴利',
-        role: '商會千金',
+        role: '商會千金（蛇型獸化人混血）',
         defaultDialogue: '「您好，冒險者。守護聖都的努力令人欽佩，巴巴利商會隨時為您提供便利。」',
-        dialogues: ["「您好，冒險者。守護聖都的努力令人欽佩，巴巴利商會隨時為您提供便利。」","「若在荒野遇上商會的車隊，還請多多照拂。祝您此行平安順遂。」","「請不必拘謹……我的眼睛只是生來如此，並無惡意，請隨意參觀。」"]
+        dialogues: ["「您好，冒險者。守護聖都的努力令人欽佩，巴巴利商會隨時為您提供便利。」","「若在荒野遇上商會的車隊，還請多多照拂。祝您此行平安順遂。」","「請不必拘謹……我的眼睛是修煉契約之法留下的痕跡，並無惡意，請隨意參觀。」"]
       },
       {
         id: 'NP50140', canonicalId: 'NP50140', legacyId: 'NP05014', numericId: 5014, variantIndex: 0,
@@ -277,9 +277,9 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
       {
         id: 'NP50080', canonicalId: 'NP50080', legacyId: 'NP05008', numericId: 5008, variantIndex: 0,
         name: '凱德拉',
-        role: '盲眼魔法師',
+        role: '盲眼魔法師（沼人男性）',
         requiredAct: 'act_10000_01',
-        defaultDialogue: '「……魔能在你的身側流動。雙眼雖不能視，但魔法的軌跡從不說謊。」',
+        defaultDialogue: '「……魔能在你的身側流動。他輕抬盲眼微側過頭：雙眼雖不能視，但魔法的軌跡從不說謊。」',
         dialogues: ["「……魔能在你的身側流動。雙眼雖不能視，但魔法的軌跡從不說謊。」","「靜下心來，傾聽空氣中元素的共鳴，魔法自會回應你的引導。」","「訓練場的風帶有元素碰撞的餘震，前來研習新的法術嗎？」"],
         services: [
           {
@@ -403,13 +403,13 @@ export const SEEDED_FACILITIES: MasterFacility[] = [
     name: '皮皮幫據點',
     districtId: 'outskirts',
     regionId: 'TW01005',
-    npcName: '柯門塔 & 昆比',
+    npcName: '克門答 & 昆比',
     description: '地下暗渠深處的秘密巢穴，皮皮幫成員在此交換情報與黑市交易。',
-    npcResponse: '昆比：「別東張西望的！老大就在裡面。」柯門塔：「只要有銀幣和信物，這裡就是你的避風港。」',
+    npcResponse: '昆比：「別東張西望的！老大就在裡面。」克門答：「只要有銀幣和信物，這裡就是你的避風港。」',
     npcs: [
       {
         id: 'NP50120', canonicalId: 'NP50120', legacyId: 'NP05012', numericId: 5012, variantIndex: 0,
-        name: '柯門塔',
+        name: '克門答',
         role: '皮皮幫首領',
         defaultDialogue: '「地下水渠的規矩只有一條：別把外面的麻煩帶進來。」',
         dialogues: ["「地下水渠的規矩只有一條：別把外面的麻煩帶進來。」","「在泥水裡討生活，拳頭硬和守信用一樣重要。」","「帶著你的銀幣和信物說話，這裡不歡迎好奇的閒人。」"]
@@ -440,7 +440,7 @@ export const SEEDED_NPCS: MasterNpc[] = [
   { id: 'NP50060', canonicalId: 'NP50060', legacyId: 'NP05006', numericId: 5006, variantIndex: 0, name: '樂美', role: '總教官', facilityId: 'FC00104', defaultDialogue: '「小菜鳥！冒險途中只有生與死，技藝高於蠻力，站直了！」', dialogues: ["「小菜鳥！冒險途中只有生與死，技藝高於蠻力，站直了！」","「技能裝備在槽位裡不是好看的，排定好出手順序才是關鍵。」","「手慢了就是掉腦袋！揮劍一萬次，不如在正確時機出一次致命打擊！」"] },
   { id: 'NP50070', canonicalId: 'NP50070', legacyId: 'NP05007', numericId: 5007, variantIndex: 0, name: '泰納', role: '道具商人與鍊金術士', facilityId: 'FC00105', defaultDialogue: '「孩子，出門在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」', dialogues: ["「孩子，出門在外生命藥水可不能少帶呀，順便嚐嚐婆婆剛烤好的蜂蜜餅～」","「平原的風挺刮人的，喝口熱茶暖暖身子再挑選藥草吧。」","「採集回來的多餘素材拿來店裡換成銀幣，婆婆永遠照公道價收購。」"] },
   { id: 'NP50080', canonicalId: 'NP50080', legacyId: 'NP05008', numericId: 5008, variantIndex: 0, name: '凱德拉', role: '盲眼魔法師', facilityId: 'FC00104', defaultDialogue: '「……魔能在你的身側流動。雙眼雖不能視，但魔法的軌跡從不說謊。」', dialogues: ["「……魔能在你的身側流動。雙眼雖不能視，但魔法的軌跡從不說謊。」","「靜下心來，傾聽空氣中元素的共鳴，魔法自會回應你的引導。」","「訓練場的風帶有元素碰撞的餘震，前來研習新的法術嗎？」"] },
-  { id: 'NP50120', canonicalId: 'NP50120', legacyId: 'NP05012', numericId: 5012, variantIndex: 0, name: '柯門塔', role: '皮皮幫首領', facilityId: 'FC00111', defaultDialogue: '「地下水渠的規矩只有一條：別把外面的麻煩帶進來。」', dialogues: ["「地下水渠的規矩只有一條：別把外面的麻煩帶進來。」","「在泥水裡討生活，拳頭硬和守信用一樣重要。」","「帶著你的銀幣和信物說話，這裡不歡迎好奇的閒人。」"] },
+  { id: 'NP50120', canonicalId: 'NP50120', legacyId: 'NP05012', numericId: 5012, variantIndex: 0, name: '克門答', role: '皮皮幫首領', facilityId: 'FC00111', defaultDialogue: '「地下水渠的規矩只有一條：別把外面的麻煩帶進來。」', dialogues: ["「地下水渠的規矩只有一條：別把外面的麻煩帶進來。」","「在泥水裡討生活，拳頭硬和守信用一樣重要。」","「帶著你的銀幣和信物說話，這裡不歡迎好奇的閒人。」"] },
   { id: 'NP50150', canonicalId: 'NP50150', legacyId: 'NP05015', numericId: 5015, variantIndex: 0, name: '昆比', role: '街頭扒手', facilityId: 'FC00111', defaultDialogue: '「嘿嘿，想學幾招在暗處討生活的本事嗎？手腳可得放快點！」', dialogues: ["「嘿嘿，想學幾招在暗處討生活的本事嗎？手腳可得放快點！」","「別抓我的尾巴！那枚信物只是借來看看的……克門答大姐頭救命啊！」","「暗巷的情報我最清楚，只要代價合適，什麼小道消息都能打聽到。」"] },
   { id: 'NP50200', canonicalId: 'NP50200', legacyId: 'NP05020', numericId: 5020, variantIndex: 0, name: '侍祭', role: '侍祭', facilityId: 'FC00108', defaultDialogue: '「聖壇前請肅靜。若想研習治癒創傷的祈禱，請隨我前來。」', dialogues: ["「聖壇前請肅靜。若想研習治癒創傷的祈禱，請隨我前來。」","「神殿燭火日夜不熄，祈願遠行之人皆能平安歸返。」","「靜下心感受以太的流動，微光自會指引受傷的同伴。」"] },
   { id: 'NP50210', canonicalId: 'NP50210', legacyId: 'NP05021', numericId: 5021, variantIndex: 0, name: '老斥侯', role: '老斥侯', facilityId: 'FC00102', defaultDialogue: '「野外荒原的風吹草動都瞞不過老夫的眼睛。想學索敵與探路技藝就過來坐吧。」', dialogues: ["「野外荒原的風吹草動都瞞不過老夫的眼睛。想學索敵與探路技藝就過來坐吧。」","「走在最前面的人，耳朵要比刀刃更靈光。提前看清迷霧，隊伍才不會踩進陷阱。」","「隱匿腳步不是膽小，而是讓獵物察覺不到你的存在。」"] },

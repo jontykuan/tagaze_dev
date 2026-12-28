@@ -111,13 +111,13 @@ export const LOCALIZATION_DATABASE: Record<SupportedLocale, LocaleDictionary> = 
     'ui.resolve_vote': 'Resolve Majority Vote',
 
     // Regions
-    'region.ankala_plains.name': 'Ankala Plains',
-    'region.ankala_sewers.name': 'Ankala Sewers',
+    'region.ankala_plains.name': 'Ank\'alos Plains',
+    'region.ankala_sewers.name': 'Ank\'alos Sewers',
     'region.mist_forest.name': 'Mist Forest',
     'region.timeyara_desert.name': 'Timeyara Desert',
     'region.sios_oasis.name': 'Sios Oasis',
     'region.howling_canyon.name': 'Howling Canyon',
-    'region.ankala_city.name': 'Ankala City',
+    'region.ankala_city.name': 'Ank\'alos City',
 
     // Commission types
     'commissionType.exploration': 'Exploration',
@@ -127,7 +127,7 @@ export const LOCALIZATION_DATABASE: Record<SupportedLocale, LocaleDictionary> = 
     'commissionType.rescue': 'Rescue',
 
     // Towns
-    'town.TW01001.name': 'Ankala City',
+    'town.TW01001.name': 'Ank\'alos City',
     'town.TW01002.name': 'Lower District',
     'town.TW01003.name': 'Sios Oasis',
     'town.TW01004.name': 'Forest Stronghold Qiluya',

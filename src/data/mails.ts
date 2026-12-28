@@ -64,8 +64,8 @@ export const SEEDED_MAILS: MasterMail[] = [
     title: '甦醒吧',
     subject: '甦醒吧',
     sender: '未知寄件者',
-    recipient: '斯提爾同胞',
-    content: '為了斯提爾的榮光。',
+    recipient: '失憶的冒險者',
+    content: '你的失憶並非意外，而是安迦羅王國的陰謀。若想找回真相，響應召喚——為了斯提爾的榮光。',
     category: 'SYSTEM',
     rewardSilver: 0,
     rewardItemIds: []
@@ -76,9 +76,9 @@ export const SEEDED_MAILS: MasterMail[] = [
     slug: 'mail_qiluya_sos',
     title: '祈魯雅求救信',
     subject: '祈魯雅求救信',
-    sender: '長老瑟琳',
+    sender: '祈魯雅信使庫爾特（偽託長老名義）',
     recipient: '多多羅',
-    content: '多多羅：自聖都暗渠截流後，奔流河谷水位驟降，祈魯雅的巨木根系開始枯死，林子裡的野獸也躁動不安。請盡快派人支援。',
+    content: '多多羅會長：奔流河谷水位驟降、林中魔物躁動，年輕一輩再也無法袖手旁觀。恕我借長老之名發信求援，請聖都公會派人支援祈魯雅外圍。',
     category: 'SYSTEM',
     rewardSilver: 0,
     rewardItemIds: []
@@ -104,7 +104,7 @@ export const SEEDED_MAILS: MasterMail[] = [
     subject: '藥草師便箋',
     sender: '藥草師',
     recipient: '凱德拉',
-    content: '凱德拉：我已平安抵達沙漠深處。城鎮地底與古祭壇的魔能流速很不對勁，你自己多留心。',
+    content: '凱德拉：我已平安抵達沙漠遺跡入口。城鎮地底與古祭壇的魔能流速很不對勁，你自己多留心。',
     category: 'SYSTEM',
     rewardSilver: 0,
     rewardItemIds: []

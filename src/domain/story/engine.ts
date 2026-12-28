@@ -40,7 +40,7 @@ export const CHAPTER_1_ACTS: Record<string, ActScript> = {
       {
         id: 'node_01_3',
         speaker: '貝加 護理長',
-        text: '我是醫護所護理長貝加。現在要對你進行認知與種族適性測驗。在此之前，請聆聽塔迦澤六大種族的起源特徵：',
+        text: '我是醫護所護理長貝加。現在要對你進行認知與種族適性測驗。在此之前，請聆聽塔珈澤六大種族的起源特徵：',
         isSpoken: true
       },
       {
@@ -100,7 +100,7 @@ export const CHAPTER_1_ACTS: Record<string, ActScript> = {
       {
         id: 'node_03_1',
         speaker: '多多羅 公會長',
-        text: '呵呵，歡迎來到公會。聖女葉菈依司犧牲、英雄鐘別克斯殞落後，各地魔物湧動。不論你過去曾是誰，只要有守護的心，如今都是聖都不可或缺的冒險者。',
+        text: '呵呵，歡迎來到公會。聖女葉拉依司犧牲、英雄鐘別克斯殞落後，各地魔物湧動。不論你過去曾是誰，只要有守護的心，如今都是聖都不可或缺的冒險者。',
         isSpoken: true,
         requiredNpc: '公會大廳',
         action: 'world_choice',
@@ -286,7 +286,7 @@ export const CHAPTER_1_ACTS: Record<string, ActScript> = {
     nodes: [
       {
         id: 'node_103_1',
-        speaker: '米拉',
+        speaker: '妮拉',
         text: '歡迎來到喀喀里希湖畔！遠道而來的旅行者，快喝口冰涼的湖水解解渴吧。',
         isSpoken: true
       },
@@ -411,7 +411,7 @@ export const CHAPTER_1_ACTS: Record<string, ActScript> = {
       },
       {
         id: 'node_pipi_3',
-        speaker: '莎奈·巴巴利 夫人',
+        speaker: '沙奈·巴巴利 夫人',
         text: '下水溝裡那幫見不得光的耗子幫派——『皮皮幫』，昨夜撬了我的私庫，叼走了一條黑曜石蛇瞳項鍊。替我追回它，巴巴利家族必有重賞。',
         isSpoken: true
       },

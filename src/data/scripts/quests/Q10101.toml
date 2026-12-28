@@ -131,11 +131,11 @@ summary = "暗巷遭遇昆比攔截，觸發重大抉擇與技能傳授解鎖。
 
 [[scenes.lines]]
 speaker = "昆比"
-text = "站住！把你手裡那把刀交出來！柯門塔老大找這把遠東刀很久了，識相點就乖乖聽話！"
+text = "站住！把你手裡那把刀交出來！克門答老大找這把遠東刀很久了，識相點就乖乖聽話！"
 
 [[scenes.lines]]
 speaker = "昆比"
-text = "可惡……身手挺俐落的嘛！柯門塔老大就在暗渠深處的秘密據點，有膽就去找老大！或者你也可以拿著這把怪刀回去向貴族討賞！"
+text = "可惡……身手挺俐落的嘛！克門答老大就在暗渠深處的秘密據點，有膽就去找老大！或者你也可以拿著這把怪刀回去向貴族討賞！"
 
 [[scenes.lines]]
 speaker = "劇情旁白"
@@ -153,7 +153,7 @@ action_value = "barbary_branch_fight_quinby"
 
 [[scenes.choices]]
 choice_id = "act_10101_07_choice_2_1"
-label = "[選擇 2-A]前往皮皮幫據點 (柯門塔收繳短刀)"
+label = "[選擇 2-A]前往皮皮幫據點 (克門答收繳短刀)"
 action_value = "barbary_branch_go_hideout"
 
 [[scenes.choices]]

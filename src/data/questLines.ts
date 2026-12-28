@@ -43,12 +43,12 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
   },
   {
     id: 'QL10030',
-    title: '第一章尾聲：深淵回響與斯提爾密約',
+    title: '第一章尾聲：墓園悼念與匿名密信',
     category: 'MAIN',
-    summary: '雙線推進後的歷史抉擇，涉及墓園密信、暗渠接觸與斯提爾復國陣營之信物。',
+    summary: '雙據點開通後前往墓園悼念，醒來後發現一封匿名密信，面臨第一章的立場抉擇。',
     actIds: ['act_10030_01', 'act_10030_02', 'act_10030_03a', 'act_10030_03b'],
-    unlockConditionText: '完成綠洲或森之城寨任一主線',
-    completionRewardText: '斯提爾地下密鑰、解鎖專屬地下板塊'
+    unlockConditionText: '完成希歐司綠洲與森之城寨祈魯雅雙據點開通，且目前未處於組隊狀態',
+    completionRewardText: '依選邊解鎖斯提爾地下線或公會反間諜調查線（通報線含銀幣 50,000、聲望 +10）'
   },
   {
     id: 'QL20101',
@@ -57,7 +57,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     summary: '昆比偷竊事件引發的信物追查，向佛卡交付押金借出異國短刀，於暗巷抉擇皮皮幫或騎士團。',
     actIds: ['act_10101_01', 'act_10101_02', 'act_10101_03', 'act_10101_04', 'act_10101_05', 'act_10101_06', 'act_10101_07', 'act_10101_08a', 'act_10101_09a', 'act_10101_10a', 'act_10101_11a', 'act_10101_12a', 'act_10101_13a', 'act_10101_08b', 'act_10101_09b', 'act_10101_10b', 'act_10101_11b', 'act_10101_12b', 'act_10101_13b'],
     unlockConditionText: '完成序章，下城區公會酒館探索',
-    completionRewardText: '退還 5,000 銀幣押金、解鎖盜賊/騎士進階訓練'
+    completionRewardText: '退還 2,000 銀幣押金、解鎖盜賊/騎士進階訓練'
   },
   {
     id: 'QL20102',
@@ -208,7 +208,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     id: 'QL20118',
     title: '常設支線：魔女的餘燼：寧根海姆的禁書殘頁',
     category: 'SIDE',
-    summary: '賢者海寧根手稿殘頁引發魔物變異暴動，各方受託調查回收禁忌手稿並表態立場，提供逆轉暗能法術或灰燼長袍圖紙雙軌獎勵。',
+    summary: '賢者海寧根手稿殘頁因沾染汙染引發魔物狂暴，各方受託調查封存回收手稿，提供逆轉暗能法術或灰燼長袍圖紙雙軌獎勵。',
     actIds: ['act_10118_01', 'act_10118_02', 'act_10118_03'],
     unlockConditionText: '完成序章、完成主線第二幕、拜訪神秘祭壇凱德拉',
     completionRewardText: '技法線：[懲戒之光] / [魔力節流]；器物線：[怯魔法袍圖紙]'

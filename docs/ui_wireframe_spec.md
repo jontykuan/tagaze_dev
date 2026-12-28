@@ -1,4 +1,4 @@
-# TAGAZE (塔迦澤) 全 UI 區塊規範與 Wireframe 系統架構
+# TAGAZE (塔珈澤) 全 UI 區塊規範與 Wireframe 系統架構
 
 對照 `raw/UI.png` 草圖，全站分為 **左側論壇系統 (Forum System)** 與 **右側遊戲系統 (Game System)** 雙面板。
 
@@ -27,7 +27,7 @@
 ## 1. 左半部 — 論壇系統區塊 (Forum Panel)
 
 ### 板塊 L1：最左側抽屜選單與官方連結
-- **品牌 Logo**：`TAGAZE` 塔迦澤。
+- **品牌 Logo**：`TAGAZE` 塔珈澤。
 - **預設 5 大版面**：
   1. `TAGAZE公告` (官方公告與維護資訊)
   2. `攻略組` (開拓玩家經驗與配比心得)

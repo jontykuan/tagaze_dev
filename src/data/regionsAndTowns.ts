@@ -22,11 +22,11 @@ export const SEEDED_REGIONS: MasterRegion[] = [
   {
     id: 'TW01001',
     name: '聖都安迦羅',
-    rank: 'E~S',
+    rank: 'F~C（隨劇情逐步解鎖高階）',
     status: '安定',
     weather: '微風',
     adventurers: 216,
-    description: '安迦羅王國的宏偉首都，也是在對抗魔物侵襲浪潮中屹立不搖的巨大要塞。',
+    description: '安迦羅王國（Ank\'alos）的宏偉首都，官方自居對抗魔物侵襲的最後壁壘。',
     districts: [
       { id: 'upper', name: '上城區', description: '聖所、貴族宅邸' },
       { id: 'lower', name: '下城區', description: '酒館、宿屋、裝備、道具、公會' },
@@ -60,27 +60,63 @@ export const SEEDED_REGIONS: MasterRegion[] = [
   {
     id: 'TW01003',
     name: '希歐司綠洲',
-    rank: 'E~B',
-    status: '熱情',
+    rank: 'E~C（水危機與商路據點）',
+    status: '緊繃',
     weather: '烈日',
     adventurers: 58,
-    description: '安迦羅沙漠腹地喀喀里希湖畔的繁華綠洲，化獸人與沼人共生之商貿樞紐。',
+    description: '提美亞拉沙漠腹地喀喀里希湖畔的綠洲聚落，因水位持續異常而陷入水危機，由化獸人、沼人與哈奇商行交錯駐守。',
     districts: [
-      { id: 'bazaar', name: '綠洲市集', description: '駱駝商隊與香料地攤聚集地' },
-      { id: 'lakeside', name: '湖畔聚落', description: '沼人水上高腳木屋群' }
+      { id: 'bazaar', name: '綠洲市集', description: '駱駝商隊、哈奇商行帳房與香料地攤' },
+      { id: 'lakeside', name: '湖畔聚落', description: '沼人水上高腳木屋群與取水點' }
     ]
   },
   {
     id: 'TW01004',
     name: '森之城寨祈魯雅',
-    rank: 'E~A',
+    rank: 'E~C（外圍開放、核心半封閉）',
     status: '警戒',
     weather: '林霧',
     adventurers: 45,
-    description: '大密林核心巨木群上構築的古老城寨，半精靈與高原人巡林隊前哨要塞。',
+    description: '大密林巨木群構築的古老城寨：外圍由半精靈與高原人巡林隊駐守，核心區域仍由精靈長老瑟琳維持半封閉態度。',
     districts: [
-      { id: 'canopy', name: '樹冠哨塔', description: '巡林隊制高防線' },
-      { id: 'root_hall', name: '巨根大殿', description: '長老集會所' }
+      { id: 'canopy', name: '外圍樹冠哨塔', description: '半精靈與高原人巡林隊制高防線' },
+      { id: 'root_hall', name: '核心巨根大殿', description: '精靈長老集會所（對外半封閉）' }
+    ]
+  },
+  {
+    id: 'TW01006',
+    name: '地底暗河水道',
+    rank: 'B~A（後續章節解鎖）',
+    status: '未開放',
+    weather: '陰冷',
+    adventurers: 0,
+    description: '貫穿聖都地底並連通沙漠綠洲的天然地下暗河（尚未堵死），隱藏綠洲改道真相與 B/A 級高階魔物威脅。',
+    districts: [
+      { id: 'sluice', name: '暗河分流閘口', description: '疑似人為改道截流之遺跡閘門' }
+    ]
+  },
+  {
+    id: 'TW01007',
+    name: '沙漠地下宮殿遺跡',
+    rank: 'B~A（後續章節解鎖）',
+    status: '未開放',
+    weather: '乾燥',
+    adventurers: 0,
+    description: '埋藏於提美亞拉沙漠遺跡入口下方的矮人古宮殿，矮人全族已滅絕，僅餘自動人偶守護古代鍛造工藝與至高爐遺跡。',
+    districts: [
+      { id: 'outer_vault', name: '宮殿外圍石廊', description: '自動人偶巡邏區與出土古鍛造遺物' }
+    ]
+  },
+  {
+    id: 'TW01008',
+    name: '北境城鎮',
+    rank: 'A~S（後續章節解鎖）',
+    status: '未開放',
+    weather: '寒風',
+    adventurers: 0,
+    description: '接壤北境裂縫的邊境城鎮（原舊稱北方要塞），為巴巴利項鍊流向與高階鍛造／決戰前哨據點。',
+    districts: [
+      { id: 'border_gate', name: '北境哨卡', description: '通往北境裂縫的高階據點與邊境工坊' }
     ]
   }
 ];

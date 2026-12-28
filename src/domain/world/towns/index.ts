@@ -91,7 +91,7 @@ export const SiosOasisTown: TownMasterSheet = {
       districtId: 'oasis_center',
       facilityTypeId: FACILITY_TYPE.OASIS_WATER_HUB,
       customName: '綠洲水源集會所',
-      customDescription: '湖畔公共議事與取水休憩處，米拉常駐於此。'
+      customDescription: '湖畔公共議事與取水休憩處，妮拉常駐於此。'
     },
     {
       instanceId: 'sios_caravan_market',

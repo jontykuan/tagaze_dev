@@ -55,19 +55,19 @@ describe('Localization Database Specification', () => {
     expect(getTranslation('commissionType.exploration', 'en')).toBe('Exploration');
 
     const expectedEntries: Array<[string, string, string]> = [
-      ['region.ankala_plains.name', '安迦羅平原', 'Ankala Plains'],
-      ['region.ankala_sewers.name', '安迦羅暗渠', 'Ankala Sewers'],
+      ['region.ankala_plains.name', '安迦羅平原', 'Ank\'alos Plains'],
+      ['region.ankala_sewers.name', '安迦羅暗渠', 'Ank\'alos Sewers'],
       ['region.mist_forest.name', '薄霧森林', 'Mist Forest'],
       ['region.timeyara_desert.name', '提米亞拉沙漠', 'Timeyara Desert'],
       ['region.sios_oasis.name', '希歐司綠洲', 'Sios Oasis'],
       ['region.howling_canyon.name', '吼叫峽谷', 'Howling Canyon'],
-      ['region.ankala_city.name', '聖都安迦羅', 'Ankala City'],
+      ['region.ankala_city.name', '聖都安迦羅', 'Ank\'alos City'],
       ['commissionType.exploration', '探索', 'Exploration'],
       ['commissionType.gathering', '採集', 'Gathering'],
       ['commissionType.subjugation', '討伐', 'Subjugation'],
       ['commissionType.transport', '護運', 'Transport'],
       ['commissionType.rescue', '救援', 'Rescue'],
-      ['town.TW01001.name', '聖都安迦羅', 'Ankala City'],
+      ['town.TW01001.name', '聖都安迦羅', 'Ank\'alos City'],
       ['town.TW01002.name', '下城區', 'Lower District'],
       ['town.TW01003.name', '希歐司綠洲', 'Sios Oasis'],
       ['town.TW01004.name', '森之城寨祈魯雅', 'Forest Stronghold Qiluya'],

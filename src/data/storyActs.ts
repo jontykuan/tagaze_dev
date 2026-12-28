@@ -351,7 +351,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '泰納',
-        text: '出門在外，背包裡常備生命藥水和解毒草是保命的基本功；採集回來的多餘素材也可以拿來店裡換成銀幣。別看婆婆現在整天烤餅，五十年前我也是在地下暗渠徒手撕開魔獸的呢。'
+        text: '出門在外，背包裡常備生命藥水和解毒草是保命的基本功；採集回來的多餘素材也可以拿來店裡換成銀幣。別看婆婆現在整天烤餅，十幾年前我也是在地下暗渠徒手撕開魔獸的呢。'
       },
       {
         nodeOrder: 3,
@@ -495,7 +495,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '多多羅',
-        text: '唔……地下暗河被地下水渠截流後，西南沙漠的地下水位下降，導致喀喀里希湖與希歐司綠洲整體偏移了！商隊一定是按照舊地圖走而受困了！'
+        text: '唔……王國工程部對外說這是地下水渠改道讓西南沙漠地下水位下降、導致喀喀里希湖與希歐司綠洲偏移……但具體原因還沒查清，商隊一定是照舊地圖走才受困的！'
       },
       {
         nodeOrder: 2,
@@ -741,7 +741,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '庫爾特',
-        text: '我是森之城寨祈魯雅的信使庫爾特！在森林遭遇古樹妖襲擊多虧加加萊大叔相救……我是代表城寨長老瑟琳向聖都公會求援的！',
+        text: '我是森之城寨祈魯雅的年輕信使庫爾特！長老瑟琳知情卻拒絕向聖都低頭，但我不能坐視林海繼續異變……這封求援信是我自作主張帶出來的，請聖都公會支援祈魯雅外圍！',
         grantedItems: ['QT91001']
       },
       {
@@ -757,7 +757,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 4,
         speaker: '多多羅',
-        text: '太好了！既然是精靈長老瑟琳的親筆信，公會正式開放前往祈魯雅城寨的林海通道！',
+        text: '唔……雖然這封信看來是年輕一輩繞過瑟琳長老遞來的求援，但林海異變不能坐視。公會正式開放前往祈魯雅城寨外圍的通道！',
         eventLock: {
           id: 'lock_forest07_talk_totoro',
           condition: { type: 'TALK_NPC', npcId: 'NP50040', numericNpcId: 5004 },
@@ -837,7 +837,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 6,
         speaker: '神秘密信',
-        text: '信箋展開，唯有一行冰冷而筆直的剛勁字跡：「為了斯提爾的榮光。」面對這封喚醒沉睡命運的信件，你的選擇是——',
+        text: '信箋展開，筆跡冰冷剛勁：「你的失憶並非意外，而是安迦羅王國的陰謀。若想查明真相，響應召喚——為了斯提爾的榮光。」面對這封匿名密信，你的選擇是——',
         choices: [
           { label: '響應召喚', actionValue: 'stir_answer_call' },
           { label: '將密信交給多多羅，調查王國內潛伏的斯提爾間諜。', actionValue: 'stir_report_totoro' }
@@ -848,17 +848,17 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10030_03a',
     title: '第一章 尾聲（三A）：斯提爾的召喚',
-    summary: '你選擇響應斯提爾故國的召喚，獲得了斯提爾秘鑰，解鎖冒險者論壇中的隱藏板塊[斯提爾]。',
+    summary: '你選擇響應匿名密信的召喚，取得了地下論壇暗號，解鎖冒險者論壇中的隱藏板塊[斯提爾]。',
     nodes: [
       {
         nodeOrder: 1,
         speaker: '劇情旁白',
-        text: '你將密信貼身收好，體內沉睡的魔導秘鑰悄然共鳴運轉……你已獲得斯提爾陣營秘鑰認證！'
+        text: '你將密信貼身收好，依信箋暗號與地下聯絡網接上頭……你已獲得隱藏板塊的閱覽權限！'
       },
       {
         nodeOrder: 2,
         speaker: '劇情旁白',
-        text: '請點選下方 [{{system:forum}}] 頁籤，前往冒險者論壇閱覽專屬於斯提爾同胞的隱藏板塊 [斯提爾]，閱讀置頂文章 [告祖國同胞書]。',
+        text: '請點選下方 [{{system:forum}}] 頁籤，前往冒險者論壇閱覽隱藏板塊 [斯提爾]，閱讀置頂文章 [告祖國同胞書]。',
         eventLock: {
           id: 'lock_stir_open_forum',
           condition: { type: 'SWITCH_TAB', tabName: 'forum' },
@@ -1037,7 +1037,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '昆比',
-        text: '站住！把你手裡那把刀交出來！柯門塔老大找這把遠東刀很久了，識相點就乖乖聽話！',
+        text: '站住！把你手裡那把刀交出來！克門答老大找這把遠東刀很久了，識相點就乖乖聽話！',
         choices: [
           { label: '[選項 1]交出短刀 (被昆比奪走)', actionValue: 'barbary_branch_give_knife' },
           { label: '[選項 2]拒絕交出並擊退昆比', actionValue: 'barbary_branch_fight_quinby' }
@@ -1046,9 +1046,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '昆比',
-        text: '可惡……身手挺俐落的嘛！柯門塔老大就在暗渠深處的秘密據點，有膽就去找老大！或者你也可以拿著這把怪刀回去向貴族討賞！',
+        text: '可惡……身手挺俐落的嘛！克門答老大就在暗渠深處的秘密據點，有膽就去找老大！或者你也可以拿著這把怪刀回去向貴族討賞！',
         choices: [
-          { label: '[選擇 2-A]前往皮皮幫據點 (柯門塔收繳短刀)', actionValue: 'barbary_branch_go_hideout' },
+          { label: '[選擇 2-A]前往皮皮幫據點 (克門答收繳短刀)', actionValue: 'barbary_branch_go_hideout' },
           { label: '[選擇 2-B]返回貴族宅邸 (借沙奈鑑賞並暫閉據點)', actionValue: 'barbary_branch_return_mansion' }
         ]
       },
@@ -1293,7 +1293,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '佛卡',
-        text: '討厭啦～！明明照著極東短刀的折疊紋路鍛打，為什麼到第七十層就碎成鐵渣了啦！……可惡，那個渾身刺青、成天叼著旱煙的沼人大姊頭，死都不肯把核心祕法交出來……'
+        text: '討厭啦～！明明照著極東短刀的折疊紋路鍛打，為什麼到第七十層就碎成鐵渣了啦！……可惡，那個渾身刺青、成天叼著旱煙的皮皮幫老大，死都不肯把核心祕法交出來……'
       },
       {
         nodeOrder: 2,
@@ -1466,7 +1466,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '多多羅',
-        text: '聽著，那名藥草師確實是女巫——並非使用女神賜予的魔法，而是與深淵惡魔簽訂契約之人。但女巫之中亦有善惡。回去轉告凱德拉：『公會酒館，對所有為了聖都復興的人開放。』'
+        text: '聽著，那名藥草師確實是女巫一系——她們修習與魔物交換、馴服魔物的古老契約之法，並非官方口中的深淵惡魔。女巫之中亦有善惡。回去轉告凱德拉：『公會酒館，對所有為了聖都復興的人開放。』'
       },
       {
         nodeOrder: 2,
@@ -1775,7 +1775,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 4,
         speaker: '沙奈‧巴巴利',
-        text: '讓您見笑了，冒險者。克門答首領的審訊密函已經送達。項鍊的去向已經查明，正流向北方要塞。待邊境哨卡重新開放，巴巴利商會必將再次重金委託閣下。',
+        text: '讓您見笑了，冒險者。克門答首領的審訊密函已經送達。項鍊的去向已經查明，正流向北境城鎮。待邊境哨卡重新開放，巴巴利商會必將再次重金委託閣下。',
         choices: [
           { label: '第二階段完成 [等待北方區域開放]', actionValue: 'barbary_phase2_finish' }
         ]
@@ -1932,7 +1932,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 4,
         speaker: '沙奈‧巴巴利',
-        text: '克門答已經審出結果，項鍊正被運往北方要塞。待通往北方的要道疏通修復，巴巴利家必備重酬，再次拜託閣下展開追擊。',
+        text: '克門答已經審出結果，項鍊正被運往北境城鎮。待通往北境的要道疏通修復，巴巴利家必備重酬，再次拜託閣下展開追擊。',
         choices: [
           { label: '第二階段完成 [等待北方區域開放]', actionValue: 'barbary_phase2_finish' }
         ]
@@ -1946,12 +1946,12 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10108_01',
     title: '支線：耳聽八方！荒原的暗影狩獵 [S1: 荒原的暗影蹤跡]',
-    summary: '昔日大戰中斥侯藍舌背叛勇者小隊引發浩劫，老斥侯立誓洗刷斥侯污名，偵查荒原狼群。',
+    summary: '世人皆傳昔日大戰斥侯藍舌背叛勇者小隊引發浩劫，老斥侯立誓洗刷斥侯污名，偵查荒原狼群。',
     nodes: [
       {
         nodeOrder: 1,
         speaker: '老斥侯',
-        text: '昔日勇者小隊遭到斥侯藍舌背叛，導致魔物失去控制……老夫立誓要洗刷斥侯的污名。荒原上的狼群最近學聰明了，懂得順著風向繞開巡邏隊，四處還暗藏凶險的盜獵陷阱。',
+        text: '人人都說當年勇者小隊是遭斥侯藍舌背叛才釀成浩劫……老夫不管史書怎麼寫，只立誓洗刷斥侯的污名。荒原上的狼群最近學聰明了，懂得順著風向繞開巡邏隊，四處還暗藏凶險的盜獵陷阱。',
         choices: [
           { label: '跟隨老斥侯的指引前往荒原調查', actionValue: 'to_act_10108_02' }
         ]
@@ -2100,7 +2100,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '侍祭',
-        text: '墓園外圍埋葬著追隨聖女葉菈依司與勇者戰死的將士。大戰雖已結束，但殘留的黑氣侵蝕了墓地，令沉睡的亡骸躁動不安。',
+        text: '墓園外圍埋葬著追隨聖女葉拉依司與勇者戰死的將士。大戰雖已結束，但殘留的黑氣侵蝕了墓地，令沉睡的亡骸躁動不安。',
         choices: [
           { label: '隨同侍祭前往墓園外圍進行安撫', actionValue: 'to_act_10111_02' }
         ]
@@ -2355,7 +2355,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '波波米勒',
-        text: '蓋勒烏札大哥從不退縮。他的槍拳心得可以傳承給勇敢的冒險者；佛卡大師也說能參照斷盾規格重鑄出厚重精鋼大盾。你來決定這份傳承的方式吧！',
+        text: '蓋勒烏札大哥從不退縮，但這面斷盾邊緣的爪痕與他刻意留下的撤退標記仍充滿疑點，此事絕未就此結案。眼下他的槍拳心得可以傳承給勇敢的冒險者，佛卡大師也能參照斷盾規格重鑄大盾，你來決定這份傳承的方式吧！',
         choices: [
           { label: '修習筆記中的長槍破陣槍術 [貫陣突擊]', actionValue: 'ql20115_track_a_skill_spear', rewardTrack: 'skill' },
           { label: '修習筆記中的借力近身拳法 [遊身掌]', actionValue: 'ql20115_track_a_skill_palm', rewardTrack: 'skill' },
@@ -2404,10 +2404,10 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '昆比',
-        text: '從死士身上搜出的密函……筆跡凌亂，有人認為這純屬藍舌個人被黑暗侵蝕的背叛；也有王國密探指稱藍舌當年受斯提爾密探煽動。你的判斷是什麼？',
+        text: '從死士身上搜出的密函……筆跡凌亂，有人認為當年藍舌是被迫反抗、另有隱情；也有人堅稱一切全因藍舌背叛所致。在真相查明前，你目前的推測傾向是？',
         choices: [
-          { label: '表態純屬藍舌個人背叛 [斯提爾立場]', actionValue: 'ql20116_stance_restoration' },
-          { label: '表態疑與斯提爾密探勾結 [王國立場]', actionValue: 'ql20116_stance_kingdom' }
+          { label: '推測當年必有隱情，暫不認定背叛 [保留判斷]', actionValue: 'ql20116_stance_restoration' },
+          { label: '傾向採信王國史書記載，但仍需查證 [官方說法]', actionValue: 'ql20116_stance_kingdom' }
         ]
       },
       {
@@ -2484,12 +2484,12 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10118_01',
     title: '支線：魔女的餘燼：寧根海姆的禁書殘頁 [S1: 殘頁引發的魔力暴動]',
-    summary: '賢者海寧根（女巫寧根海姆）遺留手稿外流，引發魔物狂暴變異。',
+    summary: '賢者海寧根（女巫寧根海姆）遺留手稿外流，手稿殘留的汙染魔力誘發周邊魔物狂暴，需妥善封存回收。',
     nodes: [
       {
         nodeOrder: 1,
         speaker: '凱德拉',
-        text: '黑市最近流傳著幾張泛黃的羊皮殘頁，上面銘刻著海寧根被放逐前的禁忌字句。那些吸收了殘頁魔力的魔物，雙眼泛出不祥的紫芒。',
+        text: '黑市最近流傳著幾張泛黃的羊皮殘頁，上面銘刻著海寧根被放逐前的記錄。殘頁本身沾染了異變汙染，才使靠近的魔物雙眼泛出不祥紫芒、陷入狂暴。',
         choices: [
           { label: '隨同凱德拉前往祭壇外圍追查殘頁', actionValue: 'to_act_10118_02' }
         ]
@@ -2519,10 +2519,10 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 1,
         speaker: '多多羅',
-        text: '這份手稿記載了對抗魔王黑氣的古老真諦，卻也極度凶險。凱德拉認為應由放逐學者研習以克敵；聖所則堅持必須嚴密查封。你作何抉擇？',
+        text: '這份手稿記載了古老的契約與淨化紀錄，卻因沾染汙染而極度凶險。凱德拉希望交由放逐學者妥善保存研究；聖所則主張嚴密查封歸檔以備日後查證。你作何建議？',
         choices: [
-          { label: '主張由被放逐知情者自主研究反制魔物 [斯提爾立場]', actionValue: 'ql20118_stance_restoration' },
-          { label: '主張交由聖都王國聖所強制封印銷毀 [王國立場]', actionValue: 'ql20118_stance_kingdom' }
+          { label: '建議交由放逐學者封存研究 [保存研究]', actionValue: 'ql20118_stance_restoration' },
+          { label: '建議交由聖所嚴密查封歸檔 [聖所封存]', actionValue: 'ql20118_stance_kingdom' }
         ]
       },
       {

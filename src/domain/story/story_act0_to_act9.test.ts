@@ -31,8 +31,8 @@ describe('Chapter 1 Story Script Engine (Act 0 ~ Act 9)', () => {
     
     // Execute name input
     let gameState: any = { playerName: '', gender: '', race: '', statsReset: false };
-    gameState = executeStoryAction(state.currentNode.action!, { playerName: '塔迦澤勇者' }, gameState);
-    expect(gameState.playerName).toBe('塔迦澤勇者');
+    gameState = executeStoryAction(state.currentNode.action!, { playerName: '塔珈澤勇者' }, gameState);
+    expect(gameState.playerName).toBe('塔珈澤勇者');
 
     // Advance to Cognitive Test (Gender & Race)
     while (state.currentNode.action !== 'cognitive_test' && !state.isCompleted) {

@@ -323,7 +323,7 @@ export class StorySlice {
     } else if (actId === 'act_10101_01') {
       this.advanceSidequestAct('act_10101_01', 'act_10101_02', '前往暗渠探索，追查昆比的行蹤。');
     } else if (actId === 'act_10101_02') {
-      this.advanceSidequestAct('act_10101_02', 'act_10101_03', '深入暗渠據點，與柯門塔對質。');
+      this.advanceSidequestAct('act_10101_02', 'act_10101_03', '深入暗渠據點，與克門答對質。');
     } else if (actId === 'act_10101_03') {
       gameDataRepo.sendMailToCharacter(characterId, 'ML00002');
       this.advanceSidequestAct('act_10101_03', 'act_10101_04', '收到沙奈派人送來的請柬。');

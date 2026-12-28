@@ -196,7 +196,7 @@ export function executeStoryChoice(
     character.flags.pigeon_hideout_closed = false;
     return {
       applied: true,
-      message: '前往皮皮幫據點見柯門塔，短刀被收繳。解鎖 [皮皮幫據點] 與昆比盜賊訓練！',
+      message: '前往皮皮幫據點見克門答，短刀被收繳。解鎖 [皮皮幫據點] 與昆比盜賊訓練！',
       completedActIds: ['act_10101_07'],
       nextActId: 'act_10101_08a',
       nextNodeIndex: 0,

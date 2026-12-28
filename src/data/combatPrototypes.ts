@@ -199,12 +199,12 @@ export const SEEDED_COMBAT_PROTOTYPES: CombatNpcPrototype[] = [
     attributes: { STR: 17, AGI: 11, VIT: 16, INT: 8, DEX: 12, LUK: 9, SPR: 8 },
     equippedSkills: ['SK10101', 'SK20101']
   },
-  // 12. 柯門塔 (Kementa) - 變體 1: 黑吃黑隨行游擊原型
+  // 12. 克門答 (Kementa) - 變體 1: 黑吃黑隨行游擊原型
   {
     id: 'CH50151',
     baseCharId: 5015,
     variantIndex: 1,
-    name: '柯門塔',
+    name: '克門答',
     role: '皮皮幫首領',
     position: 'guerrilla',
     level: 8,

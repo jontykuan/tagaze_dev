@@ -74,7 +74,7 @@ export const SEEDED_NPC_RELATIONS: NpcRelationEdge[] = [
     contextNote: '沙奈大小姐為主人，傑米恩為專屬執事'
   },
   {
-    sourceId: 'NP50120', // 柯門塔 (克門答)
+    sourceId: 'NP50120', // 克門答 (克門答)
     targetId: 'NP50150', // 昆比
     relationType: 'AFFILIATION',
     bidirectional: true,
@@ -83,7 +83,7 @@ export const SEEDED_NPC_RELATIONS: NpcRelationEdge[] = [
   },
   {
     sourceId: 'NP50050', // 佛卡
-    targetId: 'NP50120', // 柯門塔 (克門答)
+    targetId: 'NP50120', // 克門答 (克門答)
     relationType: 'COMPANION_PARTY',
     bidirectional: true,
     correlationWeight: 26,

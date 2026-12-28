@@ -112,7 +112,7 @@ export const RACE_PROFILES: Record<RaceType, RaceProfile> = {
   },
   swamp_kin: {
     name: '沼人',
-    description: '繁衍於瘴氣瀰漫的南方腐水澤地。長期與各類劇毒魔植共生，使沼人的皮膚具備天然的抗毒鱗紋，體質極度耐受各類負面減益。他們精通草藥調配與生存陷阱，是陰影中的耐力大師。',
+    description: '繁衍於南方腐水澤地的水鄉部族。長期在濕熱泥濘的險境中求生，使沼人具備極強的耐力與環境適應力。他們精通草藥調配與生存陷阱，是陰影中的耐力大師。',
     baseAttributes: { STR: 7, AGI: 4, VIT: 9, INT: 7, DEX: 6, LUK: 5, SPR: 12 },
     proficiencyBonus: 0.02,
     proficiencyCategory: '藥草/生存/減益',
@@ -132,7 +132,7 @@ export const RACE_PROFILES: Record<RaceType, RaceProfile> = {
   },
   beast_kin: {
     name: '化獸人',
-    description: '繼承荒古巨獸狂暴血脈的獸耳戰士。在平靜的外表下潛藏著隨時可能爆發的野獸本能。在近身肉搏中，化獸人能爆發出超越常理的純粹破壞力與高速衝刺反應。',
+    description: '與魔物同源的獸耳戰士，對荒野氣息與魔物動向有著敏銳直覺，甚至能隱約聽懂魔物受創時的哀嚎與喊痛。在近身肉搏中，化獸人能展現強悍的純粹破壞力與高速衝刺反應。',
     baseAttributes: { STR: 13, AGI: 9, VIT: 8, INT: 3, DEX: 5, LUK: 7, SPR: 5 },
     proficiencyBonus: 0.03,
     proficiencyCategory: '物理打擊/近戰',
