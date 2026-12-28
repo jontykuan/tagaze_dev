@@ -69,6 +69,15 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     completionRewardText: '銀幣 +4,000、經驗值 +1,800 EXP、聲望 +25、開啟地下宮殿與暗河篇前置'
   },
   {
+    id: 'QL30010',
+    title: '區域擴充（下）：地下宮殿與地下暗河',
+    category: 'MAIN',
+    summary: '深入沙漠地下宮殿見證至高爐毀損與矮人自動人偶，向沼人聚落討公道並穿越暗河尋獲女巫遺骸，於後殿瓦解假斯提爾公開勢力。',
+    actIds: ['act_30000_05', 'act_30000_06', 'act_30000_07', 'act_30000_08'],
+    unlockConditionText: '完成區域擴充上篇（act_30000_04）',
+    completionRewardText: '銀幣 +5,000、經驗值 +2,400 EXP、聲望 +30、沼人聚落成新據點並開啟北境篇'
+  },
+  {
     id: 'QL20101',
     title: '常設支線：巴巴利家的項鍊',
     category: 'SIDE',

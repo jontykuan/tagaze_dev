@@ -133,6 +133,13 @@ const OPEN_THREAD_RULES: readonly OpenThreadRule[] = [
     summary: '綠洲人為改道、祈魯雅古祭壇汙染外溢與獸化人降靈術線索並立，上游改道真正目的仍有待揭開。',
     requiredAnyCompletedActIds: ['act_30000_04'],
     discussionPostId: 'post_story_discuss_ch3_p1'
+  },
+  {
+    id: 'thread_ch3_palace_and_river',
+    title: '至高爐毀損、女巫遺骸與假血脈懸案',
+    summary: '假斯提爾公開勢力已瓦解，但遁入地下的商人金主、女巫一族去向與身分懸置的假血脈仍牽動北境風雲。',
+    requiredAnyCompletedActIds: ['act_30000_08'],
+    discussionPostId: 'post_story_discuss_ch3_p2'
   }
 ];
 

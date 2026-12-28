@@ -157,6 +157,23 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
     requiredAnyCompletedActIds: ['act_30000_04'],
     isStoryDiscussion: true,
     tags: ['後續走向討論', '區域擴充', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_ch3_p2',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][地下宮殿與暗河] 後殿決戰與假血脈懸案：北境雪原會揭開什麼？',
+    content:
+      '致已完成地下宮殿與暗河篇（幕 3-5 至 3-8）的冒險者：至高爐毀損與暗河汙染因果鏈已明、女巫一族追蹤汙染的痕跡現身、假斯提爾權臣結構瓦解而商人金主遁入地下，假血脈的真實身分亦仍懸而未決。歡迎回覆本帖推演或提案：你如何處置假血脈？面對即將開啟的北境城鎮與高階魔法學堂，你期待女巫傳聞與裂縫線如何發展？首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_30000_08'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '地下宮殿', '暗河', '共創蒐集']
   }
 ];
 

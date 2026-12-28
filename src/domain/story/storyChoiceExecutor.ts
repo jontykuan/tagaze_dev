@@ -639,6 +639,100 @@ export function executeStoryChoice(
     };
   }
 
+  // Stage 3 Part 2 (幕 3-5 至 3-8) 關鍵選擇紀錄（嚴守裁定 4A / 6C / 13，僅劇情差異與 storyImpact 留痕）
+  const CH3_P2_CHOICES: Record<
+    string,
+    { flagKey: string; flagVal: string; actId: string; nextActId?: string; message: string; isFinale?: boolean }
+  > = {
+    ch3_m5_save_people: {
+      flagKey: 'ch3_m5_palace_priority',
+      flagVal: 'save_people',
+      actId: 'act_30000_05',
+      nextActId: 'act_30000_06',
+      message: '崩塌瞬間優先救出巴頓‧石指與妮可，後續圖紙鑑定與鍛造諮詢更為順暢（圖紙與材料仍分開取得）。'
+    },
+    ch3_m5_grab_blueprints: {
+      flagKey: 'ch3_m5_palace_priority',
+      flagVal: 'grab_blueprints',
+      actId: 'act_30000_05',
+      nextActId: 'act_30000_06',
+      message: '崩塌瞬間搶下古代工坊圖紙殘卷，巴頓與妮可亦自行脫險（圖紙與材料仍分開取得）。'
+    },
+    ch3_m6_show_guildmaster: {
+      flagKey: 'ch3_m6_swamp_negotiation',
+      flagVal: 'guildmaster_endorsement',
+      actId: 'act_30000_06',
+      nextActId: 'act_30000_07',
+      message: '直接亮出公會長多多羅的背書，沼人大姊頭‧薩洛瑪言詞冷峻但仍依約簽發暗河通行許可。'
+    },
+    ch3_m6_help_first: {
+      flagKey: 'ch3_m6_swamp_negotiation',
+      flagVal: 'personal_help_first',
+      actId: 'act_30000_06',
+      nextActId: 'act_30000_07',
+      message: '先以個人身分協助沼人聚落處置水位異常與魔物，薩洛瑪態度緩和並簽發暗河通行許可。'
+    },
+    ch3_m7_give_sanai: {
+      flagKey: 'ch3_m7_witch_letter_holder',
+      flagVal: 'sanai',
+      actId: 'act_30000_07',
+      nextActId: 'act_30000_08',
+      message: '將女巫遺骸留書交給沙奈，她沉默收起恩師筆跡並記下契約之法線索。'
+    },
+    ch3_m7_give_una: {
+      flagKey: 'ch3_m7_witch_letter_holder',
+      flagVal: 'una',
+      actId: 'act_30000_07',
+      nextActId: 'act_30000_08',
+      message: '將女巫遺骸留書交由烏娜薩滿對照古譜，契約之法與降靈術的關聯愈發清晰。'
+    },
+    ch3_m7_keep_self: {
+      flagKey: 'ch3_m7_witch_letter_holder',
+      flagVal: 'self',
+      actId: 'act_30000_07',
+      nextActId: 'act_30000_08',
+      message: '由自己妥善保管女巫遺骸留書，後續北境學堂查閱典籍時可作比對。'
+    },
+    ch3_m8_public_trial: {
+      flagKey: 'ch3_m8_fake_bloodline_fate',
+      flagVal: 'public_trial',
+      actId: 'act_30000_08',
+      message: '將假血脈送交公開審判（真實身分懸置未明）；後殿決戰收束，獲得 銀幣 5,000、經驗 2,400 EXP、聲望 30。',
+      isFinale: true
+    },
+    ch3_m8_release_quietly: {
+      flagKey: 'ch3_m8_fake_bloodline_fate',
+      flagVal: 'released',
+      actId: 'act_30000_08',
+      message: '私下放走假血脈（真實身分懸置未明）；後殿決戰收束，獲得 銀幣 5,000、經驗 2,400 EXP、聲望 30。',
+      isFinale: true
+    },
+    ch3_m8_hand_to_stir: {
+      flagKey: 'ch3_m8_fake_bloodline_fate',
+      flagVal: 'handed_to_stir',
+      actId: 'act_30000_08',
+      message: '將假血脈交由斯提爾殘黨處置（真實身分懸置未明）；後殿決戰收束，獲得 銀幣 5,000、經驗 2,400 EXP、聲望 30。',
+      isFinale: true
+    }
+  };
+  const ch3p2 = CH3_P2_CHOICES[actionValue];
+  if (ch3p2) {
+    character.flags[ch3p2.flagKey] = ch3p2.flagVal;
+    if (ch3p2.isFinale && !character.flags.ch3_p2_finale_rewarded) {
+      character.flags.ch3_p2_finale_rewarded = true;
+      character.silver = (character.silver || 0) + 5000;
+      character.exp = (character.exp || 0) + 2400;
+      character.reputation = (character.reputation || 0) + 30;
+    }
+    return {
+      applied: true,
+      message: ch3p2.message,
+      completedActIds: [ch3p2.actId],
+      ...(ch3p2.nextActId ? { nextActId: ch3p2.nextActId, nextNodeIndex: 0 } : {}),
+      logCategory: 'story'
+    };
+  }
+
   if (actionValue === 'teyna_herb_repeat_handin') {
     const tearCount = getItemQty(character, 'MT21004');
     const legacyCount = getItemQty(character, 'MT21001');
