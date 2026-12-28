@@ -58,16 +58,27 @@ describe('BBS Forum, Stir Key Guard & Auction Escrow Test Suite', () => {
   });
 
   it('2. allows characters with Stir Key to read Stir Underground board', async () => {
-    // Tester 1 has Stir key unlocked
-    const res = await server.inject({
-      method: 'GET',
-      url: '/api/forum/boards/stir_underground/posts?characterId=char_tester_1'
-    });
+    // Tester 1 has Stir key unlocked (authenticated via Bearer token per cover26)
+    const prevKeys = process.env.VALID_AGENT_KEYS;
+    process.env.VALID_AGENT_KEYS = 'test_escrow_stir_key';
+    try {
+      const c1 = fileDb.getCharacterById('char_tester_1')!;
+      c1.userId = 'agent_user_test_escrow_stir_key';
+      fileDb.saveCharacter(c1);
+      const res = await server.inject({
+        method: 'GET',
+        url: '/api/forum/boards/stir_underground/posts',
+        headers: { Authorization: 'Bearer test_escrow_stir_key' }
+      });
 
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
-    expect(body.posts.length).toBeGreaterThan(0);
-    expect(body.posts[0].title).toContain('斯提爾');
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body.posts.length).toBeGreaterThan(0);
+      expect(body.posts[0].title).toContain('機密');
+    } finally {
+      if (prevKeys === undefined) delete process.env.VALID_AGENT_KEYS;
+      else process.env.VALID_AGENT_KEYS = prevKeys;
+    }
   });
 
   it('3. rejects auction bid if bidder has insufficient silver', async () => {

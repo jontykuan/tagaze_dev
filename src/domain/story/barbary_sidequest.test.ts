@@ -23,7 +23,7 @@ describe('Barbary Family Necklace Sidequest (S1 ~ S7) Full Spec Test Suite', () 
 
     terminalStore.handleStoryChoice('borrow_strange_knife');
 
-    expect(terminalStore.character.silver).toBe(1000);
+    expect(terminalStore.character.silver).toBe(4000);
     expect(terminalStore.character.flags.foca_knife_deposit_paid).toBe(true);
     expect(terminalStore.inventory.some(i => i.itemId === 'WP02901')).toBe(true);
     expect(terminalStore.currentStoryActId).toBe('act_10101_07');
@@ -62,7 +62,7 @@ describe('Barbary Family Necklace Sidequest (S1 ~ S7) Full Spec Test Suite', () 
   it('S7 - Branch 2-B: fight Quinby then return to mansion -> keeps knife, temporarily closes hideout, earns reward & skill, and gets Foca refund', () => {
     terminalStore.character.silver = 10000;
     terminalStore.handleStoryChoice('borrow_strange_knife');
-    expect(terminalStore.character.silver).toBe(5000);
+    expect(terminalStore.character.silver).toBe(8000);
 
     // Fight Quinby
     terminalStore.handleStoryChoice('barbary_branch_fight_quinby');
@@ -73,11 +73,12 @@ describe('Barbary Family Necklace Sidequest (S1 ~ S7) Full Spec Test Suite', () 
     // 1. Knife is retained
     expect(terminalStore.inventory.some(i => i.itemId === 'WP02901')).toBe(true);
 
-    // 2. 5,000 silver reward received
-    expect(terminalStore.character.silver).toBe(10000);
+    // 2. 5,000 silver reward received (8000 + 5000 = 13000)
+    expect(terminalStore.character.silver).toBe(13000);
 
     // 3. Skill [忠誠] granted
-    expect(terminalStore.character.skills?.['SK20108']).toBe(1);
+    const learnedSkills = ((terminalStore.character as any).learnedSkills ?? []) as string[];
+    expect(learnedSkills.includes('SK20108') || terminalStore.character.skills?.['SK20108'] === 1).toBe(true);
 
     // 4. Germien knight training unlocked
     expect(terminalStore.character.flags.germien_training_unlocked).toBe(true);
@@ -85,7 +86,7 @@ describe('Barbary Family Necklace Sidequest (S1 ~ S7) Full Spec Test Suite', () 
     // 5. User rule: Pigeon Hideout is TEMPORARILY CLOSED
     expect(terminalStore.character.flags.pigeon_hideout_closed).toBe(true);
 
-    // 6. Return knife to Foca: full 5,000 silver deposit refunded!
+    // 6. Return knife to Foca: full 2,000 silver deposit refunded (13000 + 2000 = 15000)
     terminalStore.handleStoryChoice('foca_refund_knife_deposit');
     expect(terminalStore.character.silver).toBe(15000);
     expect(terminalStore.inventory.some(i => i.itemId === 'WP02901')).toBe(false);

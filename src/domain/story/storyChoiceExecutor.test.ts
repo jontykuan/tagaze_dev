@@ -40,9 +40,9 @@ describe('executeStoryChoice', () => {
     const res = executeStoryChoice('ql20108_track_a_skill_disassemble', char, { currentActId: 'act_10108_02', completedActs: [] });
     expect(res.applied).toBe(true);
     expect(char.learnedSkills).toEqual(['SK40206']);
-    expect(char.silver).toBe(1000);
-    expect(char.exp).toBe(500);
-    expect(char.reputation).toBe(15);
+    expect(char.silver).toBe(250);
+    expect(char.exp).toBe(150);
+    expect(char.reputation).toBe(3);
     expect(res.completedActIds).toEqual(['act_10108_02']);
   });
 

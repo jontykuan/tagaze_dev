@@ -889,6 +889,17 @@ class TerminalStore {
     this.notify();
   }
   public handleStoryChoice(actionValue: string) {
+    // Sync _invSlice.inventory -> character.inventory before pure domain executeStoryChoice
+    const prevCounts = new Map<string, number>();
+    for (const entry of this._invSlice.inventory) {
+      prevCounts.set(entry.itemId, (prevCounts.get(entry.itemId) ?? 0) + (entry.quantity ?? 1));
+    }
+    this.character.inventory = Array.from(prevCounts.entries()).map(([itemId, quantity]) => ({
+      id: itemId,
+      itemId,
+      quantity
+    }));
+
     this._storySlice.handleStoryChoice(
       actionValue,
       this.character,
@@ -918,6 +929,25 @@ class TerminalStore {
         }
       }
     );
+
+    // Sync character.inventory delta back -> _invSlice.inventory
+    const nextCounts = new Map<string, number>();
+    for (const raw of (this.character.inventory ?? []) as any[]) {
+      const iid = typeof raw === 'string' ? raw : (raw?.itemId ?? raw?.id);
+      if (!iid) continue;
+      const qty = typeof raw === 'string' ? 1 : (raw?.quantity ?? 1);
+      if (qty > 0) nextCounts.set(iid, (nextCounts.get(iid) ?? 0) + qty);
+    }
+    const allIds = new Set([...prevCounts.keys(), ...nextCounts.keys()]);
+    for (const iid of allIds) {
+      const before = prevCounts.get(iid) ?? 0;
+      const after = nextCounts.get(iid) ?? 0;
+      if (after > before) {
+        this._invSlice.grantNarrativeItems([iid], this.dbItems, after - before);
+      } else if (after < before) {
+        this._invSlice.removeItemQty(iid, before - after);
+      }
+    }
     this.notify();
   }
 

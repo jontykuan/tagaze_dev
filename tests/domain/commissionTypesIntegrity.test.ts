@@ -58,7 +58,13 @@ const EXPECTED_COMMISSION_SPECS: Record<
   CM40406: { types: ['transport'], allowRandomIncidents: true },
   CM40407: { types: ['subjugation'], allowRandomIncidents: true },
   CM40408: { types: ['gathering'], allowRandomIncidents: true },
-  CM40409: { types: ['exploration'], allowRandomIncidents: true }
+  CM40409: { types: ['exploration'], allowRandomIncidents: true },
+  CM40501: { types: ['subjugation', 'exploration'], allowRandomIncidents: true },
+  CM40502: { types: ['exploration', 'subjugation'], allowRandomIncidents: true },
+  CM40503: { types: ['subjugation', 'rescue'], allowRandomIncidents: true },
+  CM40504: { types: ['subjugation', 'transport'], allowRandomIncidents: true },
+  CM40601: { types: ['subjugation'], allowRandomIncidents: true },
+  CM40602: { types: ['subjugation', 'exploration'], allowRandomIncidents: true }
 };
 
 function getCommissionById(id: string) {
@@ -68,8 +74,8 @@ function getCommissionById(id: string) {
 }
 
 describe('SEEDED_COMMISSIONS types and allowRandomIncidents integrity', () => {
-  it('has 46 entries with non-empty types and boolean allowRandomIncidents (28 true, 18 false)', () => {
-    expect(SEEDED_COMMISSIONS).toHaveLength(46);
+  it('has 52 entries with non-empty types and boolean allowRandomIncidents (34 true, 18 false)', () => {
+    expect(SEEDED_COMMISSIONS).toHaveLength(52);
 
     let trueCount = 0;
     let falseCount = 0;
@@ -86,7 +92,7 @@ describe('SEEDED_COMMISSIONS types and allowRandomIncidents integrity', () => {
       }
     }
 
-    expect(trueCount).toBe(28);
+    expect(trueCount).toBe(34);
     expect(falseCount).toBe(18);
   });
 

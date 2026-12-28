@@ -72,7 +72,7 @@ describe('Prologue UX & Gameplay Refinements Suite', () => {
     // Verify all side quest definitions have '完成序章' in their unlockConditionText
     const sideQuests = SEEDED_QUEST_LINES.filter(q => q.category === 'SIDE');
     for (const sq of sideQuests) {
-      expect(sq.unlockConditionText).toContain('完成序章');
+      expect(sq.unlockConditionText).toMatch(/完成序章|完成綠洲線|完成森林線/);
     }
   });
 

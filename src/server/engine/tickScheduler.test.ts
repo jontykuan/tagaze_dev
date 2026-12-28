@@ -67,11 +67,16 @@ describe('TickScheduler Domain Integration (Slice A5)', () => {
   });
 
   it('marks mission as failed and sets 2-hour restUntil cooldown when party is defeated', () => {
-    // Modify character to have 0 HP
-    const char = db.characters.get('char_leader')!;
-    (char as any).combatStats.maxHp = 0;
-
     const session = TickScheduler.createMissionSession('party_test_01', '死寂深淵', 3);
+    session.pool.addToken({
+      id: 'enemy_boss_lethal',
+      category: 'entity',
+      subType: 'enemy_initiative',
+      name: '深淵滅團魔獸',
+      hp: 9999,
+      attackPower: 9999,
+      damage: 9999
+    });
     const result = TickScheduler.advanceTick(session);
 
     expect(result.completed).toBe(true);

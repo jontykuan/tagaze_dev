@@ -61,16 +61,27 @@ describe('MnB Gauntlet: Standalone BBS & Dual-Frontend Integration', () => {
     });
 
     it('should unveil stir_underground board when character has stir_secret_unlocked', async () => {
-      const res = await server.inject({
-        method: 'GET',
-        url: '/api/forum/boards?characterId=char_stir_spy'
-      });
-      expect(res.statusCode).toBe(200);
-      const data = JSON.parse(res.body);
-      expect(data.boards.length).toBe(11);
-      const stirBoard = data.boards.find((b: any) => b.id === 'stir_underground');
-      expect(stirBoard).toBeDefined();
-      expect(stirBoard.name).toBe('斯提爾');
+      const prevKeys = process.env.VALID_AGENT_KEYS;
+      process.env.VALID_AGENT_KEYS = 'test_bbs_stir_key';
+      try {
+        const spy = fileDb.getCharacterById('char_stir_spy')!;
+        spy.userId = 'agent_user_test_bbs_stir_key';
+        fileDb.saveCharacter(spy);
+        const res = await server.inject({
+          method: 'GET',
+          url: '/api/forum/boards',
+          headers: { Authorization: 'Bearer test_bbs_stir_key' }
+        });
+        expect(res.statusCode).toBe(200);
+        const data = JSON.parse(res.body);
+        expect(data.boards.length).toBe(11);
+        const stirBoard = data.boards.find((b: any) => b.id === 'stir_underground');
+        expect(stirBoard).toBeDefined();
+        expect(stirBoard.name).toBe('斯提爾');
+      } finally {
+        if (prevKeys === undefined) delete process.env.VALID_AGENT_KEYS;
+        else process.env.VALID_AGENT_KEYS = prevKeys;
+      }
     });
 
     it('should filter posts by subBoardId when requested', async () => {

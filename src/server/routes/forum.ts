@@ -53,7 +53,7 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     const validAgentKeys = (process.env.VALID_AGENT_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean);
     if (validAgentKeys.includes(token)) {
       const museId = `agent_user_${token}`;
-      const chars = fileDb.getCharactersForUser(museId);
+      const chars = Object.values(fileDb.data.characters).filter((c) => c.userId === museId);
       const ch = chars[0];
       const hasStirKey = Boolean(ch?.flags?.stir_secret_unlocked || ch?.flags?.pigeon_hideout_unlocked);
       const completedActs = Array.isArray((ch as any)?.completedActs) ? (ch as any).completedActs : [];
@@ -63,7 +63,7 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     if (secret) {
       const verified = await verifyAuthToken(token, secret).catch(() => null);
       if (verified?.userId) {
-        const chars = fileDb.getCharactersForUser(verified.userId);
+        const chars = Object.values(fileDb.data.characters).filter((c) => c.userId === verified.userId);
         const hasStirKey = chars.some((c) => Boolean(c?.flags?.stir_secret_unlocked || c?.flags?.pigeon_hideout_unlocked));
         const actSet = new Set<string>();
         for (const c of chars) {

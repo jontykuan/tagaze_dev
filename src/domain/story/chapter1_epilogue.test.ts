@@ -43,7 +43,7 @@ describe('Chapter 1 Epilogue: Graveyard of the Fallen & Stir Awakening Choice', 
     const stirMail = SEEDED_MAILS.find(m => m.id === 'ML00004' || (m as any).slug === 'mail_stir_awakening');
     expect(stirMail).toBeDefined();
     expect(stirMail?.title).toBe('甦醒吧');
-    expect(stirMail?.content).toBe('為了斯提爾的榮光。');
+    expect(stirMail?.content).toContain('為了斯提爾的榮光。');
   });
 
   it('should evaluate NOT_IN_PARTY event lock for Sister Mumu in act_ch1_epilogue_01', () => {

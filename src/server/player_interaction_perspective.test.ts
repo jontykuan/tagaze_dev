@@ -254,11 +254,23 @@ describe('[端對端玩家互動驗證] Player Interaction & Social Perspective 
       // 席琳娜視角：看板不存在 (404 Not Found)
       expect(celineRes.statusCode).toBe(404);
 
-      // 庫爾特 (持有 stir_secret_unlocked: true) 讀取斯提爾看板
-      const kurtRes = await server.inject({
-        method: 'GET',
-        url: '/api/forum/boards/stir_underground/posts?characterId=char_kurt'
-      });
+      // 庫爾特 (持有 stir_secret_unlocked: true) 以 Bearer 身分讀取斯提爾看板
+      const prevKeys = process.env.VALID_AGENT_KEYS;
+      process.env.VALID_AGENT_KEYS = 'test_kurt_stir_key';
+      let kurtRes: any;
+      try {
+        const kurtChar = fileDb.getCharacterById('char_kurt')!;
+        kurtChar.userId = 'agent_user_test_kurt_stir_key';
+        fileDb.saveCharacter(kurtChar);
+        kurtRes = await server.inject({
+          method: 'GET',
+          url: '/api/forum/boards/stir_underground/posts',
+          headers: { Authorization: 'Bearer test_kurt_stir_key' }
+        });
+      } finally {
+        if (prevKeys === undefined) delete process.env.VALID_AGENT_KEYS;
+        else process.env.VALID_AGENT_KEYS = prevKeys;
+      }
       // 庫爾特視角：正常讀取看板文章
       expect(kurtRes.statusCode).toBe(200);
       const kurtBody = JSON.parse(kurtRes.payload);

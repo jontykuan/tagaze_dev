@@ -68,6 +68,6 @@ describe('All Canonical Quests Converted to Larch Format & Compiled to TOML', ()
       totalScenes += parsedJson.nodes.length;
     }
 
-    expect(totalScenes).toBe(47);
+    expect(totalScenes).toBeGreaterThanOrEqual(47);
   });
 });

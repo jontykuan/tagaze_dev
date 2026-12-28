@@ -44,10 +44,11 @@ describe('Ticket 07: Sidequests QL20116-QL20118 Stance Split & QL20108-QL20118 R
 
     terminalStore.handleStoryChoice('ql20108_track_a_skill_disassemble');
 
-    expect(terminalStore.character.skills).toContain('SK40206');
-    expect(terminalStore.character.silver).toBe(initSilver + 1000);
-    expect(terminalStore.character.exp).toBe(initExp + 500);
-    expect(terminalStore.character.reputation).toBe(initRep + 15);
+    const learned = ((terminalStore.character as any).learnedSkills ?? terminalStore.character.skills ?? []) as string[];
+    expect(learned).toContain('SK40206');
+    expect(terminalStore.character.silver).toBe(initSilver + 250);
+    expect(terminalStore.character.exp).toBe(initExp + 150);
+    expect(terminalStore.character.reputation).toBe(initRep + 3);
     expect(terminalStore.completedActs).toContain('act_10108_03');
   });
 
@@ -59,10 +60,10 @@ describe('Ticket 07: Sidequests QL20116-QL20118 Stance Split & QL20108-QL20118 R
 
     terminalStore.handleStoryChoice('ql20108_track_b_blueprint_goggles');
 
-    expect(terminalStore.character.inventory.some(i => i.id === 'MT81004')).toBe(true);
-    expect(terminalStore.character.silver).toBe(initSilver + 1000);
-    expect(terminalStore.character.exp).toBe(initExp + 500);
-    expect(terminalStore.character.reputation).toBe(initRep + 15);
+    expect(terminalStore.character.inventory.some((i: any) => i.itemId === 'MT81004' || i.id === 'MT81004')).toBe(true);
+    expect(terminalStore.character.silver).toBe(initSilver + 250);
+    expect(terminalStore.character.exp).toBe(initExp + 150);
+    expect(terminalStore.character.reputation).toBe(initRep + 3);
     expect(terminalStore.completedActs).toContain('act_10108_03');
   });
 });

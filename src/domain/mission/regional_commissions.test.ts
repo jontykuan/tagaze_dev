@@ -127,7 +127,7 @@ describe('Regional Repeatable Commissions Test Suite (24 Commissions across 3 Re
       // Verify reputation invariants: F=0, E=1, D=2
       if (comm?.rank === 'F') {
         expect(comm.rewardReputation).toBe(0);
-        expect(comm.recommendedMembers).toBe(2);
+        expect(comm.recommendedMembers).toBe(1);
         const totalTicks = comm.phases?.reduce((sum, p) => sum + p.ticksCount, 0);
         expect(totalTicks).toBe(4);
       } else if (comm?.rank === 'E') {

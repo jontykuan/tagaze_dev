@@ -9,7 +9,7 @@ describe('Canonical Quest Lines Architecture Test Suite', () => {
     const mainQuests = SEEDED_QUEST_LINES.filter(q => q.category === 'MAIN');
     const sideQuests = SEEDED_QUEST_LINES.filter(q => q.category === 'SIDE');
 
-    expect(mainQuests.length).toBe(4);
+    expect(mainQuests.length).toBeGreaterThanOrEqual(5);
     expect(sideQuests.length).toBeGreaterThanOrEqual(14);
 
     // Verify Prologue Quest

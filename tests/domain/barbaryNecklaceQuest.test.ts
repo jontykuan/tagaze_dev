@@ -31,7 +31,7 @@ describe('Ticket 05: Sidequest QL20101 Barbary Necklace Wiring', () => {
 
     terminalStore.handleStoryChoice('borrow_strange_knife');
 
-    expect(terminalStore.character.silver).toBe(1000);
+    expect(terminalStore.character.silver).toBe(4000);
     expect(terminalStore.completedActs).toContain('act_10101_06');
     expect(terminalStore.currentStoryActId).toBe('act_10101_07');
   });
