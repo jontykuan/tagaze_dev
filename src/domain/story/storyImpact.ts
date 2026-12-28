@@ -119,6 +119,13 @@ const OPEN_THREAD_RULES: readonly OpenThreadRule[] = [
     summary: '你已做出第一章陣營抉擇，兩路冒險者各自握有不同線索，後續走向仍待於論壇交會推演。',
     requiredAnyCompletedActIds: ['act_10030_03a', 'act_10030_03b'],
     discussionPostId: 'post_story_discuss_ch1_branch'
+  },
+  {
+    id: 'thread_ch2_potion_truth',
+    title: '第二章拼圖收束：藥水、暗示與二王子疑雲',
+    summary: '已確認支援藥水出自王國自身且二王子高度可疑，但最初動機與聖都之外的局勢仍待深入追查。',
+    requiredAnyCompletedActIds: ['act_20000_05'],
+    discussionPostId: 'post_story_discuss_ch2_end'
   }
 ];
 

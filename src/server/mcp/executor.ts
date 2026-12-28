@@ -719,8 +719,8 @@ export async function executeMcpTool(
               : []
           });
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
-            const xm = /^act_100\d\d_/.test(x.id) ? 0 : 1;
-            const ym = /^act_100\d\d_/.test(y.id) ? 0 : 1;
+            const xm = /^act_[12]00\d\d_/.test(x.id) ? 0 : 1;
+            const ym = /^act_[12]00\d\d_/.test(y.id) ? 0 : 1;
             return xm - ym;
           });
           const prefixCounts = new Map<string, number>();
@@ -729,7 +729,7 @@ export async function executeMcpTool(
           for (const act of sortedActs) {
             if (completed.includes(act.id)) continue;
             const prefix = /^([a-z]+_\d+)_/.exec(act.id)?.[1] ?? act.id;
-            const isMain = /^act_100\d\d$/.test(prefix);
+            const isMain = /^act_[12]00\d\d$/.test(prefix);
             const maxPerPrefix = prefix === 'act_10000' ? 2 : 1;
             const cnt = prefixCounts.get(prefix) ?? 0;
             if (cnt >= maxPerPrefix) continue;

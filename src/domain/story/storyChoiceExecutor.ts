@@ -437,6 +437,121 @@ export function executeStoryChoice(
     };
   }
 
+  // Chapter 2 (幕 2-1 至 2-5) 關鍵選擇紀錄（殊途同歸，僅劇情差異與 storyImpact 留痕）
+  const CH2_CHOICES: Record<
+    string,
+    { flagKey: string; flagVal: string; actId: string; nextActId?: string; message: string; isFinale?: boolean }
+  > = {
+    ch2_m1_keep_sample: {
+      flagKey: 'ch2_m1_cargo',
+      flagVal: 'keep_sample',
+      actId: 'act_20000_01',
+      nextActId: 'act_20000_02',
+      message: '已私下留存一份支援藥水樣本，後續驗藥將多一段對照線索。'
+    },
+    ch2_m1_turn_in: {
+      flagKey: 'ch2_m1_cargo',
+      flagVal: 'turn_in',
+      actId: 'act_20000_01',
+      nextActId: 'act_20000_02',
+      message: '已將異常藥水貨物上繳登記，帳冊追查線新增一筆正式紀錄。'
+    },
+    ch2_m2_tell_kemenda: {
+      flagKey: 'ch2_m2_disclosure',
+      flagVal: 'kemenda',
+      actId: 'act_20000_02',
+      nextActId: 'act_20000_03',
+      message: '已私下將驗藥結果回報克門答，並記下對方的低聲警告。'
+    },
+    ch2_m2_tell_totoro: {
+      flagKey: 'ch2_m2_disclosure',
+      flagVal: 'totoro',
+      actId: 'act_20000_02',
+      nextActId: 'act_20000_03',
+      message: '已將驗藥結果呈報多多羅，並收到公會內部的密查警告。'
+    },
+    ch2_m2_post_public: {
+      flagKey: 'ch2_m2_disclosure',
+      flagVal: 'public_forum',
+      actId: 'act_20000_02',
+      nextActId: 'act_20000_03',
+      message: '已公開分享可公開之驗藥線索，城內開始流傳異動前兆的流言。'
+    },
+    ch2_m3_obey: {
+      flagKey: 'ch2_m3_prince_order',
+      flagVal: 'obey',
+      actId: 'act_20000_03',
+      nextActId: 'act_20000_04',
+      message: '表面照辦二王子命令並暗中記下所有異狀細節。'
+    },
+    ch2_m3_delay: {
+      flagKey: 'ch2_m3_prince_order',
+      flagVal: 'delay',
+      actId: 'act_20000_03',
+      nextActId: 'act_20000_04',
+      message: '已刻意拖延命令執行，觀察到王都暗線的急躁反應。'
+    },
+    ch2_m3_report_kemenda: {
+      flagKey: 'ch2_m3_prince_order',
+      flagVal: 'report',
+      actId: 'act_20000_03',
+      nextActId: 'act_20000_04',
+      message: '已將二王子命令的違和感回報聯絡人，準備展開反調查。'
+    },
+    ch2_m4_reveal_potion_intel: {
+      flagKey: 'ch2_m4_trial_intel',
+      flagVal: 'reveal',
+      actId: 'act_20000_04',
+      nextActId: 'act_20000_05',
+      message: '於試煉中亮出驗藥情報換取大公主信任，提前獲知二王子異狀情報。'
+    },
+    ch2_m4_hold_intel: {
+      flagKey: 'ch2_m4_trial_intel',
+      flagVal: 'hold',
+      actId: 'act_20000_04',
+      nextActId: 'act_20000_05',
+      message: '暫未亮出驗藥情報，改由女僕長女兒線拼齊二王子異狀證據。'
+    },
+    ch2_m5_give_kemenda: {
+      flagKey: 'ch2_m5_evidence_holder',
+      flagVal: 'kemenda',
+      actId: 'act_20000_05',
+      message: '已將第二章完整證據交由克門答保管；第二章收束，獲得 銀幣 3,000、經驗 1,200 EXP、聲望 20。',
+      isFinale: true
+    },
+    ch2_m5_give_princess: {
+      flagKey: 'ch2_m5_evidence_holder',
+      flagVal: 'princess',
+      actId: 'act_20000_05',
+      message: '已將第二章完整證據交由大公主保管；第二章收束，獲得 銀幣 3,000、經驗 1,200 EXP、聲望 20。',
+      isFinale: true
+    },
+    ch2_m5_keep_self: {
+      flagKey: 'ch2_m5_evidence_holder',
+      flagVal: 'self',
+      actId: 'act_20000_05',
+      message: '已自行留存第二章完整證據副本；第二章收束，獲得 銀幣 3,000、經驗 1,200 EXP、聲望 20。',
+      isFinale: true
+    }
+  };
+  const ch2 = CH2_CHOICES[actionValue];
+  if (ch2) {
+    character.flags[ch2.flagKey] = ch2.flagVal;
+    if (ch2.isFinale && !character.flags.ch2_finale_rewarded) {
+      character.flags.ch2_finale_rewarded = true;
+      character.silver = (character.silver || 0) + 3000;
+      character.exp = (character.exp || 0) + 1200;
+      character.reputation = (character.reputation || 0) + 20;
+    }
+    return {
+      applied: true,
+      message: ch2.message,
+      completedActIds: [ch2.actId],
+      ...(ch2.nextActId ? { nextActId: ch2.nextActId, nextNodeIndex: 0 } : {}),
+      logCategory: 'story'
+    };
+  }
+
   if (actionValue === 'teyna_herb_repeat_handin') {
     const tearCount = getItemQty(character, 'MT21004');
     const legacyCount = getItemQty(character, 'MT21001');

@@ -123,6 +123,23 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
     requiredAnyCompletedActIds: ['act_10030_03a', 'act_10030_03b'],
     isStoryDiscussion: true,
     tags: ['後續走向討論', '第一章選邊', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_ch2_end',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][第二章收束] 藥水拼圖完成之後：誰在利用這座聖都？',
+    content:
+      '致已完成第二章（幕 2-5）的冒險者：兩路情報合流後，支援藥水、暗示魔能與二王子異狀已擺上檯面，但下藥的最初動機與聖都之外的局勢仍未明朗。歡迎回覆本帖分享你的推理與第三階段區域擴充提案：你將證據交給了誰？你預測這份選擇在後續綠洲、森林與北境篇會引發什麼連鎖反應？首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_20000_05'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '第二章收束', '共創蒐集']
   }
 ];
 

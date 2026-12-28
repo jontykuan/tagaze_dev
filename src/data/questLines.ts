@@ -51,6 +51,15 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     completionRewardText: '依選邊解鎖斯提爾地下線或公會反間諜調查線（通報線含銀幣 50,000、聲望 +10）'
   },
   {
+    id: 'QL20000',
+    title: '第二章：支援藥水與雙線拼圖',
+    category: 'MAIN',
+    summary: '選邊後追查支援藥水流向異常、泰納驗藥與老斥侯手法比對、二王子召見與大公主試煉，最終確認藥水出自王國自身並開啟區域擴充。',
+    actIds: ['act_20000_01', 'act_20000_02', 'act_20000_03', 'act_20000_04', 'act_20000_05'],
+    unlockConditionText: '完成第一章尾聲陣營選邊（act_10030_03a 或 act_10030_03b）',
+    completionRewardText: '銀幣 +3,000、經驗值 +1,200 EXP、聲望 +20、解鎖區域擴充與進階委託'
+  },
+  {
     id: 'QL20101',
     title: '常設支線：巴巴利家的項鍊',
     category: 'SIDE',

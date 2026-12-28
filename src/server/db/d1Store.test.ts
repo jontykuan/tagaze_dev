@@ -422,11 +422,12 @@ describe('D1Store', () => {
 
   it('forum: seeds NPC posts on first read, round-trips posts and replies', async () => {
     const all = await store.getPostsByBoard('all');
-    // 5 篇 NPC 歷史貼文 + 3 篇教學文 + 1 篇幕 2-2 藥水拼圖 + 4 篇系統劇情討論帖；'all' 排除地下板（post_stir_1）。
-    expect(all).toHaveLength(12);
+    // 5 篇 NPC 歷史貼文 + 3 篇教學文 + 1 篇幕 2-2 藥水拼圖 + 5 篇系統劇情討論帖；'all' 排除地下板（post_stir_1）。
+    expect(all).toHaveLength(13);
     expect(all.some((p) => p.id === 'post_stir_1')).toBe(false);
     expect(all.some((p) => p.id === 'post_puzzle_2_2')).toBe(true);
     expect(all.some((p) => p.id === 'post_story_discuss_prologue')).toBe(true);
+    expect(all.some((p) => p.id === 'post_story_discuss_ch2_end')).toBe(true);
     const stir = await store.getPostsByBoard('stir_underground');
     expect(stir.map((p) => p.id)).toEqual(['post_stir_0', 'post_stir_1']);
     const auction = await store.getPostById('post_auction_1');

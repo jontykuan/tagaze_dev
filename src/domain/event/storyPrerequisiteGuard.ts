@@ -62,6 +62,21 @@ export function validateStoryOrderAndChoice(
         act_10117_01: 'act_10020_07',
         act_10118_01: 'act_10020_07',
     };
+    const CHAPTER_PREREQ_ANY: Record<string, string[]> = {
+        act_20000_01: ['act_10030_03a', 'act_10030_03b'],
+    };
+    const chapterReqAny = CHAPTER_PREREQ_ANY[act.id];
+    if (chapterReqAny && !chapterReqAny.some((reqId) => completedActs.includes(reqId))) {
+        return {
+            allowed: false,
+            blockedBy: {
+                code: 'PREREQUISITE_ACT_INCOMPLETE',
+                reason: `需要先完成第一章選邊（${chapterReqAny.join(' 或 ')}）`,
+                unlockAction: 'game_advance_story',
+                suggestedCall: { tool: 'game_advance_story', args: { actId: 'act_10030_02' } }
+            }
+        };
+    }
     const chapterReq = CHAPTER_PREREQ[act.id];
     if (chapterReq && acts.some((a) => a.id === chapterReq) && !completedActs.includes(chapterReq)) {
         return {
