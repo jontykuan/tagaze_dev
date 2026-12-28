@@ -1160,3 +1160,9 @@ MCP 實測：manual 新措辭、密信失憶主張、瑟琳知情拒絕、押金
 經過：cover23 剩餘六項工程問題逐項複測（grep＋本地 MCP，fresh D1）。
 結果：鏡像大部分同步，殘留 Q10101 summary 押金 5,000、Q10030 summary 故國/秘鑰、Q10101 json 缺 12 幕、data/store.json 舊種子；城鎮 NPC roster 22 名種子齊但零接線，MCP 全不可見不可互動，功能窗口僅自由文字；拼圖種子雙 DB 一致對幕 2-2，但存量 DB 補不到；questLines 支線對齊，主線 QL10020 前置文字漏改；未解鎖劇透主路徑已擋，帶 choiceIndex/actionValue 仍附完整 choices；換行 churn 已無。
 新問題：拼圖帖開局公開劇透雙線（announcements 板無門檻）；roster ID NP50201-50244 與編碼語意衝撞；存量 DB 種子補不到。
+
+### cover25 複測紀錄（2026-12-28，荷姆，main e667d62）
+
+經過：cover24 殘留逐項複測（grep＋本地 MCP，fresh D1）。
+結果：鏡像殘留 4 處清零；QL10020 對齊；choiceIndex/actionValue 劇透封死；roster ID 換段無衝撞；拼圖帖 MCP 未選邊讀不到、存量 DB backfill。城鎮 NPC 22 名 affordances 全列、interact 改 REGION_LOCKED，但功能窗口 service NOT_IMPLEMENTED、visit FACILITY_NOT_FOUND、telemetry 未計 22 名，14 名 high NPC requiredAct act_20000_01 無章節定義永遠鎖定。
+新問題高 2：Worker REST forum 未套門檻，未登入可讀拼圖帖全文；act_20000_01 無定義。中：功能窗口不可執行、services callable 矛盾、telemetry 少計、affordances 匿名全列 metadata、補種不更新既有列、斯提爾秘鑰殘留玩家訊息。延續：Q10102 酗酒定性、Q10105 沙漠中心座標。
