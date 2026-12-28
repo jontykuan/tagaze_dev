@@ -140,6 +140,23 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
     requiredAnyCompletedActIds: ['act_20000_05'],
     isStoryDiscussion: true,
     tags: ['後續走向討論', '第二章收束', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_ch3_p1',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][區域擴充上] 綠洲改道、古祭壇汙染與降靈術：三大異象指向何處？',
+    content:
+      '致已完成區域擴充上篇（幕 3-1 至 3-4）的冒險者：綠洲上游遭人為改道截流、祈魯雅古祭壇汙染外溢、獸化人聚落以降靈術壓制魔物狂暴——三地線索看似各自獨立卻隱約彼此牽連。歡迎回覆本帖推演或提案：改道水源究竟打算啟動什麼？接下來深入沙漠遺跡與地下暗河時，你期待看到哪些勢力互動？首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_30000_04'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '區域擴充', '共創蒐集']
   }
 ];
 

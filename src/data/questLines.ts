@@ -60,6 +60,15 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     completionRewardText: '銀幣 +3,000、經驗值 +1,200 EXP、聲望 +20、解鎖區域擴充與進階委託'
   },
   {
+    id: 'QL30000',
+    title: '區域擴充（上）：綠洲、森林與獸化人',
+    category: 'MAIN',
+    summary: '追查希歐司綠洲水稅帳本與上游改道證據促成兩路首次同桌，並深入祈魯雅古祭壇汙染與獸化人聚落降靈術傳承。',
+    actIds: ['act_30000_01', 'act_30000_02', 'act_30000_03', 'act_30000_04'],
+    unlockConditionText: '完成第二章收束（act_20000_05）',
+    completionRewardText: '銀幣 +4,000、經驗值 +1,800 EXP、聲望 +25、開啟地下宮殿與暗河篇前置'
+  },
+  {
     id: 'QL20101',
     title: '常設支線：巴巴利家的項鍊',
     category: 'SIDE',

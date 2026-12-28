@@ -43,6 +43,7 @@ export function validateStoryOrderAndChoice(
         act_10010_01: 'act_10000_06',
         act_10020_01: 'act_10010_06',
         act_10030_01: 'act_10020_07',
+        act_30000_01: 'act_20000_05',
         act_10101_01: 'act_10000_06',
         act_10102_01: 'act_10000_06',
         act_10103_01: 'act_10000_06',

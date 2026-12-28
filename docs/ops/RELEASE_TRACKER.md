@@ -21,7 +21,7 @@
 | 2-3 | 城鎮 NPC 功能窗口接線 | `[DONE]` | 無 | 5 座區域據點可 `visit_facility`、11 名功能 NPC 全數可執行（零 `NOT_IMPLEMENTED`）、`callable` 一致、`telemetry` 計入全部 22 名、`buy_item`/`craft_item` 支援區域據點 |
 | 2-4 | B/A 委託 | `[DONE]` | 無 | 新增 4 項 B 級（`CM40501`..`40504`）與 2 項 A 級（`CM40601`..`40602`）委託、`requiredAct` 階梯解鎖、`COMMISSION_LOCKED` 派遣門檻與 B/A 專屬結算梯度 |
 | 2-5 | 延續文案清零 | `[DONE]` | 無 | Q10102 酗酒定性、Q10105 沙漠中心座標、斯提爾秘鑰殘留訊息全數清零且主檔與 toml/json 鏡像同步 |
-| 3-1 | 幕 3-1 至 3-4（綠洲、森林、獸化人） | `[TODO]` | 無 | 依階段二完成後推進 |
+| 3-1 | 幕 3-1 至 3-4（綠洲、森林、獸化人） | `[DONE]` | 無 | 實裝 `act_30000_01`..`04`、`QL30000`、9 項雙線關鍵選擇、一次性收束獎勵、`thread_ch3_regional_currents` 與 `post_story_discuss_ch3_p1` |
 | 3-2 | 幕 3-5 至 3-8（地下宮殿與暗河） | `[TODO]` | 圖紙分批超出幕表須問 K | 依 3-1 完成後推進 |
 | 3-3 | 北境城鎮（幕 4-1 至 4-3） | `[TODO]` | 需 K 確認開放時機是否綁定幕表 | 依 3-2 完成後推進 |
 | 3-4 | 第三章至轉生（幕 5-1 至 7-3） | `[TODO]` | 需 K 決定隊長名字與身分細節 | 依 3-3 完成後推進 |
@@ -54,4 +54,4 @@
 
 ## 進度日誌
 
-- `2026-12-28`（定時排程 Iteration 4）：完成 `4-3`（低問題批次）：`textSanitizer.ts` 剝除未閉合 `<script`／`<tag` 片段並保留正常 `HP < 50%`、`executor.ts` `ownCharacterIds` 與 `game_read_board` 對齊 `worker.ts` 納入主人直屬與配對角色彙整、`worker.ts` `GET /api/characters/:id` 補上 `hydrateCharactersStoryProgress`。下一輪排程進入階段三 `3-1`（幕 3-1 至 3-4）。
+- `2026-12-28`（定時排程 Iteration 5）：完成 `3-1`（幕 3-1 至 3-4：綠洲水稅帳本、改道證據第一次同桌、祈魯雅古祭壇汙染、獸化人降靈術），實裝 `act_30000_01`..`04`、`QL30000`、9 項關鍵選擇旗標、`storyImpact` 伏筆與章節門檻討論帖 `post_story_discuss_ch3_p1`。下一輪排程進入 `3-2`（幕 3-5 至 3-8：地下宮殿與暗河）。

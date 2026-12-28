@@ -552,6 +552,93 @@ export function executeStoryChoice(
     };
   }
 
+  // Stage 3 Part 1 (幕 3-1 至 3-4) 關鍵選擇紀錄（殊途同歸，僅劇情差異與 storyImpact 留痕）
+  const CH3_P1_CHOICES: Record<
+    string,
+    { flagKey: string; flagVal: string; actId: string; nextActId?: string; message: string; isFinale?: boolean }
+  > = {
+    ch3_m1_expose_tam: {
+      flagKey: 'ch3_m1_tam_fate',
+      flagVal: 'exposed',
+      actId: 'act_30000_01',
+      nextActId: 'act_30000_02',
+      message: '已公開揭發塔姆與假斯提爾水稅帳目，綠洲商路物價短期出現波動。'
+    },
+    ch3_m1_keep_tam_witness: {
+      flagKey: 'ch3_m1_tam_fate',
+      flagVal: 'kept_witness',
+      actId: 'act_30000_01',
+      nextActId: 'act_30000_02',
+      message: '已留存塔姆作為活證據，後續談判桌上多握一張籌碼。'
+    },
+    ch3_m2_show_ledger: {
+      flagKey: 'ch3_m2_opening_card',
+      flagVal: 'ledger',
+      actId: 'act_30000_02',
+      nextActId: 'act_30000_03',
+      message: '談判伊始先亮出水稅帳本，雙方達成先追查上游改道源頭之共識。'
+    },
+    ch3_m2_show_map: {
+      flagKey: 'ch3_m2_opening_card',
+      flagVal: 'waterway_map',
+      actId: 'act_30000_02',
+      nextActId: 'act_30000_03',
+      message: '談判伊始先亮出妮可的水道測繪圖，雙方達成先追查上游改道源頭之共識。'
+    },
+    ch3_m2_show_potion: {
+      flagKey: 'ch3_m2_opening_card',
+      flagVal: 'potion_intel',
+      actId: 'act_30000_02',
+      nextActId: 'act_30000_03',
+      message: '談判伊始先亮出驗藥情報，雙方達成先追查上游改道源頭之共識。'
+    },
+    ch3_m3_hide_for_kurt: {
+      flagKey: 'ch3_m3_kurt_council',
+      flagVal: 'concealed',
+      actId: 'act_30000_03',
+      nextActId: 'act_30000_04',
+      message: '暫替庫爾特向長老議會隱瞞私自求援細節，瑟琳的接見態度轉趨謹慎。'
+    },
+    ch3_m3_report_with_kurt: {
+      flagKey: 'ch3_m3_kurt_council',
+      flagVal: 'reported',
+      actId: 'act_30000_03',
+      nextActId: 'act_30000_04',
+      message: '陪庫爾特向長老議會正面報告外圍危局，瑟琳當面重申祈魯雅不選邊但願作證。'
+    },
+    ch3_m4_support_rex: {
+      flagKey: 'ch3_m4_beastkin_stance',
+      flagVal: 'rex',
+      actId: 'act_30000_04',
+      message: '表態支持雷克斯強硬回應誣陷；降靈術傳承如常開放，獲得 銀幣 4,000、經驗 1,800 EXP、聲望 25。',
+      isFinale: true
+    },
+    ch3_m4_support_una: {
+      flagKey: 'ch3_m4_beastkin_stance',
+      flagVal: 'una',
+      actId: 'act_30000_04',
+      message: '表態支持烏娜薩滿以克制與降靈術優先；降靈術傳承如常開放，獲得 銀幣 4,000、經驗 1,800 EXP、聲望 25。',
+      isFinale: true
+    }
+  };
+  const ch3p1 = CH3_P1_CHOICES[actionValue];
+  if (ch3p1) {
+    character.flags[ch3p1.flagKey] = ch3p1.flagVal;
+    if (ch3p1.isFinale && !character.flags.ch3_p1_finale_rewarded) {
+      character.flags.ch3_p1_finale_rewarded = true;
+      character.silver = (character.silver || 0) + 4000;
+      character.exp = (character.exp || 0) + 1800;
+      character.reputation = (character.reputation || 0) + 25;
+    }
+    return {
+      applied: true,
+      message: ch3p1.message,
+      completedActIds: [ch3p1.actId],
+      ...(ch3p1.nextActId ? { nextActId: ch3p1.nextActId, nextNodeIndex: 0 } : {}),
+      logCategory: 'story'
+    };
+  }
+
   if (actionValue === 'teyna_herb_repeat_handin') {
     const tearCount = getItemQty(character, 'MT21004');
     const legacyCount = getItemQty(character, 'MT21001');

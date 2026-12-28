@@ -126,6 +126,13 @@ const OPEN_THREAD_RULES: readonly OpenThreadRule[] = [
     summary: '已確認支援藥水出自王國自身且二王子高度可疑，但最初動機與聖都之外的局勢仍待深入追查。',
     requiredAnyCompletedActIds: ['act_20000_05'],
     discussionPostId: 'post_story_discuss_ch2_end'
+  },
+  {
+    id: 'thread_ch3_regional_currents',
+    title: '區域三大異象：改道水源、祭壇汙染與降靈術',
+    summary: '綠洲人為改道、祈魯雅古祭壇汙染外溢與獸化人降靈術線索並立，上游改道真正目的仍有待揭開。',
+    requiredAnyCompletedActIds: ['act_30000_04'],
+    discussionPostId: 'post_story_discuss_ch3_p1'
   }
 ];
 
