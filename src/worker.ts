@@ -1084,7 +1084,8 @@ async function routeCharacter(
       if (!char) {
         return jsonResponse({ error: 'Character not found' }, 404, extraHeaders);
       }
-      return jsonResponse({ character: char }, 200, extraHeaders);
+      const [hydratedChar] = await hydrateCharactersStoryProgress(store, [char]);
+      return jsonResponse({ character: hydratedChar }, 200, extraHeaders);
     }
     if (method === 'DELETE' && segments.length === 3) {
       const ok = await store.deleteCharacter(charId);

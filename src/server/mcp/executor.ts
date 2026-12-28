@@ -414,7 +414,15 @@ async function ownCharacterIds(caller: McpCaller, store: D1Store): Promise<strin
   }
   if (caller.role === 'owner' && caller.ownerUserId) {
     const pairings = await store.getMusePairingsByOwner(caller.ownerUserId);
-    return pairings.map((p) => p.characterId).filter((id): id is string => Boolean(id));
+    const directChars = await store.getCharactersForUser(caller.ownerUserId);
+    const ids = new Set<string>();
+    for (const p of pairings) {
+      if (p.characterId) ids.add(p.characterId);
+    }
+    for (const ch of directChars) {
+      if (ch.id) ids.add(ch.id);
+    }
+    return Array.from(ids);
   }
   return [];
 }
@@ -1479,7 +1487,16 @@ export async function executeMcpTool(
               (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
               await store.saveCharacter(char);
             } catch {
-              hasStirKey = false;
+              if (caller.role === 'owner') {
+                const ids = await ownCharacterIds(caller, store);
+                for (const cid of ids) {
+                  const ch = await store.getCharacterById(cid);
+                  if (ch && hasStirBoardAccess(ch)) {
+                    hasStirKey = true;
+                    break;
+                  }
+                }
+              }
             }
           }
           const boards = deps.boards.filter(
@@ -1509,7 +1526,16 @@ export async function executeMcpTool(
             const { char } = await resolveTargetCharacter(store, caller, a.characterId);
             hasStirKey = hasStirBoardAccess(char);
           } catch {
-            hasStirKey = false;
+            if (caller.role === 'owner') {
+              const ids = await ownCharacterIds(caller, store);
+              for (const cid of ids) {
+                const ch = await store.getCharacterById(cid);
+                if (ch && hasStirBoardAccess(ch)) {
+                  hasStirKey = true;
+                  break;
+                }
+              }
+            }
           }
           if (!hasStirKey) {
             return err('BOARD_NOT_FOUND', 'Board not found');

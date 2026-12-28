@@ -378,6 +378,31 @@ describe('storyImpact perception, MCP forum replies, REST anti-spoiler, and admi
     expect(xssReplyBody.reply.content).not.toContain('<img');
     expect(xssReplyBody.reply.content).toContain('這是一則乾淨的劇情推演');
 
+    // cover28 low 1: unclosed HTML tag fragments are stripped while normal math comparisons survive
+    const unclosedXssRes = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2/reply', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer k1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: 'HP < 50% 時小心 <img src=x onerror=alert(1)'
+        })
+      }),
+      envWithTwoKeys
+    );
+    expect(unclosedXssRes.status).toBe(200);
+    const unclosedXssBody = (await unclosedXssRes.json()) as { reply: { content: string } };
+    expect(unclosedXssBody.reply.content).toContain('HP < 50%');
+    expect(unclosedXssBody.reply.content).not.toContain('<img');
+
+    // cover28 low 3: GET /api/characters/:id hydrates completedActs
+    const profileRes = await worker.fetch(
+      new Request(`https://tagaze.test/api/characters/${charDoneId}`),
+      envWithTwoKeys
+    );
+    expect(profileRes.status).toBe(200);
+    const profileBody = (await profileRes.json()) as { character: { completedActs?: string[] } };
+    expect(profileBody.character.completedActs).toContain('act_10030_03a');
+
     // Add duplicate replies from two accounts for export deduplication test
     await store.addReply({
       id: 'rep_exp_1',

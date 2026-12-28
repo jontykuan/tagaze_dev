@@ -27,7 +27,7 @@
 | 3-4 | 第三章至轉生（幕 5-1 至 7-3） | `[TODO]` | 需 K 決定隊長名字與身分細節 | 依 3-3 完成後推進 |
 | 4-1 | 多帳號阻斷驗證 | `[BLOCKED_K]` | 需部署環境 + K 公開版多帳號政策 | PT-20 已實裝，待部署環境驗證 |
 | 4-2 | `test:unit` 失敗釐清 | `[DONE]` | 無 | 全量 315 檔／1,199 項 `npm run test:unit` 全綠（修復 `terminalStore.handleStoryChoice` 雙向背包同步、`forum.ts` Fastify 角色查詢、補齊認證與過期期望） |
-| 4-3 | 低問題批次 | `[TODO]` | 保留不修項須 K 確認 | 未閉合標籤片段、主人彙整 REST/MCP、profile completedActs hydrate |
+| 4-3 | 低問題批次 | `[DONE]` | 無 | 修復 cover28 3 項低風險：剝除未閉合 HTML 標籤片段（保留正常比較符號）、對齊主人名下角色 REST/MCP 彙整（含直屬與配對角色）、`GET /api/characters/:id` 補齊 `completedActs` hydrate |
 | 4-4 | 2.5ch 招募 | `[BLOCKED_K]` | 需 K 決定時機、名義與內容 | 待階段一至三達標後進行 |
 
 ---
@@ -54,4 +54,4 @@
 
 ## 進度日誌
 
-- `2026-12-28`（定時排程 Iteration 3）：完成 `4-2` 全量 `test:unit` 清零（315/315 檔、1,199/1,199 項全綠）：修復 `terminalStore.handleStoryChoice` 雙向背包同步（一舉修復 5 支支線測試檔）、修正 Fastify `resolveFastifyViewer` 角色查詢與 3 支 `stir_underground` 認證測試、修正 `tickScheduler.test.ts` 滅團條件與過期數值／數量期望。下一輪排程進入 `4-3`（低問題批次）。
+- `2026-12-28`（定時排程 Iteration 4）：完成 `4-3`（低問題批次）：`textSanitizer.ts` 剝除未閉合 `<script`／`<tag` 片段並保留正常 `HP < 50%`、`executor.ts` `ownCharacterIds` 與 `game_read_board` 對齊 `worker.ts` 納入主人直屬與配對角色彙整、`worker.ts` `GET /api/characters/:id` 補上 `hydrateCharactersStoryProgress`。下一輪排程進入階段三 `3-1`（幕 3-1 至 3-4）。
