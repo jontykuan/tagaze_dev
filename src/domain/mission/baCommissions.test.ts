@@ -13,7 +13,7 @@ describe('2-4 B/A-rank Commissions (unlock gating, affordances pagination, and s
     expect(bComms.length).toBeGreaterThanOrEqual(4);
     expect(aComms.length).toBeGreaterThanOrEqual(2);
     for (const c of [...bComms, ...aComms]) {
-      expect(c.requiredAct).toBe('act_20000_05');
+      expect(c.requiredAct).toMatch(/^act_[2345]0000_\d+$/);
       expect((c.minMembers ?? 0)).toBeGreaterThanOrEqual(3);
     }
 

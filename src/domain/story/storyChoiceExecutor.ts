@@ -733,6 +733,86 @@ export function executeStoryChoice(
     };
   }
 
+  // Stage 3 Part 3: Northland Town (幕 4-1 至 4-3) 關鍵選擇紀錄
+  const CH4_NORTH_CHOICES: Record<
+    string,
+    { flagKey: string; flagVal: string; actId: string; nextActId?: string; message: string; isFinale?: boolean }
+  > = {
+    ch4_m1_pay_toll: {
+      flagKey: 'ch4_m1_entry_method',
+      flagVal: 'paid_toll',
+      actId: 'act_40000_01',
+      nextActId: 'act_40000_02',
+      message: '依北境規矩繳納過路費並完成盤問，赫爾加准許進入高階魔法學堂。'
+    },
+    ch4_m1_take_trial: {
+      flagKey: 'ch4_m1_entry_method',
+      flagVal: 'passed_trial',
+      actId: 'act_40000_01',
+      nextActId: 'act_40000_02',
+      message: '正面通過赫爾加的守門考驗贏得敬重，高階魔法學堂對你敞開大門。'
+    },
+    ch4_m1_show_token: {
+      flagKey: 'ch4_m1_entry_method',
+      flagVal: 'showed_token',
+      actId: 'act_40000_01',
+      nextActId: 'act_40000_02',
+      message: '亮出陣營信物後赫爾加冷笑一聲仍按北境規矩驗過實力，學堂照常開放。'
+    },
+    ch4_m2_investigate_client: {
+      flagKey: 'ch4_m2_anonymous_client',
+      flagVal: 'investigated',
+      actId: 'act_40000_02',
+      nextActId: 'act_40000_03',
+      message: '暗中追查匿名委託人，提前聽聞雪原深處女巫一族的零星傳聞。'
+    },
+    ch4_m2_focus_cleanup: {
+      flagKey: 'ch4_m2_anonymous_client',
+      flagVal: 'focused_cleanup',
+      actId: 'act_40000_02',
+      nextActId: 'act_40000_03',
+      message: '專心完成裂縫汙染源清理，保留與匿名委託人的後續接觸空間。'
+    },
+    ch4_m3_hand_to_helga: {
+      flagKey: 'ch4_m3_captive_custody',
+      flagVal: 'helga',
+      actId: 'act_40000_03',
+      message: '將俘虜交由赫爾加中立看管，供詞指向兩邊之外的第三方；北境篇收束，獲得 銀幣 5,500、經驗 2,800 EXP、聲望 35。',
+      isFinale: true
+    },
+    ch4_m3_hand_to_faction: {
+      flagKey: 'ch4_m3_captive_custody',
+      flagVal: 'faction',
+      actId: 'act_40000_03',
+      message: '將俘虜押交己方聯絡人審訊，比對後確認襲擊者不屬雙方；北境篇收束，獲得 銀幣 5,500、經驗 2,800 EXP、聲望 35。',
+      isFinale: true
+    },
+    ch4_m3_interrogate_private: {
+      flagKey: 'ch4_m3_captive_custody',
+      flagVal: 'private',
+      actId: 'act_40000_03',
+      message: '私下審問俘虜取得關鍵供詞，證實第三方嫁禍兩邊；北境篇收束，獲得 銀幣 5,500、經驗 2,800 EXP、聲望 35。',
+      isFinale: true
+    }
+  };
+  const ch4n = CH4_NORTH_CHOICES[actionValue];
+  if (ch4n) {
+    character.flags[ch4n.flagKey] = ch4n.flagVal;
+    if (ch4n.isFinale && !character.flags.ch4_north_finale_rewarded) {
+      character.flags.ch4_north_finale_rewarded = true;
+      character.silver = (character.silver || 0) + 5500;
+      character.exp = (character.exp || 0) + 2800;
+      character.reputation = (character.reputation || 0) + 35;
+    }
+    return {
+      applied: true,
+      message: ch4n.message,
+      completedActIds: [ch4n.actId],
+      ...(ch4n.nextActId ? { nextActId: ch4n.nextActId, nextNodeIndex: 0 } : {}),
+      logCategory: 'story'
+    };
+  }
+
   if (actionValue === 'teyna_herb_repeat_handin') {
     const tearCount = getItemQty(character, 'MT21004');
     const legacyCount = getItemQty(character, 'MT21001');

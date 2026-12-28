@@ -1618,6 +1618,50 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_iron_ore'] } }
     ],
     lootTable: [{ itemId: 'MT21012', minQty: 3, maxQty: 5, weight: 100 }]
+  },
+  {
+    id: 'CM40505',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
+    title: '[B 級] 北境雪原魔物清剿',
+    regionId: 'northern_highlands',
+    rank: 'B',
+    requiredAct: 'act_40000_01',
+    recommendedMembers: 4,
+    minMembers: 3,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1 },
+    rewardSilver: 3300,
+    rewardReputation: 16,
+    rewardExp: 1850,
+    description: '北境城鎮起始高難度 B 級委託：清剿沿北境雪原外圍逼近哨卡的狂暴雪原魔物群。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { blankTokens: [{ revealedKind: 'monster', count: 1 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_sand_scorpion_1', 'token_goblin_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'monster', count: 2 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_iron_ore'] } }
+    ],
+    lootTable: [{ itemId: 'MT11002', minQty: 3, maxQty: 5, weight: 100 }]
+  },
+  {
+    id: 'CM40603',
+    types: ['transport', 'subjugation'],
+    allowRandomIncidents: true,
+    title: '[A 級] 北境商道護衛與襲擊者追蹤',
+    regionId: 'northern_highlands',
+    rank: 'A',
+    requiredAct: 'act_40000_02',
+    recommendedMembers: 4,
+    minMembers: 4,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1, rearguard: 1 },
+    rewardSilver: 5200,
+    rewardReputation: 26,
+    rewardExp: 2800,
+    description: '北境假襲擊高峰期之 A 級滿編委託：護衛商隊穿越雪原商道並追蹤嫁禍雙方的神秘襲擊者。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { blankTokens: [{ revealedKind: 'environment', count: 1 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_goblin_1', 'token_poison_bat_1', 'token_sand_scorpion_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'monster', count: 2 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_sand_crystal'] } }
+    ],
+    lootTable: [{ itemId: 'MT21012', minQty: 4, maxQty: 6, weight: 100 }]
   }
 ];
 

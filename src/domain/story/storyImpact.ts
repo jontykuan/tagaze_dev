@@ -140,6 +140,13 @@ const OPEN_THREAD_RULES: readonly OpenThreadRule[] = [
     summary: '假斯提爾公開勢力已瓦解，但遁入地下的商人金主、女巫一族去向與身分懸置的假血脈仍牽動北境風雲。',
     requiredAnyCompletedActIds: ['act_30000_08'],
     discussionPostId: 'post_story_discuss_ch3_p2'
+  },
+  {
+    id: 'thread_north_third_party',
+    title: '北境匿名委託人與商道第三方操弄',
+    summary: '兩路證據互斥證實有第三方假冒雙方發動襲擊，且有一股匿名勢力持續處理裂縫汙染，幕後全貌尚待第三章揭曉。',
+    requiredAnyCompletedActIds: ['act_40000_03'],
+    discussionPostId: 'post_story_discuss_north'
   }
 ];
 

@@ -78,6 +78,15 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     completionRewardText: '銀幣 +5,000、經驗值 +2,400 EXP、聲望 +30、沼人聚落成新據點並開啟北境篇'
   },
   {
+    id: 'QL40000',
+    title: '北境城鎮：高階魔法學堂與假襲擊高峰',
+    category: 'MAIN',
+    summary: '踏入高原人北境邊城通過赫爾加考驗，追查匿名汙染清理委託中的女巫痕跡，並於商道假襲擊高峰揭開第三方操弄的端倪。',
+    actIds: ['act_40000_01', 'act_40000_02', 'act_40000_03'],
+    unlockConditionText: '完成區域擴充下篇（act_30000_08）',
+    completionRewardText: '銀幣 +5,500、經驗值 +2,800 EXP、聲望 +35、開啟第三章第三方操弄篇'
+  },
+  {
     id: 'QL20101',
     title: '常設支線：巴巴利家的項鍊',
     category: 'SIDE',

@@ -174,6 +174,23 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
     requiredAnyCompletedActIds: ['act_30000_08'],
     isStoryDiscussion: true,
     tags: ['後續走向討論', '地下宮殿', '暗河', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_north',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][北境篇] 匿名封印者與商道假襲擊：藏在兩邊背後的第三方是誰？',
+    content:
+      '致已完成北境篇（幕 4-1 至 4-3）的冒險者：北境高階魔法學堂與契約之法同源、匿名委託人正默默清理裂縫汙染，而商道假襲擊的互斥證據已指向兩邊之外的第三方操弄。歡迎回覆本帖推理或提案：你認為暗中清理裂縫的匿名委託人是誰？進入第三章後，你期待兩路勢力如何識破第三方的嫁禍與陷阱？首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_40000_03'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '北境篇', '共創蒐集']
   }
 ];
 
