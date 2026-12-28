@@ -1483,6 +1483,11 @@ export async function executeMcpTool(
         if (post.isLocked) {
           return err('POST_LOCKED', '該文章已結案鎖定，無法回覆。');
         }
+        const existingReplies = await store.getReplies(post.id);
+        const ownRepliesCount = existingReplies.filter((r) => r.authorId === target.id).length;
+        if (ownRepliesCount >= 20) {
+          return err('REPLY_LIMIT_EXCEEDED', '單一角色於同一篇文章最多回覆 20 則。');
+        }
         const cleanContent = sanitizeUntrustedText(rawContent, 500);
         const reply = {
           id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,

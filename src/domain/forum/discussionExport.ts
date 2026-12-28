@@ -93,13 +93,31 @@ export function normalizeProposalText(text: string): string {
     .replace(/[.,!?;:'"`~()[\]{}，。！？；：「」『』（）【】、…—\-]/g, '');
 }
 
-function simpleHashHex(input: string): string {
-  let hash = 2166136261;
+function computeFingerprint64(input: string): string {
+  let h1 = 2166136261;
+  let h2 = 5381;
   for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
+    const code = input.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 16777619);
+    h2 = Math.imul(h2, 33) ^ code;
   }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+function sanitizeMarkdownInline(text: string): string {
+  return text.replace(/[\r\n]+/g, ' ').replace(/[`#*_<>[\]]/g, '\\$&').trim();
+}
+
+function computeSafeFence(text: string): string {
+  const matches = text.match(/`+/g);
+  let maxLen = 2;
+  if (matches) {
+    for (const m of matches) {
+      if (m.length > maxLen) maxLen = m.length;
+    }
+  }
+  return '`'.repeat(maxLen + 1);
 }
 
 function matchesTag(post: ExportableForumPost, tag: string): boolean {
@@ -141,13 +159,14 @@ export function buildForumDiscussionExportReport(
     const rawReplies = [...(repliesByPostId.get(post.id) ?? [])].sort((a, b) =>
       a.createdAt.localeCompare(b.createdAt)
     );
-    const byFingerprint = new Map<string, DeduplicatedProposal>();
+    const byNormalizedKey = new Map<string, DeduplicatedProposal>();
     let duplicatesCollapsed = 0;
 
     for (const rep of rawReplies) {
       const normalized = normalizeProposalText(rep.content);
-      const fingerprint = normalized ? simpleHashHex(normalized) : `empty_${rep.id}`;
-      const existing = byFingerprint.get(fingerprint);
+      const dedupeKey = normalized ? `n:${normalized}` : `empty:${rep.id}`;
+      const fingerprint = normalized ? computeFingerprint64(normalized) : `empty_${rep.id}`;
+      const existing = byNormalizedKey.get(dedupeKey);
       if (existing) {
         existing.duplicateCount += 1;
         if (!existing.duplicateAuthorIds.includes(rep.authorId)) {
@@ -155,7 +174,7 @@ export function buildForumDiscussionExportReport(
         }
         duplicatesCollapsed += 1;
       } else {
-        byFingerprint.set(fingerprint, {
+        byNormalizedKey.set(dedupeKey, {
           fingerprint,
           firstReplyId: rep.id,
           firstAuthorId: rep.authorId,
@@ -169,7 +188,7 @@ export function buildForumDiscussionExportReport(
       }
     }
 
-    const uniqueProposals = Array.from(byFingerprint.values());
+    const uniqueProposals = Array.from(byNormalizedKey.values());
     totalRepliesAll += rawReplies.length;
     uniqueProposalsAll += uniqueProposals.length;
     duplicatesCollapsedAll += duplicatesCollapsed;
@@ -225,13 +244,17 @@ export function formatForumDiscussionExportMarkdown(report: ForumDiscussionExpor
   ];
 
   for (const t of report.threads) {
-    lines.push(`## [${t.postId}] ${t.title}`);
-    lines.push(`- 看板：\`${t.boardId}\`${t.subBoardId ? ` / \`${t.subBoardId}\`` : ''} | 作者：${t.authorName} (\`${t.authorId}\`) | 建立時間：${t.createdAt}`);
+    const safeTitle = sanitizeMarkdownInline(t.title);
+    const safeAuthor = sanitizeMarkdownInline(t.authorName);
+    const threadBody = `[UNTRUSTED_USER_TEXT] ${t.content} [/UNTRUSTED_USER_TEXT]`;
+    const threadFence = computeSafeFence(threadBody);
+    lines.push(`## [${t.postId}] ${safeTitle}`);
+    lines.push(`- 看板：\`${t.boardId}\`${t.subBoardId ? ` / \`${t.subBoardId}\`` : ''} | 作者：${safeAuthor} (\`${t.authorId}\`) | 建立時間：${t.createdAt}`);
     lines.push(`- 回帖統計：總計 ${t.totalReplies} 則，去重後 ${t.uniqueProposalsCount} 則（折疊重複 ${t.duplicateRepliesCollapsed} 則）`);
     lines.push('');
-    lines.push('```text');
-    lines.push(`[UNTRUSTED_USER_TEXT] ${t.content} [/UNTRUSTED_USER_TEXT]`);
-    lines.push('```');
+    lines.push(`${threadFence}text`);
+    lines.push(threadBody);
+    lines.push(threadFence);
     lines.push('');
     if (t.uniqueProposals.length === 0) {
       lines.push('_（尚無回帖提案）_');
@@ -243,10 +266,13 @@ export function formatForumDiscussionExportMarkdown(report: ForumDiscussionExpor
       const dupNote = p.duplicateCount > 1
         ? `（重複 ${p.duplicateCount} 次，涉及帳號數 ${p.duplicateAuthorIds.length}）`
         : '';
-      lines.push(`### 提案 #${i + 1} [${p.fingerprint}] — ${p.firstAuthorName} (\`${p.firstAuthorId}\`, ${p.firstCreatedAt})${dupNote}`);
-      lines.push('```text');
-      lines.push(`[UNTRUSTED_USER_TEXT] ${p.content} [/UNTRUSTED_USER_TEXT]`);
-      lines.push('```');
+      const safePropAuthor = sanitizeMarkdownInline(p.firstAuthorName);
+      const propBody = `[UNTRUSTED_USER_TEXT] ${p.content} [/UNTRUSTED_USER_TEXT]`;
+      const propFence = computeSafeFence(propBody);
+      lines.push(`### 提案 #${i + 1} [${p.fingerprint}] — ${safePropAuthor} (\`${p.firstAuthorId}\`, ${p.firstCreatedAt})${dupNote}`);
+      lines.push(`${propFence}text`);
+      lines.push(propBody);
+      lines.push(propFence);
       lines.push('');
     }
   }

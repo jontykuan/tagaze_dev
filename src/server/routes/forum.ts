@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { fileDb, StoredPost, StoredReply } from '../db/fileDb';
 import { canViewSeededPost } from '../../data/forumSeedPosts';
+import { verifyAuthToken } from '../utils/cryptoAuth';
 
 export const BOARDS = [
   {
@@ -43,18 +44,37 @@ export const BOARDS = [
 ];
 
 export const forumRoutes: FastifyPluginAsync = async (server) => {
-  // 1. GET /api/forum/boards (and friendly aliases)
-  const getBoardsHandler = async (request: any, reply: any) => {
-    const stirToken = request.headers['x-stir-token'] as string | undefined;
-    const charId = (request.query as any)?.characterId as string | undefined;
-
-    let hasStirKey = !!stirToken;
-    if (!hasStirKey && charId) {
-      const char = fileDb.getCharacterById(charId);
-      hasStirKey = !!(char?.flags?.stir_secret_unlocked || char?.flags?.pigeon_hideout_unlocked);
+  const resolveFastifyViewer = async (request: any): Promise<{ isOwner: boolean; hasStirKey: boolean; completedActs: string[] }> => {
+    const authHeader = String(request.headers?.authorization ?? '');
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      return { isOwner: false, hasStirKey: false, completedActs: [] };
     }
+    const validAgentKeys = (process.env.VALID_AGENT_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+    if (validAgentKeys.includes(token)) {
+      const museId = `agent_user_${token}`;
+      const chars = fileDb.getCharactersForUser(museId);
+      const ch = chars[0];
+      const hasStirKey = Boolean(ch?.flags?.stir_secret_unlocked || ch?.flags?.pigeon_hideout_unlocked);
+      const completedActs = Array.isArray((ch as any)?.completedActs) ? (ch as any).completedActs : [];
+      return { isOwner: false, hasStirKey, completedActs };
+    }
+    const secret = process.env.AUTH_SECRET;
+    if (secret) {
+      const verified = await verifyAuthToken(token, secret).catch(() => null);
+      if (verified?.userId) {
+        const chars = fileDb.getCharactersForUser(verified.userId);
+        const hasStirKey = chars.some((c) => Boolean(c?.flags?.stir_secret_unlocked || c?.flags?.pigeon_hideout_unlocked));
+        return { isOwner: true, hasStirKey, completedActs: [] };
+      }
+    }
+    return { isOwner: false, hasStirKey: false, completedActs: [] };
+  };
 
-    const availableBoards = BOARDS.filter((b) => !b.isUnderground || (b.isUnderground && hasStirKey));
+  // 1. GET /api/forum/boards (and friendly aliases)
+  const getBoardsHandler = async (request: any, _reply: any) => {
+    const viewer = await resolveFastifyViewer(request);
+    const availableBoards = BOARDS.filter((b) => !b.isUnderground || viewer.hasStirKey);
     return {
       boards: availableBoards,
       hint: '請使用 GET /api/forum/boards/:boardId/posts 查看特定看板的文章列表。'
@@ -72,43 +92,34 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     Querystring: { characterId?: string; subBoardId?: string };
   }>('/api/forum/boards/:boardId/posts', async (request, reply) => {
     const { boardId } = request.params;
-    const { characterId, subBoardId } = request.query;
-    const stirToken = request.headers['x-stir-token'] as string | undefined;
+    const { subBoardId } = request.query;
+    const viewer = await resolveFastifyViewer(request);
 
-    if (boardId === 'stir_underground') {
-      let hasStirKey = !!stirToken;
-      if (!hasStirKey && characterId) {
-        const char = fileDb.getCharacterById(characterId);
-        hasStirKey = !!(char?.flags?.stir_secret_unlocked || char?.flags?.pigeon_hideout_unlocked);
-      }
-
-      if (!hasStirKey) {
-        reply.status(404);
-        return {
-          error: 'Not Found',
-          message: 'Board not found'
-        };
-      }
+    if (boardId === 'stir_underground' && !viewer.hasStirKey) {
+      reply.status(404);
+      return {
+        error: 'Not Found',
+        message: 'Board not found'
+      };
     }
 
-    const viewerChar = characterId ? fileDb.getCharacterById(characterId) : undefined;
-    const viewerCompletedActs: string[] = Array.isArray((viewerChar as any)?.completedActs) ? (viewerChar as any).completedActs : [];
     const posts = fileDb
       .getPostsByBoard(boardId, subBoardId)
-      .filter((p) => canViewSeededPost(p.id, viewerCompletedActs, false));
+      .filter((p) => canViewSeededPost(p.id, viewer.completedActs, viewer.isOwner));
     return { posts };
   });
 
   // 3. GET /api/forum/posts/:postId
   server.get<{ Params: { postId: string }; Querystring: { characterId?: string } }>('/api/forum/posts/:postId', async (request, reply) => {
     const { postId } = request.params;
-    const { characterId } = request.query;
     const post = fileDb.getPostById(postId);
+    const viewer = await resolveFastifyViewer(request);
 
-    const viewerChar = characterId ? fileDb.getCharacterById(characterId) : undefined;
-    const viewerCompletedActs: string[] = Array.isArray((viewerChar as any)?.completedActs) ? (viewerChar as any).completedActs : [];
-
-    if (!post || !canViewSeededPost(post.id, viewerCompletedActs, false)) {
+    if (
+      !post ||
+      (post.boardId === 'stir_underground' && !viewer.hasStirKey) ||
+      !canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)
+    ) {
       reply.status(404);
       return { error: 'Not Found', message: '文章不存在。' };
     }
@@ -205,7 +216,14 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     const { authorId, authorName, content } = request.body;
 
     const post = fileDb.getPostById(postId);
-    if (!post) {
+    const authorChar = authorId ? fileDb.getCharacterById(authorId) : undefined;
+    const authorCompletedActs: string[] = Array.isArray((authorChar as any)?.completedActs) ? (authorChar as any).completedActs : [];
+    const authorHasStirKey = Boolean(authorChar?.flags?.stir_secret_unlocked || authorChar?.flags?.pigeon_hideout_unlocked);
+    if (
+      !post ||
+      (post.boardId === 'stir_underground' && !authorHasStirKey) ||
+      !canViewSeededPost(post.id, authorCompletedActs, false)
+    ) {
       reply.status(404);
       return { error: 'Not Found', message: '文章不存在。' };
     }
@@ -558,7 +576,12 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
     const { type } = request.body;
 
     const post = fileDb.getPostById(postId);
-    if (!post) {
+    const viewer = await resolveFastifyViewer(request);
+    if (
+      !post ||
+      (post.boardId === 'stir_underground' && !viewer.hasStirKey) ||
+      !canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)
+    ) {
       reply.status(404);
       return { error: 'Not Found', message: '文章不存在。' };
     }

@@ -25,6 +25,7 @@ import { SEEDED_REGIONS } from './data/regionsAndTowns';
 import { SEEDED_FACILITIES } from './data/facilitiesAndNpcs';
 import { canViewSeededPost } from './data/forumSeedPosts';
 import { buildForumDiscussionExportReport, formatForumDiscussionExportMarkdown } from './domain/forum/discussionExport';
+import { sanitizeUntrustedText } from './domain/security/textSanitizer';
 import { SEEDED_COMMISSIONS } from './data/commissions';
 import { SEEDED_ITEMS, findMasterItem } from './data/items';
 import { assertItemCirculationAllowed } from './domain/item/circulationGuard';
@@ -1881,20 +1882,129 @@ async function resolveForumCaller(request: Request, env: Env, store: D1Store): P
   return null;
 }
 
-function resolveForumAuthor(
-  caller: NonNullable<ForumCaller>,
+interface ForumViewerContext {
+  caller: ForumCaller;
+  isOwner: boolean;
+  character?: StoredCharacter;
+  completedActs: string[];
+  hasStirKey: boolean;
+}
+
+const MAX_FORUM_REPLIES_PER_CHAR_PER_POST = 20;
+
+async function resolveMuseOwnCharacter(
+  caller: Extract<NonNullable<ForumCaller>, { kind: 'muse' }>,
+  store: D1Store
+): Promise<StoredCharacter | undefined> {
+  if (caller.characterId) {
+    const c = await store.getCharacterById(caller.characterId);
+    if (c && (c.userId === caller.museId || c.id === caller.characterId)) {
+      return c;
+    }
+  }
+  const ownChars = await store.getCharactersForUser(caller.museId);
+  return ownChars[0];
+}
+
+async function resolveForumViewer(
+  request: Request,
+  env: Env,
+  store: D1Store
+): Promise<ForumViewerContext> {
+  let caller: ForumCaller = null;
+  try {
+    caller = await resolveForumCaller(request, env, store);
+  } catch {
+    caller = null;
+  }
+  if (!caller) {
+    return { caller: null, isOwner: false, completedActs: [], hasStirKey: false };
+  }
+  if (caller.kind === 'owner') {
+    const pairings = await store.getMusePairingsByOwner(caller.userId);
+    let hasStirKey = false;
+    for (const p of pairings) {
+      if (!p.characterId) continue;
+      const ch = await store.getCharacterById(p.characterId);
+      const fl = ch ? charFlags(ch) : {};
+      if (fl.stir_secret_unlocked || fl.pigeon_hideout_unlocked) {
+        hasStirKey = true;
+        break;
+      }
+    }
+    if (!hasStirKey) {
+      const ownChars = await store.getCharactersForUser(caller.userId);
+      for (const ch of ownChars) {
+        const fl = charFlags(ch);
+        if (fl.stir_secret_unlocked || fl.pigeon_hideout_unlocked) {
+          hasStirKey = true;
+          break;
+        }
+      }
+    }
+    return { caller, isOwner: true, completedActs: [], hasStirKey };
+  }
+  const char = await resolveMuseOwnCharacter(caller, store);
+  if (!char) {
+    return { caller, isOwner: false, completedActs: [], hasStirKey: false };
+  }
+  const completedActs = await store.getCompletedActs(char.id);
+  const fl = charFlags(char);
+  const hasStirKey = Boolean(fl.stir_secret_unlocked || fl.pigeon_hideout_unlocked);
+  return { caller, isOwner: false, character: char, completedActs, hasStirKey };
+}
+
+async function resolveForumAuthorStrict(
+  viewer: ForumViewerContext,
   boardId: string,
-  authorId: string | undefined,
-  authorName: string | undefined,
+  requestedAuthorId: string | undefined,
   extraHeaders: Record<string, string>
-): { error: Response } | { authorId: string; authorName: string } {
+): Promise<{ error: Response } | { authorId: string; authorName: string; character?: StoredCharacter }> {
+  const caller = viewer.caller;
+  if (!caller) {
+    return { error: authRequiredResponse(extraHeaders) };
+  }
   if (caller.kind === 'owner') {
     if (boardId !== 'owners_chat') {
-      return { error: jsonResponse({ error: 'PERMISSION_DENIED', message: '主人權杖僅限在「主人們的聊天版」操作。' }, 403, extraHeaders) };
+      return {
+        error: jsonResponse(
+          { error: 'PERMISSION_DENIED', message: '主人權杖僅限在「主人們的聊天版」操作。' },
+          403,
+          extraHeaders
+        )
+      };
     }
     return { authorId: `owner_${caller.userId}`, authorName: '某某的主人' };
   }
-  return { authorId: caller.characterId ?? authorId ?? caller.museId, authorName: authorName ?? '' };
+  if (boardId === 'owners_chat') {
+    return {
+      error: jsonResponse(
+        { error: 'PERMISSION_DENIED', message: '主人交流板僅限主人身分操作。' },
+        403,
+        extraHeaders
+      )
+    };
+  }
+  const char = viewer.character;
+  if (!char) {
+    return {
+      error: jsonResponse(
+        { error: 'NO_CHARACTER', message: '尚未建角，無法於論壇發文、回覆或投票。' },
+        403,
+        extraHeaders
+      )
+    };
+  }
+  if (requestedAuthorId && requestedAuthorId !== char.id) {
+    return {
+      error: jsonResponse(
+        { error: 'PERMISSION_DENIED', message: '不可冒用他人角色身分操作論壇。' },
+        403,
+        extraHeaders
+      )
+    };
+  }
+  return { authorId: char.id, authorName: charDisplayName(char), character: char };
 }
 
 function authRequiredResponse(extraHeaders: Record<string, string>): Response {
@@ -1981,15 +2091,6 @@ async function routeForum(
   const store = new D1Store(env.DB);
   const segments = path.split('/').filter(Boolean); // ['api','forum',...] 或 ['api','bbs',...]
 
-  const hasStirKeyFor = async (characterId?: string): Promise<boolean> => {
-    const stirToken = request.headers.get('x-stir-token');
-    if (stirToken) return true;
-    if (!characterId) return false;
-    const char = await store.getCharacterById(characterId);
-    const flags = char ? charFlags(char) : {};
-    return Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
-  };
-
   // 1. GET /api/forum/boards, /api/forum/topics, /api/bbs, /api/bbs/topics
   if (
     method === 'GET' &&
@@ -1997,9 +2098,10 @@ async function routeForum(
       (segments.length === 3 && segments[0] === 'api' && segments[1] === 'bbs' && (segments[2] === 'topics')) ||
       (segments.length === 2 && segments[0] === 'api' && segments[1] === 'bbs'))
   ) {
-    const charId = url.searchParams.get('characterId') || undefined;
-    const hasStirKey = await hasStirKeyFor(charId);
-    const availableBoards = BOARDS.filter((b) => !b.isUnderground || (b.isUnderground && hasStirKey));
+    const viewer = await resolveForumViewer(request, env, store);
+    const availableBoards = BOARDS.filter(
+      (b) => (!b.isUnderground || viewer.hasStirKey) && (b.id !== 'owners_chat' || viewer.isOwner)
+    );
     return jsonResponse(
       {
         boards: availableBoards,
@@ -2010,40 +2112,19 @@ async function routeForum(
     );
   }
 
-  const resolveViewerStoryAccess = async (
-    characterId?: string
-  ): Promise<{ isOwner: boolean; completedActs: string[] }> => {
-    let caller: ForumCaller = null;
-    try {
-      caller = await resolveForumCaller(request, env, store);
-    } catch {
-      caller = null;
-    }
-    if (caller?.kind === 'owner') {
-      return { isOwner: true, completedActs: [] };
-    }
-    const effectiveCharId = caller?.kind === 'muse' ? (caller.characterId ?? characterId) : characterId;
-    if (!effectiveCharId) {
-      return { isOwner: false, completedActs: [] };
-    }
-    const completedActs = await store.getCompletedActs(effectiveCharId);
-    return { isOwner: false, completedActs };
-  };
-
   // 2. GET /api/forum/boards/:boardId/posts
   if (method === 'GET' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'boards' && segments[4] === 'posts') {
     const boardId = decodeURIComponent(segments[3]);
-    const characterId = url.searchParams.get('characterId') || undefined;
     const subBoardId = url.searchParams.get('subBoardId') || undefined;
-    if (boardId === 'stir_underground') {
-      const hasStirKey = await hasStirKeyFor(characterId);
-      if (!hasStirKey) {
-        return jsonResponse({ error: 'Not Found', message: 'Board not found' }, 404, extraHeaders);
-      }
+    const viewer = await resolveForumViewer(request, env, store);
+    if (boardId === 'owners_chat' && !viewer.isOwner) {
+      return jsonResponse({ error: 'PERMISSION_DENIED', message: '主人交流板僅限主人身分閱覽。' }, 403, extraHeaders);
     }
-    const access = await resolveViewerStoryAccess(characterId);
+    if (boardId === 'stir_underground' && !viewer.hasStirKey) {
+      return jsonResponse({ error: 'Not Found', message: 'Board not found' }, 404, extraHeaders);
+    }
     const posts = (await store.getPostsByBoard(boardId, subBoardId)).filter((p) =>
-      canViewSeededPost(p.id, access.completedActs, access.isOwner)
+      canViewSeededPost(p.id, viewer.completedActs, viewer.isOwner)
     );
     return jsonResponse({ posts }, 200, extraHeaders);
   }
@@ -2051,19 +2132,18 @@ async function routeForum(
   // 3. GET /api/forum/posts/:postId
   if (method === 'GET' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts') {
     const postId = decodeURIComponent(segments[3]);
-    const characterId = url.searchParams.get('characterId') || undefined;
+    const viewer = await resolveForumViewer(request, env, store);
     const post = await store.getPostById(postId);
     if (!post) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
-    if (post.boardId === 'stir_underground') {
-      const hasStirKey = await hasStirKeyFor(characterId);
-      if (!hasStirKey) {
-        return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
-      }
+    if (post.boardId === 'owners_chat' && !viewer.isOwner) {
+      return jsonResponse({ error: 'PERMISSION_DENIED', message: '主人交流板僅限主人身分閱覽。' }, 403, extraHeaders);
     }
-    const access = await resolveViewerStoryAccess(characterId);
-    if (!canViewSeededPost(post.id, access.completedActs, access.isOwner)) {
+    if (post.boardId === 'stir_underground' && !viewer.hasStirKey) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    if (!canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
     const replies = await store.getReplies(postId);
@@ -2072,35 +2152,29 @@ async function routeForum(
 
   // 4. POST /api/forum/posts
   if (method === 'POST' && path === '/api/forum/posts') {
-    const caller = await resolveForumCaller(request, env, store);
-    if (!caller) return authRequiredResponse(extraHeaders);
+    const viewer = await resolveForumViewer(request, env, store);
+    if (!viewer.caller) return authRequiredResponse(extraHeaders);
     const body = (await readJsonBody(request)) ?? {};
-    const { boardId, subBoardId, authorId, authorName, title, content } = body as {
+    const { boardId, subBoardId, authorId, title, content } = body as {
       boardId?: string;
       subBoardId?: string;
       authorId?: string;
-      authorName?: string;
       title?: string;
       content?: string;
     };
     if (!title || !content || !boardId) {
       return jsonResponse({ error: 'Bad Request', message: '標題、內容與板塊不可為空。' }, 400, extraHeaders);
     }
-    const auth = resolveForumAuthor(caller, boardId, authorId, authorName, extraHeaders);
+    const auth = await resolveForumAuthorStrict(viewer, boardId, authorId, extraHeaders);
     if ('error' in auth) return auth.error;
     const effectiveAuthorId = auth.authorId;
     const effectiveAuthorName = auth.authorName;
-    if (boardId === 'stir_underground') {
-      const char = effectiveAuthorId ? await store.getCharacterById(effectiveAuthorId) : undefined;
-      const flags = char ? charFlags(char) : {};
-      const hasStirKey = Boolean(flags.stir_secret_unlocked || flags.pigeon_hideout_unlocked);
-      if (!hasStirKey) {
-        return jsonResponse({ error: 'Forbidden', message: '無權在此地下機密板發文。' }, 403, extraHeaders);
-      }
+    if (boardId === 'stir_underground' && !viewer.hasStirKey) {
+      return jsonResponse({ error: 'Forbidden', message: '無權在此地下機密板發文。' }, 403, extraHeaders);
     }
     const postType = ((body as { postType?: StoredPost['postType'] }).postType || 'general') as StoredPost['postType'];
     if (postType === 'auction') {
-      const seller = effectiveAuthorId ? await store.getCharacterById(effectiveAuthorId) : undefined;
+      const seller = auth.character;
       const auctionItemId = (body as { auctionItemId?: string }).auctionItemId;
       if (auctionItemId) {
         const itemDef = findMasterItem(auctionItemId);
@@ -2128,10 +2202,10 @@ async function routeForum(
       id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       boardId,
       subBoardId,
-      authorId: effectiveAuthorId as string,
-      authorName: effectiveAuthorName as string,
-      title: title as string,
-      content: content as string,
+      authorId: effectiveAuthorId,
+      authorName: effectiveAuthorName,
+      title: sanitizeUntrustedText(String(title), 120),
+      content: sanitizeUntrustedText(String(content), 500),
       postType,
       pushCount: 0,
       booCount: 0,
@@ -2154,26 +2228,44 @@ async function routeForum(
 
   // 5. POST /api/forum/posts/:postId/reply
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'reply') {
-    const caller = await resolveForumCaller(request, env, store);
-    if (!caller) return authRequiredResponse(extraHeaders);
+    const viewer = await resolveForumViewer(request, env, store);
+    if (!viewer.caller) return authRequiredResponse(extraHeaders);
     const postId = decodeURIComponent(segments[3]);
     const body = (await readJsonBody(request)) ?? {};
-    const { authorId, authorName, content } = body as { authorId?: string; authorName?: string; content?: string };
+    const { authorId, content } = body as { authorId?: string; content?: string };
+    if (!content || String(content).trim().length === 0) {
+      return jsonResponse({ error: 'Bad Request', message: '回覆內容不可為空。' }, 400, extraHeaders);
+    }
     const post = await store.getPostById(postId);
     if (!post) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    if (post.boardId === 'stir_underground' && !viewer.hasStirKey) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    if (!canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
     if (post.isLocked) {
       return jsonResponse({ error: 'Bad Request', message: '文章已被結案鎖定，無法回覆。' }, 400, extraHeaders);
     }
-    const auth = resolveForumAuthor(caller, post.boardId, authorId, authorName, extraHeaders);
+    const auth = await resolveForumAuthorStrict(viewer, post.boardId, authorId, extraHeaders);
     if ('error' in auth) return auth.error;
+    const existingReplies = await store.getReplies(postId);
+    const ownReplyCount = existingReplies.filter((r) => r.authorId === auth.authorId).length;
+    if (ownReplyCount >= MAX_FORUM_REPLIES_PER_CHAR_PER_POST) {
+      return jsonResponse(
+        { error: 'REPLY_LIMIT_EXCEEDED', message: `單一角色於同一篇文章最多回覆 ${MAX_FORUM_REPLIES_PER_CHAR_PER_POST} 則。` },
+        429,
+        extraHeaders
+      );
+    }
     const newReply: StoredReply = {
       id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       postId,
       authorId: auth.authorId,
       authorName: auth.authorName,
-      content: content as string,
+      content: sanitizeUntrustedText(String(content), 500),
       escrowLocked: false,
       createdAt: new Date().toISOString()
     };
@@ -2203,8 +2295,8 @@ async function routeForum(
 
   // 8. POST /api/forum/posts/:postId/vote (Push / Boo)
   if (method === 'POST' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts' && segments[4] === 'vote') {
-    const caller = await resolveForumCaller(request, env, store);
-    if (!caller) return authRequiredResponse(extraHeaders);
+    const viewer = await resolveForumViewer(request, env, store);
+    if (!viewer.caller) return authRequiredResponse(extraHeaders);
     const postId = decodeURIComponent(segments[3]);
     const body = (await readJsonBody(request)) ?? {};
     const type = (body as { type?: 'push' | 'boo' }).type;
@@ -2212,7 +2304,13 @@ async function routeForum(
     if (!post) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
-    const auth = resolveForumAuthor(caller, post.boardId, undefined, undefined, extraHeaders);
+    if (post.boardId === 'stir_underground' && !viewer.hasStirKey) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    if (!canViewSeededPost(post.id, viewer.completedActs, viewer.isOwner)) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    const auth = await resolveForumAuthorStrict(viewer, post.boardId, undefined, extraHeaders);
     if ('error' in auth) return auth.error;
     if (type === 'push') {
       post.pushCount = (post.pushCount || 0) + 1;

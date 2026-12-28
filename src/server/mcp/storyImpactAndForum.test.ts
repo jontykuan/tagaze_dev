@@ -157,13 +157,158 @@ describe('storyImpact perception, MCP forum replies, REST anti-spoiler, and admi
     );
     expect(anonSingleRes.status).toBe(404);
 
-    // Character who completed act_10030_03a CAN read post_puzzle_2_2 and post_story_discuss_ch1_branch
-    await store.markActCompleted('char_done_ch1', 'act_10030_03a');
+    // Character who completed act_10030_03a (owned by Muse k1)
+    const owner = await store.createUser('rest@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: muse1Id } = await claimMuseToken(store, owner.id, 'k1', ['k1', 'k2']);
+    const depsForWorker = makeTestDeps(store);
+    const created1 = parseResult(
+      await executeMcpTool(
+        'game_create_character',
+        { playerName: '已通關旅人', race: 'human', gender: 'male' },
+        { role: 'muse', museId: muse1Id },
+        depsForWorker
+      )
+    );
+    const charDoneId = created1.character.id as string;
+    await store.markActCompleted(charDoneId, 'act_10030_03a');
+
+    // Second Muse k2 (fresh, has NOT completed act_10030_03a and has NO stir key)
+    const owner2 = await store.createUser('rest2@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId: muse2Id } = await claimMuseToken(store, owner2.id, 'k2', ['k1', 'k2']);
+    const created2 = parseResult(
+      await executeMcpTool(
+        'game_create_character',
+        { playerName: '新手旅人', race: 'human', gender: 'female' },
+        { role: 'muse', museId: muse2Id },
+        depsForWorker
+      )
+    );
+    const charFreshId = created2.character.id as string;
+
+    const envWithTwoKeys: Env = { ...env, VALID_AGENT_KEYS: 'k1,k2' };
+
+    // cover26: Unauthenticated GET with someone else's completed characterId query MUST still be blocked!
+    const spoofedQueryBoard = await worker.fetch(
+      new Request(`https://tagaze.test/api/forum/boards/main_story/posts?characterId=${charDoneId}`),
+      envWithTwoKeys
+    );
+    const spoofedBoardBody = (await spoofedQueryBoard.json()) as { posts: Array<{ id: string }> };
+    expect(spoofedBoardBody.posts.some((p) => p.id === 'post_puzzle_2_2')).toBe(false);
+    expect(spoofedBoardBody.posts.some((p) => p.id === 'post_story_discuss_ch1_branch')).toBe(false);
+
+    const spoofedQuerySingle = await worker.fetch(
+      new Request(`https://tagaze.test/api/forum/posts/post_puzzle_2_2?characterId=${charDoneId}`),
+      envWithTwoKeys
+    );
+    expect(spoofedQuerySingle.status).toBe(404);
+
+    // cover26: Authenticated fresh Muse k2 passing k1's characterId query MUST still get 404!
+    const crossMuseSingle = await worker.fetch(
+      new Request(`https://tagaze.test/api/forum/posts/post_puzzle_2_2?characterId=${charDoneId}`, {
+        headers: { Authorization: 'Bearer k2' }
+      }),
+      envWithTwoKeys
+    );
+    expect(crossMuseSingle.status).toBe(404);
+
+    // Authenticated Muse k1 (who owns charDoneId) CAN read post_puzzle_2_2
     const unlockedRes = await worker.fetch(
-      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2?characterId=char_done_ch1'),
-      env
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2', {
+        headers: { Authorization: 'Bearer k1' }
+      }),
+      envWithTwoKeys
     );
     expect(unlockedRes.status).toBe(200);
+
+    // cover26: Arbitrary non-empty x-stir-token header MUST NOT grant stir_underground access
+    const fakeStirBoards = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/boards', {
+        headers: { 'x-stir-token': 'any-fake-value' }
+      }),
+      envWithTwoKeys
+    );
+    const fakeStirBoardsBody = (await fakeStirBoards.json()) as { boards: Array<{ id: string }> };
+    expect(fakeStirBoardsBody.boards.some((b) => b.id === 'stir_underground')).toBe(false);
+
+    const fakeStirPosts = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/boards/stir_underground/posts', {
+        headers: { 'x-stir-token': 'any-fake-value' }
+      }),
+      envWithTwoKeys
+    );
+    expect(fakeStirPosts.status).toBe(404);
+
+    // cover26: REST reply & vote MUST enforce chapter/stir gates
+    const lockedReplyRes = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2/reply', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer k2', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: '未解鎖偷回帖測試內容' })
+      }),
+      envWithTwoKeys
+    );
+    expect(lockedReplyRes.status).toBe(404);
+
+    const lockedVoteRes = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2/vote', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer k2', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'push' })
+      }),
+      envWithTwoKeys
+    );
+    expect(lockedVoteRes.status).toBe(404);
+
+    // cover26: REST post & reply MUST NOT allow authorId or authorName spoofing
+    const spoofAuthorIdPost = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer k2', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          boardId: 'main_story',
+          authorId: charDoneId,
+          authorName: '冒充大老',
+          title: '測試標題',
+          content: '測試內容'
+        })
+      }),
+      envWithTwoKeys
+    );
+    expect(spoofAuthorIdPost.status).toBe(403);
+
+    const spoofAuthorNamePost = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer k2', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          boardId: 'main_story',
+          authorName: '冒充系統管理員',
+          title: '一般討論',
+          content: '檢查作者名是否強制由角色主檔決定'
+        })
+      }),
+      envWithTwoKeys
+    );
+    expect(spoofAuthorNamePost.status).toBe(200);
+    const spoofedPostBody = (await spoofAuthorNamePost.json()) as { post: { authorId: string; authorName: string } };
+    expect(spoofedPostBody.post.authorId).toBe(charFreshId);
+    expect(spoofedPostBody.post.authorName).toBe('新手旅人');
+
+    const spoofReplyNameRes = await worker.fetch(
+      new Request('https://tagaze.test/api/forum/posts/post_puzzle_2_2/reply', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer k1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorName: '冒充書記官',
+          content: '正常已解鎖角色回帖，不可改寫作者名稱'
+        })
+      }),
+      envWithTwoKeys
+    );
+    expect(spoofReplyNameRes.status).toBe(200);
+    const spoofedReplyBody = (await spoofReplyNameRes.json()) as { reply: { authorId: string; authorName: string } };
+    expect(spoofedReplyBody.reply.authorId).toBe(charDoneId);
+    expect(spoofedReplyBody.reply.authorName).toBe('已通關旅人');
 
     // Add duplicate replies from two accounts for export deduplication test
     await store.addReply({
