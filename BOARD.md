@@ -1188,3 +1188,7 @@ MCP 實測：manual 新措辭、密信失憶主張、瑟琳知情拒絕、押金
 經過：cover26 REST 攻擊路徑逐條實測（兩角色借用 id、x-stir-token、reply/vote 冒名、owners_chat、回帖上限、匯出）。
 結果：借用 characterId 全 404；x-stir-token 無效；reply/vote 未達門檻 404、冒名 403、偽造 authorName 忽略；owners_chat 非 owner 403；回帖 20 上限雙路徑共用、sanitize 剝 UNTRUSTED 偽造截斷 500；匯出 fail-closed 去重 fence 防逃逸；MCP 無回歸。
 新問題中 1：回帖 HTML 不過濾，script/img onerror 原樣存入回傳，前端渲染跳脫待確認。待裁定：主人身分全面放行全部章節門檻帖，含配對角色未解鎖拼圖帖全文。
+
+### K 裁定：主人也不可以看劇透（2026-12-28）
+
+主人身分不得全面放行章節門檻帖；拼圖帖與討論帖對主人同樣依其配對角色進度放行，未解鎖回 404/不露出。owners_chat 主人專屬不受影響。
