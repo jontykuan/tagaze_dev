@@ -241,10 +241,21 @@ export class D1Store {
   }
 
   private async ensureForumSeeded(): Promise<void> {
-    // [STEP5] 冪等條件是「種子貼文本身是否存在」，不是「表是否為空」：
-    // 使用者先發文會讓 COUNT(*) > 0，若以表空為條件，種子將永遠不再寫入。
-    const row = await this.db.prepare(`SELECT 1 AS "one" FROM "ForumPost" WHERE "id" = 'post_guide_1'`).first<{ one: number }>();
-    if (row) return;
+    // [STEP5] 冪等條件是「所有必要種子貼文（含存量 DB 補齊 SHARED_FORUM_SEED_POSTS）是否都已存在」，
+    // 不是只檢查單一 post_guide_1，確保舊版存量 DB 升級後也能自動補齊新增的種子貼文。
+    const requiredIds = ['post_guide_1', ...SHARED_FORUM_SEED_POSTS.map((p) => p.id)];
+    const placeholders = requiredIds.map(() => '?').join(', ');
+    const countRow = await this.db
+      .prepare(`SELECT COUNT(*) AS "cnt" FROM "ForumPost" WHERE "id" IN (${placeholders})`)
+      .bind(...requiredIds)
+      .first<{ cnt: number }>();
+    if ((countRow?.cnt ?? 0) >= requiredIds.length) {
+      // 若存量 DB 曾將 post_puzzle_2_2 寫入 announcements 或 world_lore，遷移至 main_story
+      await this.db
+        .prepare(`UPDATE "ForumPost" SET "mainBoard" = 'main_story' WHERE "id" = 'post_puzzle_2_2' AND "mainBoard" IN ('announcements', 'world_lore')`)
+        .run();
+      return;
+    }
     for (const post of FORUM_SEED_POSTS) {
       await this.db
         .prepare(

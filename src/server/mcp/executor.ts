@@ -19,7 +19,8 @@ import { normalizeCanonicalRole } from '../../domain/mission/commissionSettlemen
 import { dispatchParty } from '../engine/missionDispatch';
 import { handleVote } from '../do/voteHandler';
 import { computeFit, scopeFitSummary, findCommissionForDestination } from '../party/fit';
-import { SEEDED_FACILITIES, findMasterNpc } from '../../data/facilitiesAndNpcs';
+import { SEEDED_FACILITIES, REGIONAL_TOWN_NPC_ROSTER, findMasterNpc, findRegionalTownNpc } from '../../data/facilitiesAndNpcs';
+import { canViewSeededPost } from '../../data/forumSeedPosts';
 import { SEEDED_REGIONS } from '../../data/regionsAndTowns';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_ITEMS } from '../../data/items';
@@ -682,6 +683,7 @@ export async function executeMcpTool(
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
         let completedMissionIdsForAff: string[] = [];
+        let completedActsForAff: string[] = [];
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
           completedMissionIdsForAff = Array.isArray((char as any).completedMissionIds) ? (char as any).completedMissionIds : [];
@@ -697,6 +699,7 @@ export async function executeMcpTool(
             activePartyForAff?.destination
           );
           const completed = await store.getCompletedActs(char.id);
+          completedActsForAff = completed;
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
             const xm = /^act_100\d\d_/.test(x.id) ? 0 : 1;
             const ym = /^act_100\d\d_/.test(y.id) ? 0 : 1;
@@ -763,12 +766,51 @@ export async function executeMcpTool(
         const pagedCommissions = filteredCommissions.slice(commOffset, commOffset + commLimit);
         const hasMore = commOffset + pagedCommissions.length < filteredCommissions.length;
         const nextOffset = hasMore ? commOffset + pagedCommissions.length : null;
+        const regionalTownMap = new Map<string, {
+          townId: string;
+          townName: string;
+          unlocked: boolean;
+          npcs: Array<Record<string, unknown>>;
+        }>();
+        for (const rNpc of REGIONAL_TOWN_NPC_ROSTER) {
+          const npcUnlocked = completedActsForAff.includes(rNpc.requiredAct);
+          const displayNpcName = rNpc.title ? `${rNpc.title}‧${rNpc.name}` : rNpc.name;
+          if (npcUnlocked) {
+            availableActions.push({
+              action: 'interact_npc',
+              tool: 'game_interact_npc',
+              target: rNpc.id,
+              townId: rNpc.townId,
+              label: `${rNpc.townName}：${displayNpcName}(${rNpc.id})`
+            });
+          }
+          let group = regionalTownMap.get(rNpc.townId);
+          if (!group) {
+            group = { townId: rNpc.townId, townName: rNpc.townName, unlocked: false, npcs: [] };
+            regionalTownMap.set(rNpc.townId, group);
+          }
+          if (npcUnlocked) group.unlocked = true;
+          group.npcs.push({
+            npcId: rNpc.id,
+            name: displayNpcName,
+            race: rNpc.race,
+            operationTier: rNpc.operationTier,
+            hasFunction: rNpc.hasFunction,
+            ...(rNpc.functionWindow ? { functionWindow: rNpc.functionWindow } : {}),
+            ...(rNpc.serviceActionType ? { serviceActionType: rNpc.serviceActionType } : {}),
+            requiredAct: rNpc.requiredAct,
+            ...(rNpc.unlockRequirement ? { unlockRequirement: rNpc.unlockRequirement } : {}),
+            unlocked: npcUnlocked
+          });
+        }
+        const regionalTowns = Array.from(regionalTownMap.values());
         return ok({
           success: true,
           currentLocation: location,
           semanticDescription: '安迦羅聖都（上城區／下城區／城郊暗渠）。',
           availableActions,
           blockedActions,
+          regionalTowns,
           commissionRewardSplitRule: '每人基準獎池×多崗位協作×達成率：部分低階委託（minMembers=1，如 F 級 CM40401~40403、E 級 CM40204/40209/40212/40217，另含 C 級單人劇情 CM40304）可單人出發且 F/E 單人不扣減；D/C 級組隊隨不同崗位數拉開倍率與達成率上限（同崗位封頂 0.75x/0.65x），3–4 崗位達標加發超額戰利品（依 lootContract 分配）',
           commissionsTotal: filteredCommissions.length,
           commissionsOffset: commOffset,
@@ -988,11 +1030,24 @@ export async function executeMcpTool(
             `NPC 服務 "${actionType}" 尚未接實線：NPC 主檔只有服務項目（services），沒有 NPC->技能／型錄／製作的資料層對照，無法在不編造規則的前提下執行。`
           );
         }
+        const completed = await store.getCompletedActs(target.id);
+        const regionalNpc = findRegionalTownNpc(npc.id);
+        if (regionalNpc && !completed.includes(regionalNpc.requiredAct)) {
+          return err(
+            'REGION_LOCKED',
+            `尚未解鎖區域「${regionalNpc.townName}」或該 NPC（需完成前置章節 ${regionalNpc.requiredAct}${regionalNpc.unlockRequirement ? `：${regionalNpc.unlockRequirement}` : ''}）。`,
+            {
+              npcId: regionalNpc.id,
+              townId: regionalNpc.townId,
+              townName: regionalNpc.townName,
+              requiredAct: regionalNpc.requiredAct
+            }
+          );
+        }
         const facility = SEEDED_FACILITIES.find((f) =>
           (f.npcs ?? []).some((n) => n.id === npc.id || n.name === npc.name)
         );
         (target as any).visitedNpcs = { ...((target as any).visitedNpcs ?? {}), [npc.id]: true };
-        const completed = await store.getCompletedActs(target.id);
         const latestIdx = SEEDED_QUEST_ACTS.findLastIndex((x) => completed.includes(x.id));
         const latestAct = latestIdx >= 0 ? SEEDED_QUEST_ACTS[latestIdx] : undefined;
         const nextActForNpc = latestIdx >= 0 ? SEEDED_QUEST_ACTS[latestIdx + 1] : undefined;
@@ -1038,8 +1093,17 @@ export async function executeMcpTool(
             id: npc.id,
             name: npc.name,
             role: npc.role,
-            facilityId: facility?.id ?? null,
-            facilityName: facility?.name ?? null
+            facilityId: facility?.id ?? regionalNpc?.townId ?? null,
+            facilityName: facility?.name ?? regionalNpc?.townName ?? null,
+            ...(regionalNpc
+              ? {
+                  townId: regionalNpc.townId,
+                  townName: regionalNpc.townName,
+                  operationTier: regionalNpc.operationTier,
+                  hasFunction: regionalNpc.hasFunction,
+                  functionWindow: regionalNpc.functionWindow ?? null
+                }
+              : {})
           },
           dialogue: npc.defaultDialogue,
           dialogues: npc.dialogues ?? [],
@@ -1074,7 +1138,7 @@ export async function executeMcpTool(
               : [])
           ],
           ...(grantedList.length > 0 ? { grantedItems: grantedList } : {}),
-          ...(npc.id === 'NP50070'
+          ...(npc.id === 'NP50070' || regionalNpc?.serviceActionType === 'catalog_items'
             ? {
                 shopCatalog: SEEDED_ITEMS.filter((i) => i.itemType === 'CONSUMABLE' && i.priceSilver > 0).map((i) => ({
                   itemId: i.id,
@@ -1082,7 +1146,7 @@ export async function executeMcpTool(
                   priceSilver: i.priceSilver
                 }))
               }
-            : (facility?.id === 'FC00106' || facility?.id === 'FC00103')
+            : (facility?.id === 'FC00106' || facility?.id === 'FC00103' || regionalNpc?.serviceActionType === 'catalog_armor')
               ? {
                   shopCatalog: SEEDED_ITEMS.filter(
                     (i) =>
@@ -1202,10 +1266,12 @@ export async function executeMcpTool(
           }
         }
         let viewerRep = 0;
+        let viewerCompletedActs: string[] = [];
         if (caller.role !== 'anonymous') {
           try {
             const { char } = await resolveTargetCharacter(store, caller, a.characterId);
             viewerRep = char.reputation ?? 0;
+            viewerCompletedActs = await store.getCompletedActs(char.id);
             (char as any).visitedTabs = {
               ...((char as any).visitedTabs ?? {}),
               [board.id === 'party' ? 'party' : 'forum']: true
@@ -1213,7 +1279,9 @@ export async function executeMcpTool(
             await store.saveCharacter(char);
           } catch { /* ignore when no character */ }
         }
-        let posts = await store.getPostsByBoard(board.id, resolvedSubBoardId);
+        let posts = (await store.getPostsByBoard(board.id, resolvedSubBoardId)).filter((p) =>
+          canViewSeededPost(p.id, viewerCompletedActs, caller.role === 'owner')
+        );
         if (a.mineOnly === true) {
           const ownIds = await ownCharacterIds(caller, store);
           if (ownIds.length === 0) {
@@ -1717,6 +1785,11 @@ export async function executeMcpTool(
           return err('PERMISSION_DENIED', '只能推進自己的角色的劇情。');
         }
         const completedBefore = await store.getCompletedActs(target.id);
+        const orderGate = validateStoryOrderAndChoice(act, SEEDED_QUEST_ACTS, completedBefore, undefined);
+        if (!orderGate.allowed) {
+          const blockedBy = { ...orderGate.blockedBy, reason: resolveNarrativeText(orderGate.blockedBy.reason) };
+          return err(blockedBy.code, blockedBy.reason, { blockedBy });
+        }
         const activePartyForStory = await store.findActivePartyForCharacter(target.id);
         const chosenMap = (((target as any).flags ??= {}).chosen_choices ??= {}) as Record<string, string>;
         const alreadyChosen = Boolean(chosenMap[actId]) || completedBefore.includes(actId);
@@ -1742,11 +1815,6 @@ export async function executeMcpTool(
         let choiceNextActId: string | undefined;
         let rewardsGranted: { silver: number; exp: number; reputation: number; message?: string } | undefined;
         if (selectedActionValue) {
-          const order = validateStoryOrderAndChoice(act, SEEDED_QUEST_ACTS, completedBefore, undefined);
-          if (!order.allowed) {
-            const blockedBy = { ...order.blockedBy, reason: resolveNarrativeText(order.blockedBy.reason) };
-            return err(blockedBy.code, blockedBy.reason, { blockedBy, choices: actChoices });
-          }
           const silverBefore = target.silver ?? 0;
           const expBefore = target.exp ?? 0;
           const repBefore = target.reputation ?? 0;

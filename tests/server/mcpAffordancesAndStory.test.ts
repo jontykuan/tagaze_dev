@@ -194,13 +194,55 @@ describe('Ticket 30: MCP Affordances Pagination, Story Choice Context & Suggeste
     expect(adv.choiceRequired).toBe(true);
   });
 
-  it('does NOT leak nodes or choices when an act is blocked by PREREQUISITE_ACT_INCOMPLETE', async () => {
+  it('does NOT leak nodes or choices when an act is blocked by PREREQUISITE_ACT_INCOMPLETE (including with actionValue/choiceIndex)', async () => {
     const { deps, museCaller } = await setupMuse('防劇透測試者');
-    const res = await executeMcpTool('game_advance_story', { actId: 'act_10030_02' }, museCaller, deps);
-    expect(res.isError).toBe(true);
-    const parsed = parseResult(res);
-    expect(parsed.error).toBe('PREREQUISITE_ACT_INCOMPLETE');
-    expect(parsed.nodes).toBeUndefined();
-    expect(parsed.choices).toBeUndefined();
+    for (const args of [
+      { actId: 'act_10030_02' },
+      { actId: 'act_10030_02', actionValue: 'invalid_probe' },
+      { actId: 'act_10030_02', actionValue: 'stir_answer_call' },
+      { actId: 'act_10030_02', choiceIndex: 0 }
+    ]) {
+      const res = await executeMcpTool('game_advance_story', args, museCaller, deps);
+      expect(res.isError).toBe(true);
+      const parsed = parseResult(res);
+      expect(parsed.error).toBe('PREREQUISITE_ACT_INCOMPLETE');
+      expect(parsed.nodes).toBeUndefined();
+      expect(parsed.choices).toBeUndefined();
+    }
+  });
+
+  it('hides Act 2-2 puzzle post until Chapter 1 faction choice is completed', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('拼圖門檻測試者');
+    const beforeAnn = parseResult(await executeMcpTool('game_read_board', { boardId: 'announcements' }, museCaller, deps));
+    expect((beforeAnn.posts ?? []).some((p: any) => p.id === 'post_puzzle_2_2')).toBe(false);
+    const beforeStory = parseResult(await executeMcpTool('game_read_board', { boardId: 'main_story' }, museCaller, deps));
+    expect((beforeStory.posts ?? []).some((p: any) => p.id === 'post_puzzle_2_2')).toBe(false);
+
+    await store.markActCompleted(charId, 'act_10030_03a');
+    const afterStory = parseResult(await executeMcpTool('game_read_board', { boardId: 'main_story' }, museCaller, deps));
+    expect((afterStory.posts ?? []).some((p: any) => p.id === 'post_puzzle_2_2')).toBe(true);
+  });
+
+  it('exposes regionalTowns in affordances and wires game_interact_npc with region lock + shopCatalog', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('區域NPC測試者');
+    const aff = parseResult(await executeMcpTool('game_get_affordances', {}, museCaller, deps));
+    expect(Array.isArray(aff.regionalTowns)).toBe(true);
+    const allRegionalNpcs = aff.regionalTowns.flatMap((t: any) => t.npcs ?? []);
+    expect(allRegionalNpcs).toHaveLength(22);
+    expect(allRegionalNpcs.every((n: any) => /^NP51\d{2}0$/.test(n.npcId))).toBe(true);
+
+    const lockedRes = await executeMcpTool('game_interact_npc', { npcId: 'NP51040' }, museCaller, deps);
+    expect(lockedRes.isError).toBe(true);
+    expect(parseResult(lockedRes).error).toBe('REGION_LOCKED');
+
+    await store.markActCompleted(charId, 'act_10010_06');
+    const unlockedRes = await executeMcpTool('game_interact_npc', { npcId: 'NP51040' }, museCaller, deps);
+    expect(unlockedRes.isError).toBeFalsy();
+    const unlocked = parseResult(unlockedRes);
+    expect(unlocked.npc?.id).toBe('NP51040');
+    expect(unlocked.npc?.townId).toBe('TW01003');
+    expect(unlocked.npc?.hasFunction).toBe(true);
+    expect(Array.isArray(unlocked.shopCatalog)).toBe(true);
+    expect(unlocked.shopCatalog.length).toBeGreaterThan(0);
   });
 });

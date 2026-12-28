@@ -65,7 +65,7 @@ action_value = "stir_report_totoro"
 [[scenes]]
 scene_id = "act_10030_03a"
 title = "第一章 尾聲（三A）：斯提爾的召喚"
-summary = "你選擇響應斯提爾故國的召喚，獲得了斯提爾秘鑰，解鎖冒險者論壇中的隱藏板塊[斯提爾]。"
+summary = "你選擇響應匿名密信的召喚，取得了地下論壇暗號，解鎖冒險者論壇中的隱藏板塊[斯提爾]。"
 
 [[scenes.lines]]
 speaker = "劇情旁白"

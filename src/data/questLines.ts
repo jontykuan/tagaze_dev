@@ -29,7 +29,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     category: 'MAIN',
     summary: '前往南方希歐司綠洲前哨，調查水文水位偏移與魔物異動。',
     actIds: ['act_10010_01', 'act_10010_02', 'act_10010_03', 'act_10010_04', 'act_10010_05', 'act_10010_06'],
-    unlockConditionText: '完成序章教學',
+    unlockConditionText: '完成序章酒館殘席（act_10000_06）',
     completionRewardText: '銀幣 +1,200、經驗值 +500 EXP'
   },
   {
@@ -38,7 +38,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     category: 'MAIN',
     summary: '深入北方森林與森之城寨，尋求古老盟友的魔能印記與林地指引。',
     actIds: ['act_10020_01', 'act_10020_02', 'act_10020_03', 'act_10020_04', 'act_10020_05', 'act_10020_06', 'act_10020_07'],
-    unlockConditionText: '完成序章教學',
+    unlockConditionText: '完成第一章綠洲據點推進（act_10010_06）',
     completionRewardText: '銀幣 +1,500、經驗值 +600 EXP'
   },
   {

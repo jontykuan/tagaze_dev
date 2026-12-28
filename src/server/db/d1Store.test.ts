@@ -464,6 +464,11 @@ describe('D1Store', () => {
     const voted = { ...(created as any), pushCount: 3 } as never;
     await store.savePost(voted);
     expect((await store.getPostById('post_test_1'))?.pushCount).toBe(3);
+
+    // 存量 DB 補齊：即使 post_guide_1 已存在，刪除 post_puzzle_2_2 後再次讀取應自動補回至 main_story
+    await (store as any).db.prepare(`DELETE FROM "ForumPost" WHERE "id" = 'post_puzzle_2_2'`).run();
+    const storyAfterBackfill = await store.getPostsByBoard('main_story');
+    expect(storyAfterBackfill.some((p) => p.id === 'post_puzzle_2_2')).toBe(true);
   });
 
   it('mail: sendMail newest-first, updateMail marks claimed', async () => {

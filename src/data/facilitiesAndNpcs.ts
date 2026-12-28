@@ -1,3 +1,4 @@
+import { REGIONAL_TOWN_NPC_ROSTER, type TownNpcSeed } from './townNpcRoster';
 export { REGIONAL_TOWN_NPC_ROSTER, type TownNpcSeed, type TownOperationTier } from './townNpcRoster';
 
 /**
@@ -503,7 +504,47 @@ export function resolveCanonicalNpcId(idOrNumeric: string | number, variantIndex
       if (nested) return nested.id;
     }
   }
+  const regional = REGIONAL_TOWN_NPC_ROSTER.find(n => n.name === clean || n.id === clean || String(n.numericId) === clean);
+  if (regional) return regional.id;
   return clean;
+}
+
+export function findRegionalTownNpc(idOrKey: string | number): TownNpcSeed | undefined {
+  const canonical = resolveCanonicalNpcId(idOrKey);
+  return REGIONAL_TOWN_NPC_ROSTER.find(
+    (n) =>
+      n.id === canonical ||
+      n.id === idOrKey ||
+      String(n.numericId) === String(idOrKey) ||
+      n.name === idOrKey ||
+      (n.title && `${n.title}‧${n.name}` === idOrKey)
+  );
+}
+
+function toMasterNpcFromRegional(seed: TownNpcSeed): MasterNpc {
+  return {
+    id: seed.id,
+    canonicalId: seed.id,
+    numericId: seed.numericId,
+    variantIndex: 0,
+    name: seed.title ? `${seed.title}‧${seed.name}` : seed.name,
+    role: seed.roleSummary,
+    facilityId: seed.townId,
+    defaultDialogue: seed.defaultDialogue,
+    dialogues: seed.dialogues,
+    ...(seed.hasFunction && seed.functionWindow
+      ? {
+          services: [
+            {
+              id: `regional_svc_${seed.id.toLowerCase()}`,
+              label: seed.functionWindow,
+              actionType: seed.serviceActionType ?? 'custom_action',
+              requiredAct: seed.requiredAct
+            }
+          ]
+        }
+      : {})
+  };
 }
 
 /**
@@ -531,5 +572,7 @@ export function findMasterNpc(idOrKey: string | number): MasterNpc | MasterNpcEn
       if (nested) return nested;
     }
   }
+  const regional = findRegionalTownNpc(idOrKey);
+  if (regional) return toMasterNpcFromRegional(regional);
   return undefined;
 }

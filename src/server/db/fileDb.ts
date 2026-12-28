@@ -130,6 +130,9 @@ export class FileDatabase {
       if (fs.existsSync(this.filePath)) {
         const raw = fs.readFileSync(this.filePath, 'utf8');
         this.data = JSON.parse(raw);
+        if (this.ensureSharedSeedPosts()) {
+          this.save();
+        }
       } else {
         this.seedInitialData();
         this.save();
@@ -137,6 +140,27 @@ export class FileDatabase {
     } catch {
       this.seedInitialData();
     }
+  }
+
+  /** 存量 store.json 載入時補齊缺少的共用種子貼文並修正舊版板塊位置 */
+  private ensureSharedSeedPosts(): boolean {
+    if (!this.data.posts) this.data.posts = {};
+    let changed = false;
+    for (let i = 0; i < SHARED_FORUM_SEED_POSTS.length; i++) {
+      const sp = SHARED_FORUM_SEED_POSTS[i];
+      const existing = this.data.posts[sp.id];
+      if (!existing) {
+        this.data.posts[sp.id] = {
+          ...sp,
+          createdAt: new Date(Date.now() - i * 3600000).toISOString()
+        };
+        changed = true;
+      } else if (sp.id === 'post_puzzle_2_2' && existing.boardId === 'announcements') {
+        existing.boardId = sp.boardId;
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   public save() {

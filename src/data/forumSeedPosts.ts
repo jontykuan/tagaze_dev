@@ -17,6 +17,8 @@ export interface SharedForumSeedPost {
   booCount: number;
   reputationRequired: number;
   isLocked: boolean;
+  /** 若設定，讀者在完成其中任一章節前完全不可見（防止未選邊開局劇透） */
+  requiredAnyCompletedActIds?: string[];
 }
 
 export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
@@ -36,7 +38,7 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
   },
   {
     id: 'post_puzzle_2_2',
-    boardId: 'announcements',
+    boardId: 'main_story',
     authorId: 'char_guild_clerk',
     authorName: '公會書記官',
     title: '[見聞拼圖] 支援藥水配方異狀與暗渠失竊手法通報',
@@ -46,6 +48,27 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
     pushCount: 6,
     booCount: 0,
     reputationRequired: 0,
-    isLocked: false
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_10030_03a', 'act_10030_03b']
   }
 ];
+
+const SEED_POST_GATE_MAP = new Map<string, string[]>(
+  SHARED_FORUM_SEED_POSTS
+    .filter((p) => Array.isArray(p.requiredAnyCompletedActIds) && p.requiredAnyCompletedActIds.length > 0)
+    .map((p) => [p.id, p.requiredAnyCompletedActIds!])
+);
+
+/**
+ * 檢查讀者是否達標可檢視特定種子貼文（防未選邊開局劇透）
+ */
+export function canViewSeededPost(
+  postId: string,
+  completedActs: readonly string[],
+  isOwner = false
+): boolean {
+  if (isOwner) return true;
+  const reqAny = SEED_POST_GATE_MAP.get(postId);
+  if (!reqAny || reqAny.length === 0) return true;
+  return reqAny.some((actId) => completedActs.includes(actId));
+}

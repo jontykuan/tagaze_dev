@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { fileDb, StoredPost, StoredReply } from '../db/fileDb';
+import { canViewSeededPost } from '../../data/forumSeedPosts';
 
 export const BOARDS = [
   {
@@ -90,16 +91,24 @@ export const forumRoutes: FastifyPluginAsync = async (server) => {
       }
     }
 
-    const posts = fileDb.getPostsByBoard(boardId, subBoardId);
+    const viewerChar = characterId ? fileDb.getCharacterById(characterId) : undefined;
+    const viewerCompletedActs: string[] = Array.isArray((viewerChar as any)?.completedActs) ? (viewerChar as any).completedActs : [];
+    const posts = fileDb
+      .getPostsByBoard(boardId, subBoardId)
+      .filter((p) => canViewSeededPost(p.id, viewerCompletedActs, false));
     return { posts };
   });
 
   // 3. GET /api/forum/posts/:postId
-  server.get<{ Params: { postId: string } }>('/api/forum/posts/:postId', async (request, reply) => {
+  server.get<{ Params: { postId: string }; Querystring: { characterId?: string } }>('/api/forum/posts/:postId', async (request, reply) => {
     const { postId } = request.params;
+    const { characterId } = request.query;
     const post = fileDb.getPostById(postId);
 
-    if (!post) {
+    const viewerChar = characterId ? fileDb.getCharacterById(characterId) : undefined;
+    const viewerCompletedActs: string[] = Array.isArray((viewerChar as any)?.completedActs) ? (viewerChar as any).completedActs : [];
+
+    if (!post || !canViewSeededPost(post.id, viewerCompletedActs, false)) {
       reply.status(404);
       return { error: 'Not Found', message: '文章不存在。' };
     }

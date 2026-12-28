@@ -69,6 +69,7 @@ export function createTestStore(): D1Store {
 
 export const TEST_BOARDS: McpExecutorDeps['boards'] = [
   { id: 'announcements', name: '官方公告', isUnderground: false },
+  { id: 'main_story', name: '任務劇情', isUnderground: false },
   { id: 'owners_chat', name: '主人們的聊天版', isUnderground: false },
   { id: 'stir_underground', name: '斯提爾', isUnderground: true }
 ];
