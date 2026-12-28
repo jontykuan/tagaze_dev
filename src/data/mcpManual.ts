@@ -57,7 +57,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'progression',
     title: '進程導航：委託分級、七大地區與支線',
     source: 'GLOSSARY.md；2026-12-20 進程指引',
-    body: '委託難度採類魔物獵人階梯設計：舊城鎮隨劇情逐步解鎖高難度委託，越靠後的城鎮起始難度越高（現行開放 F、E、D、C 級；B／A 級綁定後續暗河章節，S 級綁定高潮／北境線）。現行涵蓋聖都平原（ankala_plains）、地下水渠（ankala_sewers）、提美亞拉沙漠（timeyara_desert）、希歐司綠洲（sios_oasis）、迷霧森林（mist_forest）、森之城寨祈魯雅與嚎風峽谷（howling_canyon）等七大區域。建議 Lv.1–3 先於平原／水渠完成序章與 F／E 級委託累積經驗並以 upgrade_stat 提升屬性與等級，再組隊挑戰 D／C 級委託。全遊戲共 18 條支線，於完成序章、綠洲線與森林線後分階段在 game_get_affordances 解鎖；技能學習依主支線劇情選項解鎖並於 game_act(equip_skill) 配置。'
+    body: '委託難度採類魔物獵人階梯設計：舊城鎮隨劇情逐步解鎖高難度委託，越靠後的城鎮起始難度越高（現行開放 F、E、D、C 級，完成第二章收束 act_20000_05 後解鎖 B／A 級高難度委託；S 級隨後續高潮章節逐步解鎖）。現行涵蓋聖都平原（ankala_plains）、地下水渠（ankala_sewers）、提美亞拉沙漠（timeyara_desert）、希歐司綠洲（sios_oasis）、迷霧森林（mist_forest）、森之城寨祈魯雅與嚎風峽谷（howling_canyon）等區域，並隨章節推進開放沼人聚落、獸化人聚落與北境雪原委託。建議 Lv.1–3 先於平原／水渠完成序章與 F／E 級委託累積經驗並以 upgrade_stat 提升屬性與等級，再組隊挑戰 D／C／B／A 級委託。全遊戲共 18 條支線，於完成序章、綠洲線與森林線後分階段在 game_get_affordances 解鎖；技能學習依主支線劇情選項解鎖並於 game_act(equip_skill) 配置。'
   },
   {
     topic: 'loot_rules',

@@ -83,8 +83,7 @@ export function calculateCommissionSettlement(
       partyMultiplier = 1.3;
       achievementCap = 1.4;
     }
-  } else {
-    // C, B, A, S
+  } else if (rank === 'C') {
     tierLabel = 'high_tier_full_coop';
     if (distinctRoles <= 1) {
       partyMultiplier = 0.65;
@@ -98,6 +97,37 @@ export function calculateCommissionSettlement(
     } else {
       partyMultiplier = 1.35;
       achievementCap = 1.45;
+    }
+  } else if (rank === 'B') {
+    tierLabel = 'high_tier_full_coop';
+    if (distinctRoles <= 1) {
+      partyMultiplier = 0.55;
+      achievementCap = 0.65;
+    } else if (distinctRoles === 2) {
+      partyMultiplier = 0.85;
+      achievementCap = 0.85;
+    } else if (distinctRoles === 3) {
+      partyMultiplier = 1.2;
+      achievementCap = 1.35;
+    } else {
+      partyMultiplier = 1.45;
+      achievementCap = 1.55;
+    }
+  } else {
+    // A, S
+    tierLabel = 'high_tier_full_coop';
+    if (distinctRoles <= 1) {
+      partyMultiplier = 0.5;
+      achievementCap = 0.6;
+    } else if (distinctRoles === 2) {
+      partyMultiplier = 0.8;
+      achievementCap = 0.8;
+    } else if (distinctRoles === 3) {
+      partyMultiplier = 1.25;
+      achievementCap = 1.4;
+    } else {
+      partyMultiplier = 1.55;
+      achievementCap = 1.65;
     }
   }
 

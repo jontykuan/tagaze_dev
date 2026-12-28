@@ -42,6 +42,8 @@ export interface MasterCommission {
   maxLevel?: number;
   difficultyLevel?: number;
   isOneTimeStory?: boolean;
+  /** 若設定，須先完成此章節始可於 affordances 檢視與派遣（魔物獵人式階梯解鎖） */
+  requiredAct?: string;
   levelRequirement?: number;
   phases?: CommissionPhaseDef[];
   lootTable?: Array<{ itemId: string; minQty: number; maxQty: number; weight: number }>;
@@ -1480,6 +1482,142 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       requiredNpcIds: ['NP05014', 'NP05010'],
       lockedPositionsQuota: { vanguard: 1, rearguard: 1 }
     }
+  },
+
+  // =============================================================
+  // 7. STAGE 2 HIGH-TIER COMMISSIONS (Rank B & A — 魔物獵人式階梯解鎖)
+  // =============================================================
+  {
+    id: 'CM40501',
+    types: ['subjugation', 'exploration'],
+    allowRandomIncidents: true,
+    title: '[B 級] 暗渠深處秘錄奪回',
+    regionId: 'ankala_sewers',
+    rank: 'B',
+    requiredAct: 'act_20000_05',
+    recommendedMembers: 4,
+    minMembers: 3,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1 },
+    rewardSilver: 2600,
+    rewardReputation: 12,
+    rewardExp: 1400,
+    description: '第二章收束後安迦羅解鎖之高階暗渠委託：深入暗渠深處清剿盤踞魔物並奪回散落之驗藥紀錄。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_darkness'] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_poison_bat_1', 'token_goblin_1', 'token_rat_1'], blankTokens: [{ revealedKind: 'monster', count: 2 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_iron_ore'] } }
+    ],
+    lootTable: [{ itemId: 'MT11002', minQty: 2, maxQty: 4, weight: 100 }]
+  },
+  {
+    id: 'CM40502',
+    types: ['exploration', 'subjugation'],
+    allowRandomIncidents: true,
+    title: '[B 級] 沙漠遺跡外圍探索與人偶警戒',
+    regionId: 'timeyara_desert',
+    rank: 'B',
+    requiredAct: 'act_20000_05',
+    recommendedMembers: 4,
+    minMembers: 3,
+    requiredRoles: { vanguard: 1, guerrilla: 1, rearguard: 1 },
+    rewardSilver: 2800,
+    rewardReputation: 14,
+    rewardExp: 1550,
+    description: '提美亞拉沙漠進階委託：偵查沙漠深處遺跡外圍並應對古代自動人偶與沙蠍群。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_heat'] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_sand_scorpion_1', 'token_sand_scorpion_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'environment', count: 1 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_sand_crystal'] } }
+    ],
+    lootTable: [{ itemId: 'MT21012', minQty: 2, maxQty: 3, weight: 100 }]
+  },
+  {
+    id: 'CM40503',
+    types: ['subjugation', 'rescue'],
+    allowRandomIncidents: true,
+    title: '[B 級] 沼人暗河入口水位異常清剿',
+    regionId: 'swamp_settlement',
+    rank: 'B',
+    requiredAct: 'act_20000_05',
+    recommendedMembers: 4,
+    minMembers: 3,
+    requiredRoles: { vanguard: 1, aider: 1, rearguard: 1 },
+    rewardSilver: 3000,
+    rewardReputation: 15,
+    rewardExp: 1650,
+    description: '沼人聚落高階層起始委託：處理暗河入口水位異常並清剿隨濁水上湧之原始種魔物。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_darkness'] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_poison_bat_1', 'token_snake_1', 'token_goblin_1'], blankTokens: [{ revealedKind: 'monster', count: 2 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_dawnstar_tears'] } }
+    ],
+    lootTable: [{ itemId: 'MT21004', minQty: 2, maxQty: 4, weight: 100 }]
+  },
+  {
+    id: 'CM40504',
+    types: ['subjugation', 'transport'],
+    allowRandomIncidents: true,
+    title: '[B 級] 獸化人聚落外圍降靈壓制實證',
+    regionId: 'beastkin_settlement',
+    rank: 'B',
+    requiredAct: 'act_20000_05',
+    recommendedMembers: 4,
+    minMembers: 3,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1 },
+    rewardSilver: 3100,
+    rewardReputation: 15,
+    rewardExp: 1700,
+    description: '獸化人聚落高階層起始委託：護送商隊並協助壓制受汙染影響而狂暴化之外圍魔物。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { blankTokens: [{ revealedKind: 'monster', count: 1 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_goblin_1', 'token_sand_scorpion_1', 'token_snake_1'] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_wood'] } }
+    ],
+    lootTable: [{ itemId: 'MT11002', minQty: 3, maxQty: 5, weight: 100 }]
+  },
+  {
+    id: 'CM40601',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
+    title: '[A 級] 地下暗河深處突變種討伐',
+    regionId: 'swamp_settlement',
+    rank: 'A',
+    requiredAct: 'act_20000_05',
+    recommendedMembers: 4,
+    minMembers: 4,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1, rearguard: 1 },
+    rewardSilver: 4500,
+    rewardReputation: 22,
+    rewardExp: 2400,
+    description: '高難度 A 級四人滿編委託：深入地下暗河最深處，討伐受裂縫汙染異變之突變種魔物群。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_darkness'], blankTokens: [{ revealedKind: 'monster', count: 1 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_sand_scorpion_1', 'token_poison_bat_1', 'token_goblin_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'monster', count: 2 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_sand_crystal'] } }
+    ],
+    lootTable: [{ itemId: 'MT21004', minQty: 3, maxQty: 6, weight: 100 }]
+  },
+  {
+    id: 'CM40602',
+    types: ['subjugation', 'exploration'],
+    allowRandomIncidents: true,
+    title: '[A 級] 北境雪原裂縫汙染魔物掃蕩',
+    regionId: 'northern_highlands',
+    rank: 'A',
+    requiredAct: 'act_20000_05',
+    recommendedMembers: 4,
+    minMembers: 4,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1, rearguard: 1 },
+    rewardSilver: 4800,
+    rewardReputation: 24,
+    rewardExp: 2600,
+    description: '北境城鎮高難度 A 級委託：於裂縫吹襲雪原之際，全崗位協同清剿狂暴汙染魔物並回收觀測樣本。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_heat'], blankTokens: [{ revealedKind: 'environment', count: 1 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_sand_scorpion_1', 'token_goblin_1', 'token_poison_bat_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'monster', count: 2 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_iron_ore'] } }
+    ],
+    lootTable: [{ itemId: 'MT21012', minQty: 3, maxQty: 5, weight: 100 }]
   }
 ];
 

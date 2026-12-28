@@ -773,6 +773,7 @@ export async function executeMcpTool(
         const PRIORITY_COMM_IDS = new Set(['CM40201', 'CM40006', 'CM40004', 'CM40101', 'CM40007', 'CM40217', 'CM40102']);
         const filteredCommissions = SEEDED_COMMISSIONS.filter((c) => {
           if (c.isOneTimeStory && completedMissionIdsForAff.includes(c.id)) return false;
+          if (c.requiredAct && !completedActsForAff.includes(c.requiredAct)) return false;
           if (commRegion && c.regionId !== commRegion) return false;
           if (commRank && (c.rank ?? 'E') !== commRank) return false;
           return true;
@@ -2092,6 +2093,15 @@ export async function executeMcpTool(
             'DESTINATION_MISMATCH',
             `隊伍目標委託為 ${expectedCommId}，與欲派遣的 ${commissionId} 不符；請先以 game_invite_party 更新目標委託或重建隊伍，並由全員重新 game_ready。`
           );
+        }
+        if (commission.requiredAct) {
+          const leaderCompletedActs = await store.getCompletedActs(party.leaderId);
+          if (!leaderCompletedActs.includes(commission.requiredAct)) {
+            return err(
+              'COMMISSION_LOCKED',
+              `委託「${commission.title}」（${commission.rank ?? 'B'} 級）須先完成章節 ${commission.requiredAct} 始可派遣。`
+            );
+          }
         }
         if (commission.isOneTimeStory) {
           const leaderChar = await store.getCharacterById(party.leaderId);

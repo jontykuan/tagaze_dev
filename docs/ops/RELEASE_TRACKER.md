@@ -19,7 +19,7 @@
 | 2-1 | `act_20000` 章節定義 | `[DONE]` | 無 | 已定義 `act_20000_01`..`05`、`QL20000` 與 `CHAPTER_PREREQ_ANY` 雙線前置守衛，消除 14 名高階 NPC 永鎖問題 |
 | 2-2 | 幕 2-1 至 2-5 實裝 | `[DONE]` | 2-4 大公主試煉嚴守幕表骨架未超寫 | 已實裝 5 幕雙線對照劇情、13 項關鍵選擇旗標與收束獎勵、接線 `storyImpact` 與 `post_story_discuss_ch2_end` |
 | 2-3 | 城鎮 NPC 功能窗口接線 | `[DONE]` | 無 | 5 座區域據點可 `visit_facility`、11 名功能 NPC 全數可執行（零 `NOT_IMPLEMENTED`）、`callable` 一致、`telemetry` 計入全部 22 名、`buy_item`/`craft_item` 支援區域據點 |
-| 2-4 | B/A 委託 | `[TODO]` | 無 | 依魔物獵人階梯難度與劇情解鎖實作 |
+| 2-4 | B/A 委託 | `[DONE]` | 無 | 新增 4 項 B 級（`CM40501`..`40504`）與 2 項 A 級（`CM40601`..`40602`）委託、`requiredAct` 階梯解鎖、`COMMISSION_LOCKED` 派遣門檻與 B/A 專屬結算梯度 |
 | 2-5 | 延續文案清零 | `[DONE]` | 無 | Q10102 酗酒定性、Q10105 沙漠中心座標、斯提爾秘鑰殘留訊息全數清零且主檔與 toml/json 鏡像同步 |
 | 3-1 | 幕 3-1 至 3-4（綠洲、森林、獸化人） | `[TODO]` | 無 | 依階段二完成後推進 |
 | 3-2 | 幕 3-5 至 3-8（地下宮殿與暗河） | `[TODO]` | 圖紙分批超出幕表須問 K | 依 3-1 完成後推進 |
@@ -54,4 +54,4 @@
 
 ## 進度日誌
 
-- `2026-12-28`（定時排程 Iteration 1）：完成 `2-3`（同步結案 `1-6` 與 cover25 相關中風險）：新增 `REGIONAL_TOWNS`（`TW01003`..`TW01010`）、接通 5 座區域據點 `game_visit_facility` 與 11 名功能 NPC 服務窗口、`game_act` 支援區域商舖與工藝據點、修正 `services.callable` 矛盾與未解鎖 metadata 洩漏、`game_get_world_telemetry` 計入 22 名區域 NPC。下一輪排程進入 `2-4`（B/A 級委託）。
+- `2026-12-28`（定時排程 Iteration 2）：完成 `2-4`（階段二全部 5 項 `[DONE]`）：新增 B 級 `CM40501`–`CM40504` 與 A 級 `CM40601`–`CM40602`（綁定 `requiredAct: 'act_20000_05'`）、擴充 `commissionSettlement.ts` B/A 多崗位協作梯度、`game_get_affordances` 隱藏未解鎖 B/A 委託且 `game_dispatch_mission` 強制驗 `COMMISSION_LOCKED`。下一輪排程進入 `4-2`（剩餘 `test:unit` 清零收尾）。
