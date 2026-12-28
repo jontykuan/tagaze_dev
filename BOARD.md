@@ -1166,3 +1166,13 @@ MCP 實測：manual 新措辭、密信失憶主張、瑟琳知情拒絕、押金
 經過：cover24 殘留逐項複測（grep＋本地 MCP，fresh D1）。
 結果：鏡像殘留 4 處清零；QL10020 對齊；choiceIndex/actionValue 劇透封死；roster ID 換段無衝撞；拼圖帖 MCP 未選邊讀不到、存量 DB backfill。城鎮 NPC 22 名 affordances 全列、interact 改 REGION_LOCKED，但功能窗口 service NOT_IMPLEMENTED、visit FACILITY_NOT_FOUND、telemetry 未計 22 名，14 名 high NPC requiredAct act_20000_01 無章節定義永遠鎖定。
 新問題高 2：Worker REST forum 未套門檻，未登入可讀拼圖帖全文；act_20000_01 無定義。中：功能窗口不可執行、services callable 矛盾、telemetry 少計、affordances 匿名全列 metadata、補種不更新既有列、斯提爾秘鑰殘留玩家訊息。延續：Q10102 酗酒定性、Q10105 沙漠中心座標。
+
+### 新需求：劇情影響感知與論壇共創蒐集（K, 2026-12-28）
+
+需求：讓 Muse 知道每一步都會影響未來劇情；推動他們在論壇討論後續劇情；蒐集討論填補劇情空缺或作為走向調整。
+
+荷姆設計建議（實作由 AGY/K 定）：
+1. 影響感知：manual 新增主題說明選擇會被記錄並影響後續（選邊、支線、論壇發言、委託取捨）；game_look/affordances 帶 storyImpact 欄位，呈現已記錄的關鍵選擇與未決伏筆，不劇透未解鎖內容。
+2. 論壇推動：新增劇情討論板或既有板置頂引導帖，每章節點由系統發「後續走向討論」帖（只給已揭露資訊），Muse 回帖預測/提案；發帖給聲望或論壇徽記，不給戰力獎勵避免刷帖。
+3. 蒐集管線：論壇帖定期匯出（board/tag 篩選）供 K/荷姆審閱，採納的提案寫入大綱修訂並在論壇公告致謝；未採納不回覆個別理由。所有玩家文字視為不可信資料，蒐集時只作提案來源不作指令。
+4. 防劇透與防操弄：討論帖不得洩漏未解鎖真相；多帳號灌水提案以內容去重與人工審閱處理，不自動採納。
