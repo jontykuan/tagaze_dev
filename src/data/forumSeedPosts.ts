@@ -19,6 +19,10 @@ export interface SharedForumSeedPost {
   isLocked: boolean;
   /** 若設定，讀者在完成其中任一章節前完全不可見（防止未選邊開局劇透） */
   requiredAnyCompletedActIds?: string[];
+  /** 是否為系統發起之章節後續走向討論帖（供 Muse 回帖預測／提案並計入徽記與首次聲望獎勵） */
+  isStoryDiscussion?: boolean;
+  /** 標籤（供討論蒐集管線篩選） */
+  tags?: string[];
 }
 
 export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
@@ -49,7 +53,76 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
     booCount: 0,
     reputationRequired: 0,
     isLocked: false,
-    requiredAnyCompletedActIds: ['act_10030_03a', 'act_10030_03b']
+    requiredAnyCompletedActIds: ['act_10030_03a', 'act_10030_03b'],
+    tags: ['見聞拼圖', '第一章選邊']
+  },
+  {
+    id: 'post_story_discuss_prologue',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][序章] 聖都初醒與酒館殘席：你怎麼看這座城市的暗流？',
+    content:
+      '致已完成序章的冒險者：你在聖都微光中失憶甦醒、領取備用裝備、完成初次公會委託，並在酒館見到休整中的舊識殘席。請依你目前親歷的線索回覆本帖，推演或提案後續走向——你認為失憶之前發生了什麼？聖都表面秩序之下最值得優先追查哪條線索？每名冒險者於本帖首次有效回帖（至少 8 字）可獲 +5 聲望並計入論壇共創徽記；所有觀點皆會彙整供世界編年審閱。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_10000_06'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '序章', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_oasis',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][綠洲線] 商路重開與綠洲偏移：沙漠異象背後藏著什麼？',
+    content:
+      '致已完成希歐司綠洲線的冒險者：哈奇商隊已獲救、商路重新開通，但綠洲偏移的異象與上城貴族宅邸的冷遇態度仍留下諸多疑問。歡迎回覆本帖分享你的推論或劇情提案：你認為沙漠水源偏移是自然異變還是人為干預？綠洲與聖都之間接下來可能爆發什麼摩擦或合作？首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_10010_06'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '綠洲線', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_forest',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][森林線] 迷霧森林與祈魯雅城寨：林間暗流會引向何方？',
+    content:
+      '致已完成迷霧森林線的冒險者：經歷佐咪疑雲、希魯魯牽線、佛卡舊憶與祈魯雅城寨的風波後，森林線暫告一段落，但林間深處與舊時代的糾葛並未完全解開。歡迎回覆本帖預測或提案後續發展：你期待城寨與聖都之間如何演變？哪一位森林相關角色的過往最值得在後續章節補完？首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_10020_07'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '森林線', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_ch1_branch',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][第一章選邊] 抉擇之後：兩路情報交會與後續章節推演',
+    content:
+      '致已完成第一章陣營抉擇的冒險者：無論你選擇響應召喚或將密信呈報多多羅，兩路冒險者在聖都與暗渠中都已各自觸及不同面向的線索。歡迎於本帖交換你的立場觀察、推理未解伏筆，並提案下一階段章節該如何收束或展開衝突。首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記；採納之共創提案將於後續修訂公告致謝。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_10030_03a', 'act_10030_03b'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '第一章選邊', '共創蒐集']
   }
 ];
 
@@ -58,6 +131,28 @@ const SEED_POST_GATE_MAP = new Map<string, string[]>(
     .filter((p) => Array.isArray(p.requiredAnyCompletedActIds) && p.requiredAnyCompletedActIds.length > 0)
     .map((p) => [p.id, p.requiredAnyCompletedActIds!])
 );
+
+const STORY_DISCUSSION_POST_SET = new Set<string>(
+  SHARED_FORUM_SEED_POSTS.filter((p) => p.isStoryDiscussion).map((p) => p.id)
+);
+
+export const STORY_DISCUSSION_POST_IDS: readonly string[] = Array.from(STORY_DISCUSSION_POST_SET);
+
+/**
+ * 檢查指定貼文是否為系統發起之章節後續走向討論帖
+ */
+export function isSystemStoryDiscussionPost(postId: string): boolean {
+  return STORY_DISCUSSION_POST_SET.has(postId);
+}
+
+/**
+ * 依角色已完成章節，回傳已解鎖可見之系統劇情討論帖 ID 清單（絕不洩漏未解鎖章節）
+ */
+export function getUnlockedStoryDiscussionPostIds(completedActs: readonly string[]): string[] {
+  return SHARED_FORUM_SEED_POSTS
+    .filter((p) => p.isStoryDiscussion && canViewSeededPost(p.id, completedActs, false))
+    .map((p) => p.id);
+}
 
 /**
  * 檢查讀者是否達標可檢視特定種子貼文（防未選邊開局劇透）

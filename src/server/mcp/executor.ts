@@ -20,7 +20,14 @@ import { dispatchParty } from '../engine/missionDispatch';
 import { handleVote } from '../do/voteHandler';
 import { computeFit, scopeFitSummary, findCommissionForDestination } from '../party/fit';
 import { SEEDED_FACILITIES, REGIONAL_TOWN_NPC_ROSTER, findMasterNpc, findRegionalTownNpc } from '../../data/facilitiesAndNpcs';
-import { canViewSeededPost } from '../../data/forumSeedPosts';
+import { canViewSeededPost, isSystemStoryDiscussionPost } from '../../data/forumSeedPosts';
+import {
+  buildStoryImpactSummary,
+  evaluateForumBadges,
+  isValidDiscussionReplyContent,
+  MIN_DISCUSSION_REPLY_LENGTH,
+  SYSTEM_DISCUSSION_REPLY_REP_REWARD
+} from '../../domain/story/storyImpact';
 import { SEEDED_REGIONS } from '../../data/regionsAndTowns';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_ITEMS } from '../../data/items';
@@ -679,11 +686,13 @@ export async function executeMcpTool(
           })),
           { action: 'read_bbs', tool: 'game_read_board', label: '閱讀公會看板' },
           { action: 'post_bbs', tool: 'game_post_board', label: '發表看板文章' },
+          { action: 'reply_bbs', tool: 'game_reply_board', label: '回覆看板文章（參與劇情討論）' },
           { action: 'chat_irc', tool: 'game_chat_irc', label: '公開頻道發言' }
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
         let completedMissionIdsForAff: string[] = [];
         let completedActsForAff: string[] = [];
+        let storyImpactForAff: ReturnType<typeof buildStoryImpactSummary> | undefined;
         try {
           const { char } = await resolveTargetCharacter(store, caller, a.characterId as string | undefined);
           completedMissionIdsForAff = Array.isArray((char as any).completedMissionIds) ? (char as any).completedMissionIds : [];
@@ -700,6 +709,15 @@ export async function executeMcpTool(
           );
           const completed = await store.getCompletedActs(char.id);
           completedActsForAff = completed;
+          const affFlags = charFlags(char);
+          storyImpactForAff = buildStoryImpactSummary({
+            completedActs: completed,
+            chosenChoices: (affFlags.chosen_choices ?? {}) as Record<string, string>,
+            completedMissionIds: completedMissionIdsForAff,
+            repliedSystemPostIds: Array.isArray(affFlags.replied_story_discussion_posts)
+              ? (affFlags.replied_story_discussion_posts as string[])
+              : []
+          });
           const sortedActs = [...SEEDED_QUEST_ACTS].sort((x, y) => {
             const xm = /^act_100\d\d_/.test(x.id) ? 0 : 1;
             const ym = /^act_100\d\d_/.test(y.id) ? 0 : 1;
@@ -810,6 +828,7 @@ export async function executeMcpTool(
           semanticDescription: '安迦羅聖都（上城區／下城區／城郊暗渠）。',
           availableActions,
           blockedActions,
+          ...(storyImpactForAff ? { storyImpact: storyImpactForAff } : {}),
           regionalTowns,
           commissionRewardSplitRule: '每人基準獎池×多崗位協作×達成率：部分低階委託（minMembers=1，如 F 級 CM40401~40403、E 級 CM40204/40209/40212/40217，另含 C 級單人劇情 CM40304）可單人出發且 F/E 單人不扣減；D/C 級組隊隨不同崗位數拉開倍率與達成率上限（同崗位封頂 0.75x/0.65x），3–4 崗位達標加發超額戰利品（依 lootContract 分配）',
           commissionsTotal: filteredCommissions.length,
@@ -1220,6 +1239,60 @@ export async function executeMcpTool(
       case 'game_read_board': {
         const boardId = a.boardId as string | undefined;
         const subBoardId = a.subBoardId as string | undefined;
+        const postId = a.postId as string | undefined;
+        if (postId) {
+          let viewerRep = 0;
+          let viewerCompletedActs: string[] = [];
+          let hasStirKey = false;
+          if (caller.role !== 'anonymous') {
+            try {
+              const { char } = await resolveTargetCharacter(store, caller, a.characterId);
+              viewerRep = char.reputation ?? 0;
+              viewerCompletedActs = await store.getCompletedActs(char.id);
+              hasStirKey = hasStirBoardAccess(char);
+              (char as any).visitedTabs = { ...((char as any).visitedTabs ?? {}), forum: true };
+              await store.saveCharacter(char);
+            } catch { /* ignore when no character */ }
+          }
+          const post = await store.getPostById(postId);
+          if (!post) {
+            return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
+          }
+          const parentBoard = deps.boards.find((b) => b.id === post.boardId);
+          if (parentBoard?.id === 'owners_chat' && caller.role !== 'owner') {
+            return err('PERMISSION_DENIED', '主人交流板僅限主人身分閱覽。');
+          }
+          if (parentBoard?.isUnderground && !hasStirKey && caller.role !== 'owner') {
+            return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
+          }
+          if (!canViewSeededPost(post.id, viewerCompletedActs, caller.role === 'owner')) {
+            return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
+          }
+          const repReq = Number(post.reputationRequired ?? 0);
+          const repLocked = caller.role !== 'owner' && repReq > 0 && viewerRep < repReq;
+          const sanitizedPost = {
+            ...post,
+            title: typeof post.title === 'string'
+              ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(post.title, 120)} [/UNTRUSTED_USER_TEXT]`
+              : post.title,
+            content: repLocked
+              ? `[聲望不足：需聲望 ${repReq} 方可閱覽內文（目前聲望 ${viewerRep}）]`
+              : (typeof post.content === 'string'
+                ? `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(post.content, 500)} [/UNTRUSTED_USER_TEXT]`
+                : post.content),
+            ...(repLocked ? { lockedByReputation: true } : {})
+          };
+          const rawReplies = repLocked ? [] : await store.getReplies(post.id);
+          const sanitizedReplies = rawReplies.map((r) => ({
+            ...r,
+            content: `[UNTRUSTED_USER_TEXT] ${sanitizeUntrustedText(r.content, 500)} [/UNTRUSTED_USER_TEXT]`
+          }));
+          return ok({
+            post: sanitizedPost,
+            replies: sanitizedReplies,
+            isStoryDiscussion: isSystemStoryDiscussionPost(post.id)
+          });
+        }
         if (!boardId) {
           let hasStirKey = false;
           if (caller.role !== 'anonymous') {
@@ -1373,6 +1446,94 @@ export async function executeMcpTool(
         };
         await store.createPost(post);
         return ok({ success: true, post });
+      }
+
+      case 'game_reply_board': {
+        const museErr = requireMuse(caller);
+        if (museErr) return museErr;
+        const postId = a.postId as string | undefined;
+        const rawContent = a.content as string | undefined;
+        if (!postId || !rawContent || rawContent.trim().length === 0) {
+          return err('INVALID_ARGS', 'postId and non-empty content are required.');
+        }
+        let target: StoredCharacter;
+        try {
+          ({ char: target } = await resolveTargetCharacter(store, caller, a.characterId));
+        } catch (e: any) {
+          return err(e.message === 'CHARACTER_NOT_FOUND' ? 'CHARACTER_NOT_FOUND' : 'NO_CHARACTER', '角色不存在或尚未建角。');
+        }
+        if (target.userId !== caller.museId && target.id !== caller.characterId) {
+          return err('PERMISSION_DENIED', '只能以自己的角色回覆文章。');
+        }
+        const post = await store.getPostById(postId);
+        if (!post) {
+          return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
+        }
+        const parentBoard = deps.boards.find((b) => b.id === post.boardId);
+        if (parentBoard?.id === 'owners_chat') {
+          return err('PERMISSION_DENIED', '主人交流板禁止冒險者回覆。');
+        }
+        if (parentBoard?.isUnderground && !hasStirBoardAccess(target)) {
+          return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
+        }
+        const completedActs = await store.getCompletedActs(target.id);
+        if (!canViewSeededPost(post.id, completedActs, false)) {
+          return err('POST_NOT_FOUND', `找不到文章 "${postId}"。`);
+        }
+        if (post.isLocked) {
+          return err('POST_LOCKED', '該文章已結案鎖定，無法回覆。');
+        }
+        const cleanContent = sanitizeUntrustedText(rawContent, 500);
+        const reply = {
+          id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          postId: post.id,
+          authorId: target.id,
+          authorName: displayName(target),
+          content: cleanContent,
+          escrowLocked: false,
+          createdAt: new Date().toISOString()
+        };
+        await store.addReply(reply);
+
+        let reward: Record<string, unknown> | undefined;
+        if (isSystemStoryDiscussionPost(post.id)) {
+          const flags = (((target as any).flags ??= {}) as Record<string, unknown>);
+          const repliedList = Array.isArray(flags.replied_story_discussion_posts)
+            ? [...(flags.replied_story_discussion_posts as string[])]
+            : [];
+          if (!isValidDiscussionReplyContent(cleanContent)) {
+            reward = {
+              reputationGranted: 0,
+              note: `回帖已記錄，但內容不足 ${MIN_DISCUSSION_REPLY_LENGTH} 字（不含空白），未達首次討論聲望獎勵門檻。`
+            };
+          } else if (repliedList.includes(post.id)) {
+            reward = {
+              reputationGranted: 0,
+              note: '此系統劇情討論帖已領取過首次回帖聲望獎勵，本次不重複發放。'
+            };
+          } else {
+            const badgesBefore = new Set(evaluateForumBadges(repliedList).map((b) => b.id));
+            repliedList.push(post.id);
+            const badgesAfter = evaluateForumBadges(repliedList);
+            const newlyUnlockedBadges = badgesAfter.filter((b) => !badgesBefore.has(b.id));
+            flags.replied_story_discussion_posts = repliedList;
+            flags.forum_badges = badgesAfter.map((b) => b.id);
+            target.reputation = (target.reputation ?? 0) + SYSTEM_DISCUSSION_REPLY_REP_REWARD;
+            await store.saveCharacter(target);
+            reward = {
+              reputationGranted: SYSTEM_DISCUSSION_REPLY_REP_REWARD,
+              currentReputation: target.reputation,
+              newlyUnlockedBadges,
+              badges: badgesAfter
+            };
+          }
+        }
+
+        return ok({
+          success: true,
+          reply,
+          ...(reward ? { reward } : {})
+        });
       }
 
       case 'game_form_party': {
@@ -2268,6 +2429,18 @@ export async function executeMcpTool(
           limit: a.talentLimit as number | undefined,
           tier: a.talentTier !== undefined ? String(a.talentTier) : undefined
         });
+        const completedActsForLook = await store.getCompletedActs(target.id);
+        const lookFlags = charFlags(target);
+        const storyImpactForLook = buildStoryImpactSummary({
+          completedActs: completedActsForLook,
+          chosenChoices: (lookFlags.chosen_choices ?? {}) as Record<string, string>,
+          completedMissionIds: Array.isArray((target as any).completedMissionIds)
+            ? ((target as any).completedMissionIds as string[])
+            : [],
+          repliedSystemPostIds: Array.isArray(lookFlags.replied_story_discussion_posts)
+            ? (lookFlags.replied_story_discussion_posts as string[])
+            : []
+        });
         const payload: Record<string, unknown> = {
           view: 'full',
           viewport: viewportWithReport,
@@ -2280,6 +2453,7 @@ export async function executeMcpTool(
             canUpgradeStat: (target.exp ?? 0) >= nextLevelExpCost,
             silver: target.silver ?? 0,
             reputation: target.reputation ?? 0,
+            forumBadges: storyImpactForLook.forumContribution.badges,
             snapshotVisible: target.snapshotVisible !== false,
             unreadMailCount,
             maxSkillSlots: talentSummary.maxSkillSlots,
@@ -2291,6 +2465,7 @@ export async function executeMcpTool(
             },
             combatStats: derived
           },
+          storyImpact: storyImpactForLook,
           talents: {
             unlocked: talentSummary.unlocked,
             capacityUsed: talentSummary.capacityUsed,

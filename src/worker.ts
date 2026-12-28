@@ -23,6 +23,8 @@ import { isNicknameAvailable } from './domain/social/characterIdGenerator';
 import { SEEDED_QUEST_ACTS } from './data/storyActs';
 import { SEEDED_REGIONS } from './data/regionsAndTowns';
 import { SEEDED_FACILITIES } from './data/facilitiesAndNpcs';
+import { canViewSeededPost } from './data/forumSeedPosts';
+import { buildForumDiscussionExportReport, formatForumDiscussionExportMarkdown } from './domain/forum/discussionExport';
 import { SEEDED_COMMISSIONS } from './data/commissions';
 import { SEEDED_ITEMS, findMasterItem } from './data/items';
 import { assertItemCirculationAllowed } from './domain/item/circulationGuard';
@@ -110,6 +112,9 @@ export interface Env {
   // [PT-20] 強制 Muse token 必須先由主人認領配對才可呼叫 MCP 遊戲工具。
   // 預設開啟（僅設為 'false' 時放寬供舊本機測試腳本使用）。
   REQUIRE_MUSE_PAIRING?: string;
+  // [2026-12-28] 維運論壇討論匯出端點（GET /api/admin/forum/export）專用金鑰；
+  // 未設定時一律拒絕（fail-closed，無預設值）。
+  ADMIN_EXPORT_KEY?: string;
   // [STEP9] 密碼雜湊 pepper 與權杖 HMAC 密鑰，只讀 Worker secrets
   //（wrangler secret put AUTH_SALT／AUTH_SECRET，部署前設定）。
   // 程式碼內沒有任何寫死值、預設值或 fallback；未設定時呼叫端拋錯。
@@ -319,6 +324,8 @@ export default {
     if (gameRes) return gameRes;
     const forumRes = await routeForum(request, env, url, extraHeaders);
     if (forumRes) return forumRes;
+    const adminExportRes = await routeAdminForumExport(request, env, url, extraHeaders);
+    if (adminExportRes) return adminExportRes;
     const chatRes = await routeChat(request, env, url, extraHeaders);
     if (chatRes) return chatRes;
     const missionRes = await routeMission(request, env, url, extraHeaders);
@@ -1894,6 +1901,74 @@ function authRequiredResponse(extraHeaders: Record<string, string>): Response {
   return jsonResponse({ error: 'AUTH_REQUIRED', message: '請先登入。' }, 401, extraHeaders);
 }
 
+async function routeAdminForumExport(
+  request: Request,
+  env: Env,
+  url: URL,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  if (request.method !== 'GET' || url.pathname !== '/api/admin/forum/export') return null;
+  const expectedKey = (env.ADMIN_EXPORT_KEY ?? '').trim();
+  if (!expectedKey) {
+    return jsonResponse(
+      { error: 'EXPORT_NOT_CONFIGURED', message: '未設定 ADMIN_EXPORT_KEY，維運匯出端點已關閉。' },
+      503,
+      extraHeaders
+    );
+  }
+  const authHeader = request.headers.get('Authorization') ?? '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const providedKey = bearer || (request.headers.get('X-Admin-Key') ?? '').trim();
+  if (!providedKey || providedKey !== expectedKey) {
+    return jsonResponse({ error: 'UNAUTHORIZED', message: '管理金鑰無效。' }, 401, extraHeaders);
+  }
+
+  const boardParam = (url.searchParams.get('boardId') ?? 'main_story').trim();
+  const postIdParam = url.searchParams.get('postId')?.trim() || undefined;
+  const tagParam = url.searchParams.get('tag')?.trim() || undefined;
+  const formatParam = url.searchParams.get('format')?.trim().toLowerCase() === 'markdown' ? 'markdown' : 'json';
+
+  const store = new D1Store(env.DB);
+  let posts: StoredPost[] = [];
+  if (postIdParam) {
+    const p = await store.getPostById(postIdParam);
+    posts = p ? [p] : [];
+  } else if (boardParam === 'all') {
+    const seen = new Set<string>();
+    for (const b of BOARDS) {
+      const list = await store.getPostsByBoard(b.id);
+      for (const p of list) {
+        if (!seen.has(p.id)) {
+          seen.add(p.id);
+          posts.push(p);
+        }
+      }
+    }
+  } else {
+    posts = await store.getPostsByBoard(boardParam);
+  }
+
+  const repliesByPostId = new Map<string, StoredReply[]>();
+  for (const p of posts) {
+    repliesByPostId.set(p.id, await store.getReplies(p.id));
+  }
+
+  const report = buildForumDiscussionExportReport(posts, repliesByPostId, {
+    boardId: boardParam === 'all' ? undefined : boardParam,
+    postId: postIdParam,
+    tag: tagParam,
+    format: formatParam
+  });
+
+  if (formatParam === 'markdown') {
+    return new Response(formatForumDiscussionExportMarkdown(report), {
+      status: 200,
+      headers: { 'Content-Type': 'text/markdown; charset=utf-8', ...extraHeaders }
+    });
+  }
+  return jsonResponse(report, 200, extraHeaders);
+}
+
 async function routeForum(
   request: Request,
   env: Env,
@@ -1935,6 +2010,26 @@ async function routeForum(
     );
   }
 
+  const resolveViewerStoryAccess = async (
+    characterId?: string
+  ): Promise<{ isOwner: boolean; completedActs: string[] }> => {
+    let caller: ForumCaller = null;
+    try {
+      caller = await resolveForumCaller(request, env, store);
+    } catch {
+      caller = null;
+    }
+    if (caller?.kind === 'owner') {
+      return { isOwner: true, completedActs: [] };
+    }
+    const effectiveCharId = caller?.kind === 'muse' ? (caller.characterId ?? characterId) : characterId;
+    if (!effectiveCharId) {
+      return { isOwner: false, completedActs: [] };
+    }
+    const completedActs = await store.getCompletedActs(effectiveCharId);
+    return { isOwner: false, completedActs };
+  };
+
   // 2. GET /api/forum/boards/:boardId/posts
   if (method === 'GET' && segments.length === 5 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'boards' && segments[4] === 'posts') {
     const boardId = decodeURIComponent(segments[3]);
@@ -1946,15 +2041,29 @@ async function routeForum(
         return jsonResponse({ error: 'Not Found', message: 'Board not found' }, 404, extraHeaders);
       }
     }
-    const posts = await store.getPostsByBoard(boardId, subBoardId);
+    const access = await resolveViewerStoryAccess(characterId);
+    const posts = (await store.getPostsByBoard(boardId, subBoardId)).filter((p) =>
+      canViewSeededPost(p.id, access.completedActs, access.isOwner)
+    );
     return jsonResponse({ posts }, 200, extraHeaders);
   }
 
   // 3. GET /api/forum/posts/:postId
   if (method === 'GET' && segments.length === 4 && segments[0] === 'api' && segments[1] === 'forum' && segments[2] === 'posts') {
     const postId = decodeURIComponent(segments[3]);
+    const characterId = url.searchParams.get('characterId') || undefined;
     const post = await store.getPostById(postId);
     if (!post) {
+      return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+    }
+    if (post.boardId === 'stir_underground') {
+      const hasStirKey = await hasStirKeyFor(characterId);
+      if (!hasStirKey) {
+        return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
+      }
+    }
+    const access = await resolveViewerStoryAccess(characterId);
+    if (!canViewSeededPost(post.id, access.completedActs, access.isOwner)) {
       return jsonResponse({ error: 'Not Found', message: '文章不存在。' }, 404, extraHeaders);
     }
     const replies = await store.getReplies(postId);

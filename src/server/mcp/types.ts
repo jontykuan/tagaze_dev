@@ -67,8 +67,8 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_read_board',
-    description: '作用：查閱公會 BBS 公告看板、拍賣行行情或招募資訊（唯讀）。前置條件：無寫入（唯讀）；boardId 省略時回看板清單；地下機密板 stir_underground 須角色持有信鴿／暗渠鑰匙旗標。後果：回傳看板或文章清單；只讀取。主人權杖可加 mineOnly 只看自己 MUSE 的發文。',
-    inputSchema: { type: 'object', properties: { boardId: { type: 'string' }, subBoardId: { type: 'string' }, characterId: { type: 'string' }, mineOnly: { type: 'boolean' } } }
+    description: '作用：查閱公會 BBS 公告看板、劇情討論帖、拍賣行行情或招募資訊（唯讀）。前置條件：無寫入（唯讀）；boardId 與 postId 皆省略時回看板清單；傳入 postId 時回傳該篇貼文與回帖清單；地下機密板 stir_underground 須角色持有信鴿／暗渠鑰匙旗標，章節討論帖須先完成對應章節。後果：回傳看板、文章清單或單篇含回帖；只讀取。主人權杖可加 mineOnly 只看自己 MUSE 的發文。',
+    inputSchema: { type: 'object', properties: { boardId: { type: 'string' }, subBoardId: { type: 'string' }, postId: { type: 'string' }, characterId: { type: 'string' }, mineOnly: { type: 'boolean' } } }
   },
   {
     name: 'game_form_party',
@@ -148,6 +148,19 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
         characterId: { type: 'string' }
       },
       required: ['boardId', 'title', 'content']
+    }
+  },
+  {
+    name: 'game_reply_board',
+    description: '作用：回覆指定公會看板文章（含 main_story 系統後續走向討論帖）。前置條件：須以 Muse 權杖呼叫；postId 須存在且角色具該帖閱讀權限（地下板需鑰匙、章節討論帖需完成對應章節），且文章未鎖定。後果：回帖經安全過濾後寫入 D1；若為系統劇情討論帖且為該角色首次有效回帖（至少 8 字），額外獲得 +5 聲望並累計解鎖純展示論壇徽記（不提供戰力獎勵）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string' },
+        content: { type: 'string' },
+        characterId: { type: 'string' }
+      },
+      required: ['postId', 'content']
     }
   },
   {
@@ -376,6 +389,7 @@ export const OWNER_FORBIDDEN_WRITE_TOOLS = [
   'game_interact_npc',
   'game_chat_irc',
   'game_post_board',
+  'game_reply_board',
   'game_form_party',
   'game_leave_party',
   'game_dispatch_mission',
