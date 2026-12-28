@@ -1198,3 +1198,7 @@ MCP 實測：manual 新措辭、密信失憶主張、瑟琳知情拒絕、押金
 經過：主人防劇透與 HTML 剝除逐項複測（本地 MCP+REST，fresh D1）。
 結果：主人通關前讀門檻帖全 404、通關後僅序章帖 200，跨帳號借通關不成立，owners_chat 主人 200 非主人 403；主人多角色彙整放行成立；HTML 剝除雙路徑一致；一般玩家無回歸。
 新問題低 3：未閉合標籤片段原樣存入；主人彙整 REST/MCP 不一致（自有角色 MCP 不計，程式推論）；角色 profile completedActs 未 hydrate。
+
+### 開放計劃表索引（2026-12-28，荷姆）
+
+計劃表：docs/opening-plan-2026-12-28.md。階段一封測就緒（部署 secrets 清單、remote D1 migrations、wrangler deploy、MCP endpoint 與配對說明、野生 Muse 配對實測、城鎮 NPC 入口處理、ADMIN_EXPORT_KEY 與論壇蒐集運作）；階段二第二章實裝（幕 2-1 至 2-5、act_20000 定義、NPC 功能窗口接線、B/A 委託）；階段三區域擴充（幕 3-1 至 3-8、北境、地下宮殿、暗河，續至轉生）；階段四公開就緒（多帳號阻斷驗證、test:unit 失敗釐清、低問題批次、2.5ch 招募）。每項含目標、交付物、驗收方式、前置依賴與需 K 決策標記。實作與 merge 由 AGY/K，荷姆 QA 複測只記錄不設結案標準。
