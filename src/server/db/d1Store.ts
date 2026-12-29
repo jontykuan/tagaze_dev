@@ -1124,6 +1124,15 @@ export class D1Store {
     return this.getCompletedActs(characterId);
   }
 
+  /** GM 干預專用：移除指定已完成章節紀錄並回傳剩餘已完成清單。 */
+  public async removeCompletedAct(characterId: string, actId: string): Promise<string[]> {
+    await this.db
+      .prepare('DELETE FROM "CharacterActProgress" WHERE "characterId" = ? AND "actId" = ?')
+      .bind(characterId, actId)
+      .run();
+    return this.getCompletedActs(characterId);
+  }
+
   public async getLearnedSkills(characterId: string): Promise<string[]> {
     const res = await this.db
       .prepare('SELECT "skillId" FROM "CharacterSkill" WHERE "characterId" = ?')
@@ -1139,6 +1148,15 @@ export class D1Store {
       )
       .bind(`cs_${characterId}_${skillId}`, characterId, skillId)
       .run();
+  }
+
+  /** GM 干預專用：移除指定已習得技能紀錄並回傳剩餘清單。 */
+  public async removeLearnedSkill(characterId: string, skillId: string): Promise<string[]> {
+    await this.db
+      .prepare('DELETE FROM "CharacterSkill" WHERE "characterId" = ? AND "skillId" = ?')
+      .bind(characterId, skillId)
+      .run();
+    return this.getLearnedSkills(characterId);
   }
 
   /** 種子系統信的每角色狀態（是否已讀／已領）。 */

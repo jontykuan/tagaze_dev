@@ -25,6 +25,14 @@ import { SEEDED_REGIONS } from './data/regionsAndTowns';
 import { SEEDED_FACILITIES } from './data/facilitiesAndNpcs';
 import { canViewSeededPost } from './data/forumSeedPosts';
 import { buildForumDiscussionExportReport, formatForumDiscussionExportMarkdown } from './domain/forum/discussionExport';
+import {
+  listCharactersForGm,
+  inspectCharacterForGm,
+  patchCharacterForGm,
+  sendGmAidMail,
+  type GmCharacterPatch,
+  type GmAidMailInput
+} from './server/gm/gmAdminService';
 import { sanitizeUntrustedText } from './domain/security/textSanitizer';
 import { SEEDED_COMMISSIONS } from './data/commissions';
 import { SEEDED_ITEMS, findMasterItem } from './data/items';
@@ -128,7 +136,7 @@ export interface Env {
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-stir-token, X-Client-Version, X-Data-Version',
   'Access-Control-Expose-Headers': 'X-Data-Update-Notice'
 };
@@ -327,6 +335,8 @@ export default {
     if (forumRes) return forumRes;
     const adminExportRes = await routeAdminForumExport(request, env, url, extraHeaders);
     if (adminExportRes) return adminExportRes;
+    const gmAdminRes = await routeGmAdmin(request, env, url, extraHeaders);
+    if (gmAdminRes) return gmAdminRes;
     const chatRes = await routeChat(request, env, url, extraHeaders);
     if (chatRes) return chatRes;
     const missionRes = await routeMission(request, env, url, extraHeaders);
@@ -2013,6 +2023,101 @@ async function resolveForumAuthorStrict(
 
 function authRequiredResponse(extraHeaders: Record<string, string>): Response {
   return jsonResponse({ error: 'AUTH_REQUIRED', message: '請先登入。' }, 401, extraHeaders);
+}
+
+async function routeGmAdmin(
+  request: Request,
+  env: Env,
+  url: URL,
+  extraHeaders: Record<string, string>
+): Promise<Response | null> {
+  const path = url.pathname;
+  if (!path.startsWith('/api/admin/gm/')) return null;
+
+  const gmOwnerIds = parseEnvCsv(env.GM_OWNER_IDS);
+  if (gmOwnerIds.length === 0) {
+    return jsonResponse(
+      { error: 'GM_NOT_CONFIGURED', message: '未設定 GM_OWNER_IDS，GM 干預端點已關閉。' },
+      503,
+      extraHeaders
+    );
+  }
+
+  const authHeader = request.headers.get('Authorization') ?? '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!bearer) {
+    return jsonResponse({ error: 'UNAUTHORIZED', message: '請提供 GM 主人 Bearer Token。' }, 401, extraHeaders);
+  }
+  const verified = await verifyAuthToken(bearer, authSecret(env));
+  if (!verified) {
+    return jsonResponse({ error: 'UNAUTHORIZED', message: '憑證無效或已過期。' }, 401, extraHeaders);
+  }
+  if (!gmOwnerIds.includes(verified.userId)) {
+    return jsonResponse({ error: 'FORBIDDEN', message: '此帳號不在 GM_OWNER_IDS 白名單內。' }, 403, extraHeaders);
+  }
+
+  const store = new D1Store(env.DB);
+  const method = request.method;
+
+  // GET /api/admin/gm/characters(?q=...)
+  if (method === 'GET' && path === '/api/admin/gm/characters') {
+    const q = url.searchParams.get('q') ?? undefined;
+    const data = await listCharactersForGm(store, q);
+    return jsonResponse({ success: true, ...data }, 200, extraHeaders);
+  }
+
+  const charMatch = path.match(/^\/api\/admin\/gm\/characters\/([^/]+)$/);
+  if (charMatch) {
+    const charId = decodeURIComponent(charMatch[1]);
+    // GET /api/admin/gm/characters/:id
+    if (method === 'GET') {
+      const data = await inspectCharacterForGm(store, charId);
+      if (!data) return jsonResponse({ error: 'NOT_FOUND', message: '角色不存在。' }, 404, extraHeaders);
+      return jsonResponse({ success: true, ...data }, 200, extraHeaders);
+    }
+    // PATCH /api/admin/gm/characters/:id
+    if (method === 'PATCH') {
+      const body = (await readJsonBody(request)) as GmCharacterPatch | null;
+      if (!body || typeof body !== 'object') {
+        return jsonResponse({ error: 'INVALID_BODY', message: '請提供有效的 JSON 修正內容。' }, 400, extraHeaders);
+      }
+      const result = await patchCharacterForGm(store, charId, body);
+      if (!result) return jsonResponse({ error: 'NOT_FOUND', message: '角色不存在。' }, 404, extraHeaders);
+      logAudit('GM_ADMIN', verified.userId, 'PATCH_CHARACTER', {
+        targetCharacterId: charId,
+        appliedFields: result.appliedFields.join(','),
+        partyAction: result.partyAction ?? 'none'
+      });
+      return jsonResponse({ success: true, ...result }, 200, extraHeaders);
+    }
+  }
+
+  // POST /api/admin/gm/characters/:id/mail
+  const mailMatch = path.match(/^\/api\/admin\/gm\/characters\/([^/]+)\/mail$/);
+  if (method === 'POST' && mailMatch) {
+    const charId = decodeURIComponent(mailMatch[1]);
+    const body = (await readJsonBody(request)) as Partial<GmAidMailInput> | null;
+    if (!body || typeof body !== 'object') {
+      return jsonResponse({ error: 'INVALID_BODY', message: '請提供信件內容。' }, 400, extraHeaders);
+    }
+    const mail = await sendGmAidMail(store, charId, {
+      title: String(body.title ?? '[GM 援助通知]'),
+      content: String(body.content ?? ''),
+      rewardSilver: typeof body.rewardSilver === 'number' ? body.rewardSilver : 0,
+      rewardItemId: typeof body.rewardItemId === 'string' ? body.rewardItemId : undefined,
+      rewardItemQty: typeof body.rewardItemQty === 'number' ? body.rewardItemQty : undefined
+    });
+    if (!mail) return jsonResponse({ error: 'NOT_FOUND', message: '角色不存在。' }, 404, extraHeaders);
+    logAudit('GM_ADMIN', verified.userId, 'SEND_GM_MAIL', {
+      targetCharacterId: charId,
+      mailId: mail.id,
+      rewardSilver: mail.rewardSilver,
+      rewardItemId: mail.rewardItemId ?? 'none'
+    });
+    return jsonResponse({ success: true, mail }, 200, extraHeaders);
+  }
+
+  return null;
 }
 
 async function routeAdminForumExport(
