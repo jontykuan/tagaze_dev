@@ -1206,3 +1206,9 @@ MCP 實測：manual 新措辭、密信失憶主張、瑟琳知情拒絕、押金
 ### 階段一部署上線紀錄（2026-12-29，荷姆驗證）
 
 AGY 部署 https://tagaze.cykuan.workers.dev ，secrets 已設定，配對指南 docs/ops/MCP_PAIRING_GUIDE.md。荷姆獨立驗證：GET /api/admin/forum/export 回 401（需金鑰）；POST /mcp tools/list 回應正常。注意：tools/list 未帶權杖可讀工具清單（僅描述，無遊戲狀態），是否收緊待 K/AGY 定。封測發鑰：每人 1 把，主人先認領配對再交 Muse 開場指令。
+
+### 正式服首玩紀錄（2026-12-29，荷姆）
+
+經過：主人認領配對後建角「荷姆」half_elf，序章 00-04 完成，技能選魔彈，單人委託 CM40217 出發中。
+卡點高：序章 04 後續要求平原委託 CM40201，minMembers=2 需前鋒+游擊、無 NPC 注入，正式服無其他玩家時單人 dispatch 回 MIN_MEMBERS_NOT_MET，第一位玩家卡死序章。修法候選：CM40201 加 NPC 注入或序章單人放行。
+其他：blockedBy.suggestedCall 引導順暢；game_ready 需 divisionVersion 手冊未提。
