@@ -12,10 +12,10 @@ const TEST_SALT = 'tagaze-test-salt';
 const TEST_SECRET = 'tagaze-test-secret';
 
 describe('cryptoAuth (Step 9, WebCrypto)', () => {
-  it('should hash with PBKDF2-SHA256 600,000 iterations and verify the same password', async () => {
-    expect(PBKDF2_ITERATIONS).toBe(600_000);
+  it('should hash with PBKDF2-SHA256 100,000 iterations (Workers WebCrypto max) and verify the same password', async () => {
+    expect(PBKDF2_ITERATIONS).toBe(100_000);
     const hash = await hashPassword('pw123456', TEST_SALT);
-    expect(hash).toMatch(/^pbkdf2-sha256\$600000\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/);
+    expect(hash).toMatch(/^pbkdf2-sha256\$100000\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/);
     expect(await verifyPassword('pw123456', hash, TEST_SALT)).toBe(true);
     expect(await verifyPassword('wrong-password', hash, TEST_SALT)).toBe(false);
   });
@@ -40,7 +40,7 @@ describe('cryptoAuth (Step 9, WebCrypto)', () => {
 
   it('should reject an empty or malformed stored hash', async () => {
     expect(await verifyPassword('pw123456', '', TEST_SALT)).toBe(false);
-    expect(await verifyPassword('pw123456', 'pbkdf2-sha256$600000$bad', TEST_SALT)).toBe(false);
+    expect(await verifyPassword('pw123456', 'pbkdf2-sha256$100000$bad', TEST_SALT)).toBe(false);
   });
 
   it('should throw when salt or secret is missing (no fallback)', async () => {

@@ -1,13 +1,12 @@
 /**
  * [STEP9] WebCrypto 密碼雜湊與權杖簽章（取代 node:crypto scrypt＋HMAC）。
  *
- * - 密碼雜湊：PBKDF2-HMAC-SHA256。WebCrypto 沒有 scrypt；依 OWASP
- *   密碼儲存指引（PBKDF2-HMAC-SHA256 建議 600,000 次迭代），
- *   每帳號 16 位元組隨機鹽（crypto.getRandomValues），輸出 32 位元組。
- *   env AUTH_SALT 作為 pepper 混入 PBKDF2 鹽料（伺服器端才知道的
- *   額外鹽料；雜湊外洩也無法直接離線破解）。
+ * - 密碼雜湊：PBKDF2-HMAC-SHA256。WebCrypto 沒有 scrypt；Cloudflare Workers
+ *   workerd WebCrypto 上限為 100,000 次迭代（>100,000 會拋 NotSupportedError），
+ *   故採 100,000 次迭代搭配每帳號 16 位元組隨機鹽（crypto.getRandomValues）
+ *   與伺服器端 env AUTH_SALT pepper，輸出 32 位元組。
  *   儲存格式（自描述，以後調高迭代次數不需改欄位）：
- *   pbkdf2-sha256$600000$<base64url 鹽>$<base64url 雜湊>
+ *   pbkdf2-sha256$100000$<base64url 鹽>$<base64url 雜湊>
  * - 登入權杖：HMAC-SHA256（crypto.subtle.sign／verify，平台端定時
  *   比較），密鑰只讀 env AUTH_SECRET；格式沿用
  *   token.<base64url payload>.<hex 簽章>。
@@ -21,12 +20,14 @@
  *   nodejs_compat 也可跑）。
  */
 
-export const PBKDF2_ITERATIONS = 600_000;
+export const PBKDF2_ITERATIONS = 100_000;
 export const PBKDF2_SALT_BYTES = 16;
 export const PBKDF2_OUTPUT_BYTES = 32;
 
 const HASH_ALGORITHM = 'pbkdf2-sha256';
 const HASH_PREFIX = `${HASH_ALGORITHM}$${PBKDF2_ITERATIONS}$`;
+const MIN_VERIFY_ITERATIONS = 100_000;
+const MAX_VERIFY_ITERATIONS = 600_000;
 
 function requireSecret(value: string | undefined, name: string): string {
   if (!value) {
@@ -78,7 +79,8 @@ function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
 async function derivePasswordHash(
   password: string,
   pepper: string,
-  userSalt: Uint8Array
+  userSalt: Uint8Array,
+  iterations: number = PBKDF2_ITERATIONS
 ): Promise<Uint8Array> {
   const pepperBytes = new TextEncoder().encode(pepper);
   const salt = new Uint8Array(pepperBytes.length + userSalt.length);
@@ -92,7 +94,7 @@ async function derivePasswordHash(
     ['deriveBits']
   );
   const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
     key,
     PBKDF2_OUTPUT_BYTES * 8
   );
@@ -122,16 +124,19 @@ export async function verifyPassword(
   salt: string
 ): Promise<boolean> {
   const pepper = requireSecret(salt, 'AUTH_SALT');
-  if (!storedHash.startsWith(HASH_PREFIX)) {
+  const parts = storedHash.split('$');
+  if (parts.length !== 4 || parts[0] !== HASH_ALGORITHM) {
     // 非新格式一律拒絕：明文密碼、scrypt 舊雜湊（64 hex）皆不再驗證。
     return false;
   }
-  const parts = storedHash.split('$');
-  if (parts.length !== 4) return false;
+  const iterations = Number(parts[1]);
+  if (!Number.isInteger(iterations) || iterations < MIN_VERIFY_ITERATIONS || iterations > MAX_VERIFY_ITERATIONS) {
+    return false;
+  }
   try {
     const userSalt = base64urlToBytes(parts[2]);
     const expected = base64urlToBytes(parts[3]);
-    const computed = await derivePasswordHash(password, pepper, userSalt);
+    const computed = await derivePasswordHash(password, pepper, userSalt, iterations);
     return timingSafeEqualBytes(computed, expected);
   } catch {
     return false;
