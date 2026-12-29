@@ -87,6 +87,33 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     completionRewardText: '銀幣 +5,500、經驗值 +2,800 EXP、聲望 +35、開啟第三章第三方操弄篇'
   },
   {
+    id: 'QL50000',
+    title: '第三章：第三方操弄與穆姆的酒',
+    category: 'MAIN',
+    summary: '自波波米勒小隊斷盾起頭揭穿奪捨二王子殘黨怕和解的滅口行動，由未飲藥的穆姆與佛卡、克門答聯手開啟雙線合作高潮。',
+    actIds: ['act_50000_01', 'act_50000_02', 'act_50000_03'],
+    unlockConditionText: '完成北境篇（act_40000_03）',
+    completionRewardText: '銀幣 +6,000、經驗值 +3,200 EXP、聲望 +40、逐步解鎖 S 級委託池'
+  },
+  {
+    id: 'QL60000',
+    title: '合作高潮：決戰之地與新契約秩序',
+    category: 'MAIN',
+    summary: '瑟琳作證、二王子雙證據合流、真大王子藍舌現身揭開背叛真相，雙方聯手清除殘黨並立下新契約秩序雛形。',
+    actIds: ['act_60000_01', 'act_60000_02', 'act_60000_03'],
+    unlockConditionText: '完成第三章（act_50000_03）',
+    completionRewardText: '銀幣 +8,000、經驗值 +4,000 EXP、聲望 +50、全城鎮 S 級委託池開放'
+  },
+  {
+    id: 'QL70000',
+    title: '終章：女巫首領、魔神與女神轉生',
+    category: 'MAIN',
+    summary: '深入北境接觸女巫一族，直面次元裂縫與平行時空魔神真相，於留守本世或藉女神之力轉生之間做出抉擇。',
+    actIds: ['act_70000_01', 'act_70000_02', 'act_70000_03'],
+    unlockConditionText: '完成合作高潮（act_60000_03）',
+    completionRewardText: '解鎖女神之力轉生系統（保留 50%/×0.8/下限 10% 經驗，二周目可重選陣營另一面）'
+  },
+  {
     id: 'QL20101',
     title: '常設支線：巴巴利家的項鍊',
     category: 'SIDE',

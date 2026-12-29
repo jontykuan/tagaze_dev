@@ -37,7 +37,7 @@ export interface QuestSummaryInput {
   chosenChoices?: Record<string, string>;
 }
 
-const MAIN_ACT_RE = /^act_[1-5]00\d\d_/;
+const MAIN_ACT_RE = /^act_[1-7]00\d\d_/;
 const SIDE_ACT_PREFIX_RE = /^(act_101\d\d)_/;
 const BRANCH_SUFFIX_RE = /^([a-z]+_\d+_\d+)([ab])$/;
 

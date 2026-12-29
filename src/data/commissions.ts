@@ -1662,6 +1662,76 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_sand_crystal'] } }
     ],
     lootTable: [{ itemId: 'MT21012', minQty: 4, maxQty: 6, weight: 100 }]
+  },
+
+  // =============================================================
+  // 8. STAGE 3 ENDGAME S-RANK COMMISSIONS (S 級逐步解鎖，不綁單一節點)
+  // =============================================================
+  {
+    id: 'CM40701',
+    types: ['subjugation'],
+    allowRandomIncidents: true,
+    title: '[S 級] 王都地下殘黨據點討伐',
+    regionId: 'ankala_sewers',
+    rank: 'S',
+    requiredAct: 'act_50000_02',
+    recommendedMembers: 4,
+    minMembers: 4,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1, rearguard: 1 },
+    rewardSilver: 7200,
+    rewardReputation: 35,
+    rewardExp: 3800,
+    description: '高難度 S 級滿編委託：清剿藏匿於王都地底暗渠之奪捨二王子殘黨主力據點。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_darkness'], blankTokens: [{ revealedKind: 'monster', count: 1 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_sand_scorpion_1', 'token_goblin_1', 'token_poison_bat_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'monster', count: 3 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_iron_ore'] } }
+    ],
+    lootTable: [{ itemId: 'MT21012', minQty: 4, maxQty: 7, weight: 100 }]
+  },
+  {
+    id: 'CM40702',
+    types: ['subjugation', 'rescue'],
+    allowRandomIncidents: true,
+    title: '[S 級] 祈魯雅森林古祭壇汙染壓制',
+    regionId: 'mist_forest',
+    rank: 'S',
+    requiredAct: 'act_60000_01',
+    recommendedMembers: 4,
+    minMembers: 4,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1, rearguard: 1 },
+    rewardSilver: 7800,
+    rewardReputation: 38,
+    rewardExp: 4200,
+    description: '高難度 S 級滿編委託：結合降靈術與契約之法壓制祈魯雅古祭壇外溢之狂暴汙染魔物群。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { blankTokens: [{ revealedKind: 'environment', count: 1 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_poison_bat_1', 'token_goblin_1', 'token_sand_scorpion_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'monster', count: 3 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_dawnstar_tears'] } }
+    ],
+    lootTable: [{ itemId: 'MT21004', minQty: 5, maxQty: 8, weight: 100 }]
+  },
+  {
+    id: 'CM40703',
+    types: ['subjugation', 'exploration'],
+    allowRandomIncidents: true,
+    title: '[S 級] 北境次元裂縫汙染具現討伐',
+    regionId: 'northern_highlands',
+    rank: 'S',
+    requiredAct: 'act_60000_03',
+    recommendedMembers: 4,
+    minMembers: 4,
+    requiredRoles: { vanguard: 1, guerrilla: 1, aider: 1, rearguard: 1 },
+    rewardSilver: 8800,
+    rewardReputation: 45,
+    rewardExp: 4800,
+    description: '終局常駐 S 級委託：於北境裂縫周邊討伐汙染具現魔物（非首領戰），作為轉生前後累積實力之試煉。',
+    phases: [
+      { phaseIndex: 1, phaseName: '去程移動', ticksCount: 2, spawnMatrix: { environmentHazards: ['env_heat'], blankTokens: [{ revealedKind: 'monster', count: 2 }] } },
+      { phaseIndex: 2, phaseName: '任務目標', ticksCount: 4, spawnMatrix: { revealedMonsters: ['token_sand_scorpion_1', 'token_goblin_1', 'token_poison_bat_1', 'token_snake_1'], blankTokens: [{ revealedKind: 'monster', count: 3 }] } },
+      { phaseIndex: 3, phaseName: '返程移動', ticksCount: 2, spawnMatrix: { revealedResources: ['res_sand_crystal'] } }
+    ],
+    lootTable: [{ itemId: 'MT21012', minQty: 5, maxQty: 8, weight: 100 }]
   }
 ];
 

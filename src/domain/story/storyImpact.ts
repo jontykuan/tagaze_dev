@@ -147,6 +147,13 @@ const OPEN_THREAD_RULES: readonly OpenThreadRule[] = [
     summary: '兩路證據互斥證實有第三方假冒雙方發動襲擊，且有一股匿名勢力持續處理裂縫汙染，幕後全貌尚待第三章揭曉。',
     requiredAnyCompletedActIds: ['act_40000_03'],
     discussionPostId: 'post_story_discuss_north'
+  },
+  {
+    id: 'thread_finale_rebirth',
+    title: '次元裂縫彼端的魔神與女神轉生',
+    summary: '新契約秩序已立，裂縫與魔神真相已明；對抗魔神的最終封印方法仍待累積更強力量或於下一周目探索。',
+    requiredAnyCompletedActIds: ['act_70000_03'],
+    discussionPostId: 'post_story_discuss_finale'
   }
 ];
 

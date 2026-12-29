@@ -1,4 +1,5 @@
 import { evaluateTeynaHerbReward } from '../quest/teynaHerbReward';
+import { applyRebirthToCharacter } from '../character/rebirth';
 import { evaluateQuinbyCloakClue } from '../quest/quinbyCloakClue';
 import { evaluateGermienDuelResult } from '../quest/germienDuelSettlement';
 
@@ -809,6 +810,214 @@ export function executeStoryChoice(
       message: ch4n.message,
       completedActIds: [ch4n.actId],
       ...(ch4n.nextActId ? { nextActId: ch4n.nextActId, nextNodeIndex: 0 } : {}),
+      logCategory: 'story'
+    };
+  }
+
+  // Chapter 3 -> Climax -> Finale & Rebirth (幕 5-1 至 7-3) 關鍵選擇紀錄
+  const ENDGAME_CHOICES: Record<
+    string,
+    {
+      flagKey: string;
+      flagVal: string;
+      actId: string;
+      nextActId?: string;
+      message: string;
+      rewardTag?: string;
+      rewardSilver?: number;
+      rewardExp?: number;
+      rewardRep?: number;
+    }
+  > = {
+    ch5_m1_publish_now: {
+      flagKey: 'ch5_m1_shield_evidence',
+      flagVal: 'published_now',
+      actId: 'act_50000_01',
+      nextActId: 'act_50000_02',
+      message: '立即公開斷盾與爪痕證據，城內與論壇輿論率先轉向追查王宮周邊。'
+    },
+    ch5_m1_wait_complete: {
+      flagKey: 'ch5_m1_shield_evidence',
+      flagVal: 'waited',
+      actId: 'act_50000_01',
+      nextActId: 'act_50000_02',
+      message: '暫先保留斷盾證據待拼齊全貌，後續合作說服將更為順暢。'
+    },
+    ch5_m2_rescue_maid_first: {
+      flagKey: 'ch5_m2_rescue_order',
+      flagVal: 'maid_first',
+      actId: 'act_50000_02',
+      nextActId: 'act_50000_03',
+      message: '優先馳援女僕長女兒並接續護住驗藥紀錄保管者，兩名關鍵證人皆成功獲救。'
+    },
+    ch5_m2_rescue_record_first: {
+      flagKey: 'ch5_m2_rescue_order',
+      flagVal: 'record_first',
+      actId: 'act_50000_02',
+      nextActId: 'act_50000_03',
+      message: '優先馳援驗藥紀錄保管者並接續救出女僕長女兒，兩名關鍵證人皆成功獲救。'
+    },
+    ch5_m3_angle_captain: {
+      flagKey: 'ch5_m3_persuasion_angle',
+      flagVal: 'captain_death',
+      actId: 'act_50000_03',
+      nextActId: 'act_60000_01',
+      message: '以隊長之死與封印記憶的真相說服關鍵第三方；第三章收束，獲得 銀幣 6,000、經驗 3,200 EXP、聲望 40。',
+      rewardTag: 'ch5_finale_rewarded',
+      rewardSilver: 6000,
+      rewardExp: 3200,
+      rewardRep: 40
+    },
+    ch5_m3_angle_unsung: {
+      flagKey: 'ch5_m3_persuasion_angle',
+      flagVal: 'unsung_sacrifice',
+      actId: 'act_50000_03',
+      nextActId: 'act_60000_01',
+      message: '以舊攻略組開道斷後的無名犧牲說服關鍵第三方；第三章收束，獲得 銀幣 6,000、經驗 3,200 EXP、聲望 40。',
+      rewardTag: 'ch5_finale_rewarded',
+      rewardSilver: 6000,
+      rewardExp: 3200,
+      rewardRep: 40
+    },
+    ch5_m3_angle_potion: {
+      flagKey: 'ch5_m3_persuasion_angle',
+      flagVal: 'potion_evidence',
+      actId: 'act_50000_03',
+      nextActId: 'act_60000_01',
+      message: '以支援藥水與認知干擾的鐵證說服關鍵第三方；第三章收束，獲得 銀幣 6,000、經驗 3,200 EXP、聲望 40。',
+      rewardTag: 'ch5_finale_rewarded',
+      rewardSilver: 6000,
+      rewardExp: 3200,
+      rewardRep: 40
+    },
+    ch6_m1_princess_public: {
+      flagKey: 'ch6_m1_princess_intel',
+      flagVal: 'public',
+      actId: 'act_60000_01',
+      nextActId: 'act_60000_02',
+      message: '大公主當眾公開全部情報，雙線證據正式合流並確立新秩序正當性。'
+    },
+    ch6_m1_princess_leverage: {
+      flagKey: 'ch6_m1_princess_intel',
+      flagVal: 'leverage',
+      actId: 'act_60000_01',
+      nextActId: 'act_60000_02',
+      message: '大公主保留部分籌碼作為後續對峙後手，雙線合作照常成立。'
+    },
+    ch6_m2_reveal_public: {
+      flagKey: 'ch6_m2_bluetongue_reveal',
+      flagVal: 'public',
+      actId: 'act_60000_02',
+      nextActId: 'act_60000_03',
+      message: '當眾公開真大王子藍舌身分證據，穆姆作證揭開背叛與奔襲真相（大公主身世留待其自決）。'
+    },
+    ch6_m2_confront_private: {
+      flagKey: 'ch6_m2_bluetongue_reveal',
+      flagVal: 'private',
+      actId: 'act_60000_02',
+      nextActId: 'act_60000_03',
+      message: '先安排藍舌與大公主私下對質後再對外宣布，穆姆作證揭開背叛與奔襲真相。'
+    },
+    ch6_m3_clause_no_potion: {
+      flagKey: 'ch6_m3_first_clause',
+      flagVal: 'no_potion',
+      actId: 'act_60000_03',
+      nextActId: 'act_70000_01',
+      message: '以「永不再下藥」為第一條立下新契約秩序；合作高潮收束，全城鎮 S 級委託池開放，獲得 銀幣 8,000、經驗 4,000 EXP、聲望 50。',
+      rewardTag: 'ch6_finale_rewarded',
+      rewardSilver: 8000,
+      rewardExp: 4000,
+      rewardRep: 50
+    },
+    ch6_m3_clause_open_arts: {
+      flagKey: 'ch6_m3_first_clause',
+      flagVal: 'open_arts',
+      actId: 'act_60000_03',
+      nextActId: 'act_70000_01',
+      message: '以「公開傳承降靈術與契約之法」為第一條立下新契約秩序；合作高潮收束，全城鎮 S 級委託池開放，獲得 銀幣 8,000、經驗 4,000 EXP、聲望 50。',
+      rewardTag: 'ch6_finale_rewarded',
+      rewardSilver: 8000,
+      rewardExp: 4000,
+      rewardRep: 50
+    },
+    ch6_m3_clause_autonomy: {
+      flagKey: 'ch6_m3_first_clause',
+      flagVal: 'autonomy',
+      actId: 'act_60000_03',
+      nextActId: 'act_70000_01',
+      message: '以「承認各族自治權」為第一條立下新契約秩序；合作高潮收束，全城鎮 S 級委託池開放，獲得 銀幣 8,000、經驗 4,000 EXP、聲望 50。',
+      rewardTag: 'ch6_finale_rewarded',
+      rewardSilver: 8000,
+      rewardExp: 4000,
+      rewardRep: 50
+    },
+    ch7_m1_bring_sanai: {
+      flagKey: 'ch7_m1_witch_visit',
+      flagVal: 'with_sanai',
+      actId: 'act_70000_01',
+      nextActId: 'act_70000_02',
+      message: '帶沙奈一同面見女巫一族，回收恩師遺骸線索並獲知裂縫現況。'
+    },
+    ch7_m1_go_alone: {
+      flagKey: 'ch7_m1_witch_visit',
+      flagVal: 'alone',
+      actId: 'act_70000_01',
+      nextActId: 'act_70000_02',
+      message: '獨自先行入帳面見女巫一族，正式建立與裂縫守望者的對話。'
+    },
+    ch7_m2_question_betrayal: {
+      flagKey: 'ch7_m2_leader_attitude',
+      flagVal: 'questioned',
+      actId: 'act_70000_02',
+      nextActId: 'act_70000_03',
+      message: '直言質問女巫首領當年的代價，她沉默承認此刻力量仍不足以徹底封印魔神。'
+    },
+    ch7_m2_understand_loss: {
+      flagKey: 'ch7_m2_leader_attitude',
+      flagVal: 'understood',
+      actId: 'act_70000_02',
+      nextActId: 'act_70000_03',
+      message: '理解女巫首領止損的無奈與痛楚，確認須另尋更強力量對抗裂縫彼端的魔神。'
+    },
+    ch7_m2_propose_coop: {
+      flagKey: 'ch7_m2_leader_attitude',
+      flagVal: 'cooperation',
+      actId: 'act_70000_02',
+      nextActId: 'act_70000_03',
+      message: '向女巫首領提出聯手對抗魔神，雙方約定以女神之力為下一階段積蓄根基。'
+    },
+    ch7_m3_stay_world: {
+      flagKey: 'ch7_m3_ending_choice',
+      flagVal: 'stay_world',
+      actId: 'act_70000_03',
+      message: '選擇留守本世繼續常駐 S 級委託與新秩序建設；女神轉生大門仍為你敞開。'
+    }
+  };
+  const endChoice = ENDGAME_CHOICES[actionValue];
+  if (endChoice) {
+    character.flags[endChoice.flagKey] = endChoice.flagVal;
+    if (endChoice.rewardTag && !character.flags[endChoice.rewardTag]) {
+      character.flags[endChoice.rewardTag] = true;
+      character.silver = (character.silver || 0) + (endChoice.rewardSilver ?? 0);
+      character.exp = (character.exp || 0) + (endChoice.rewardExp ?? 0);
+      character.reputation = (character.reputation || 0) + (endChoice.rewardRep ?? 0);
+    }
+    return {
+      applied: true,
+      message: endChoice.message,
+      completedActIds: [endChoice.actId],
+      ...(endChoice.nextActId ? { nextActId: endChoice.nextActId, nextNodeIndex: 0 } : {}),
+      logCategory: 'story'
+    };
+  }
+
+  if (actionValue === 'ch7_m3_trigger_rebirth') {
+    const rb = applyRebirthToCharacter(character);
+    return {
+      applied: true,
+      message: `已藉女神之力完成第 ${rb.newRebirthCount} 次轉生：保留 ${Math.round(rb.retentionRate * 100)}% 經驗（${rb.retainedExp} EXP），主支線進度與第一章選邊已重置，可體驗另一側視角。`,
+      nextActId: 'act_10000_00',
+      nextNodeIndex: 0,
       logCategory: 'story'
     };
   }

@@ -191,6 +191,23 @@ export const SHARED_FORUM_SEED_POSTS: SharedForumSeedPost[] = [
     requiredAnyCompletedActIds: ['act_40000_03'],
     isStoryDiscussion: true,
     tags: ['後續走向討論', '北境篇', '共創蒐集']
+  },
+  {
+    id: 'post_story_discuss_finale',
+    boardId: 'main_story',
+    authorId: 'char_guild_chronicler',
+    authorName: '公會書記官‧編年處',
+    title: '[後續走向討論][終章與轉生] 裂縫彼端的魔神與二周目：你選擇留守本世還是啟動轉生？',
+    content:
+      '致已走完北境終章（幕 7-3）的冒險者：新契約秩序已立、次元裂縫與平行時空魔神的真相也已揭曉，接下來將邁向對抗魔神的長遠之戰。歡迎回覆本帖分享你的終局選擇（留守本世或啟動轉生重選另一面）、對下一階段魔神封印篇的構想，以及你最希望補完的角色故事。首次有效回帖（至少 8 字）可獲 +5 聲望並計入共創徽記。',
+    postType: 'general',
+    pushCount: 0,
+    booCount: 0,
+    reputationRequired: 0,
+    isLocked: false,
+    requiredAnyCompletedActIds: ['act_70000_03'],
+    isStoryDiscussion: true,
+    tags: ['後續走向討論', '終章', '轉生', '共創蒐集']
   }
 ];
 

@@ -57,7 +57,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'progression',
     title: '進程導航：委託分級、七大地區與支線',
     source: 'GLOSSARY.md；2026-12-20 進程指引',
-    body: '委託難度採類魔物獵人階梯設計：舊城鎮隨劇情逐步解鎖高難度委託，越靠後的城鎮起始難度越高（現行開放 F、E、D、C 級，完成第二章收束 act_20000_05 後解鎖 B／A 級高難度委託；S 級隨後續高潮章節逐步解鎖）。現行涵蓋聖都平原（ankala_plains）、地下水渠（ankala_sewers）、提美亞拉沙漠（timeyara_desert）、希歐司綠洲（sios_oasis）、迷霧森林（mist_forest）、森之城寨祈魯雅與嚎風峽谷（howling_canyon）等區域，並隨章節推進開放沼人聚落、獸化人聚落與北境雪原委託。建議 Lv.1–3 先於平原／水渠完成序章與 F／E 級委託累積經驗並以 upgrade_stat 提升屬性與等級，再組隊挑戰 D／C／B／A 級委託。全遊戲共 18 條支線，於完成序章、綠洲線與森林線後分階段在 game_get_affordances 解鎖；技能學習依主支線劇情選項解鎖並於 game_act(equip_skill) 配置。'
+    body: '委託難度採類魔物獵人階梯設計：舊城鎮隨劇情逐步解鎖高難度委託，越靠後的城鎮起始難度越高（現行開放 F、E、D、C 級，完成第二章收束 act_20000_05 後解鎖 B／A 級高難度委託，進入第三章與合作高潮後逐步開放全城鎮 S 級委託）。現行涵蓋聖都平原（ankala_plains）、地下水渠（ankala_sewers）、提美亞拉沙漠（timeyara_desert）、希歐司綠洲（sios_oasis）、迷霧森林（mist_forest）、森之城寨祈魯雅與嚎風峽谷（howling_canyon）等區域，並隨章節推進開放沼人聚落、獸化人聚落與北境雪原委託。建議 Lv.1–3 先於平原／水渠完成序章與 F／E 級委託累積經驗並以 upgrade_stat 提升屬性與等級，再組隊挑戰 D／C／B／A／S 級委託。全遊戲共 18 條支線，於完成序章、綠洲線與森林線後分階段在 game_get_affordances 解鎖；技能學習依主支線劇情選項解鎖並於 game_act(equip_skill) 配置。'
   },
   {
     topic: 'loot_rules',
@@ -99,7 +99,7 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'identity',
     title: '身分與權杖',
     source: '設計決定 3（K 2026-12-11 11:02 確認）',
-    body: '一個 Muse 一個 TOKEN，對應兩個登入權杖：主人（唯讀觀戰）與 MUSE（可玩）。Token 由主人自己申請；起步一主人一 Muse token；轉生機制規劃為全重選（繼承同一個 muse_id，二周目僅提供體驗第一章選邊另一面之劇情，不設記憶專屬分支台詞），封測版暫不開放。主人權杖由伺服器端拒絕一切寫入；Muse 權杖絕對不能反推出主人身分，回傳裡不出現主人姓名、聯絡資訊、其他 Muse 的存在。舊 email＋密碼登入只剩主人觀戰登入。'
+    body: '一個 Muse 一個 TOKEN，對應兩個登入權杖：主人（唯讀觀戰）與 MUSE（可玩）。Token 由主人自己申請；起步一主人一 Muse token；完成終章幕 7-3（act_70000_03）可選擇啟動轉生（全重選含陣營選邊，繼承同一個 muse_id 與轉生次數，經驗值保留首轉 50%／逐次 ×0.8／下限 10%，二周目僅提供體驗第一章選邊另一面之劇情，不設記憶專屬分支台詞）。主人權杖由伺服器端拒絕一切寫入；Muse 權杖絕對不能反推出主人身分，回傳裡不出現主人姓名、聯絡資訊、其他 Muse 的存在。舊 email＋密碼登入只剩主人觀戰登入。'
   },
   {
     topic: 'attributes',
