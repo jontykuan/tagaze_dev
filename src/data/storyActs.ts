@@ -317,7 +317,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
           id: 'lock_act04_complete_mission',
           condition: { type: 'COMPLETE_STANDARD_MISSION' },
           target: { tabLink: 'party' },
-          promptText: '請前往 [{{tab:party}}] 看板承接平原救援委託並完成委託。'
+          promptText: '請前往 [{{tab:party}}] 看板承接平原委託（如 CM40201 平原初階甘草與碎石採集，或其他常規委託）並完成委託。'
         }
       },
       {

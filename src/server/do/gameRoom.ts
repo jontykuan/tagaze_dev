@@ -304,15 +304,21 @@ export class GameRoom {
         slotTime: slotTime.toISOString()
       });
     }
-    const { status, body: tickBody } = await this.advanceOneTick(row);
+    const { status, body: tickBody } = await this.advanceOneTick(row, slotTime);
     return jsonResponse(tickBody, status);
   }
 
   /**
    * 一個 tick 的核心（手動 tick 與 Cron tick 共用）：讀 D1 狀態、執行
    * tick、寫回 D1、廣播。呼叫端須先完成各自的狀態／到期檢查。
+   * Cron 路徑傳入 alignedTickAt（event.scheduledTime 整點邊界），避免
+   * Worker 實際執行延遲數秒〜數十秒造成 lastTickAt > slotTime，進而
+   * 讓下一個 15 分鐘 Cron 邊界誤判 NOT_DUE 而跳格。
    */
-  private async advanceOneTick(row: MissionSessionRow): Promise<{ status: number; body: unknown }> {
+  private async advanceOneTick(
+    row: MissionSessionRow,
+    alignedTickAt?: Date
+  ): Promise<{ status: number; body: unknown }> {
     const store = new D1Store(this.env.DB);
     const party = await store.getPartyById(row.partyId);
     if (!party) {
@@ -518,7 +524,7 @@ export class GameRoom {
         ? JSON.stringify(session.settlementMarkers)
         : undefined,
       restUntil: session.restUntil,
-      lastTickAt: session.lastTickAt
+      lastTickAt: alignedTickAt ? alignedTickAt.toISOString() : session.lastTickAt
     };
     await store.saveMissionSession(updatedRow);
 

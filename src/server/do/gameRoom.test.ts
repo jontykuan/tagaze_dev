@@ -346,4 +346,92 @@ describe('GameRoom.advanceOneTick', () => {
     const after = (await store.getCharacterById(charId))!;
     expect(after.equippedItems).toEqual(['WP01001']);
   });
+
+  it('aligns cron-tick lastTickAt to slotTime so delayed Cron execution never skips the next 15-min boundary', async () => {
+    const store = createTestStore();
+    const dispatchedAt = '2026-12-29T09:46:04.000Z';
+    await store.createParty({
+      id: 'party_cron_align',
+      leaderId: 'char_cron_1',
+      destination: 'CM40201',
+      commissionId: 'CM40201',
+      status: 'in_mission',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 4, requiredRoles: { vanguard: 1 } },
+      members: [{ characterId: 'char_cron_1', name: 'CronTester', role: 'vanguard', isLeader: true, joinedAt: dispatchedAt }],
+      pendingApplicants: [],
+      createdAt: dispatchedAt
+    } as never, { captainDominantBias: 'CAUTIOUS' });
+
+    const cm40201 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40201')!;
+    const phase1Tokens = spawnMatrixToPoolTokens(cm40201.phases![0].spawnMatrix, 1);
+    await store.createMissionSession({
+      id: 'm_cron_align',
+      partyId: 'party_cron_align',
+      destination: 'CM40201',
+      commissionId: 'CM40201',
+      currentTick: 0,
+      maxTicks: 4,
+      status: 'in_progress',
+      poolTokensJson: JSON.stringify(phase1Tokens),
+      logsJson: '[]',
+      createdAt: dispatchedAt,
+      lastTickAt: dispatchedAt
+    });
+
+    const state = {
+      id: { name: 'm_cron_align' },
+      storage: { get: vi.fn().mockResolvedValue(undefined), put: vi.fn().mockResolvedValue(undefined) },
+      getWebSockets: () => []
+    } as unknown as DurableObjectState;
+    const env = {
+      DB: (store as unknown as { db: D1Database }).db,
+      CHAT_HUB: { idFromName: () => ({}), get: () => ({ fetch: vi.fn().mockResolvedValue(new Response('{}')) }) }
+    } as never;
+    const room = new GameRoom(state, env);
+
+    // Slot 1: 10:15:00Z (even if wall clock is much later, lastTickAt must align to slotTime)
+    const slot1 = '2026-12-29T10:15:00.000Z';
+    const res1 = await room.fetch(
+      new Request('http://internal/__internal/cron-tick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slotTime: slot1 })
+      })
+    );
+    expect(res1.status).toBe(200);
+    const body1 = (await res1.json()) as any;
+    expect(body1.success).toBe(true);
+    expect(body1.result.tick).toBe(1);
+
+    const rowAfter1 = (await store.getMissionSessionById('m_cron_align'))!;
+    expect(rowAfter1.lastTickAt).toBe(slot1);
+
+    // Duplicate delivery of Slot 1 must still be idempotently skipped
+    const dup1 = await room.fetch(
+      new Request('http://internal/__internal/cron-tick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slotTime: slot1 })
+      })
+    );
+    const dupBody = (await dup1.json()) as any;
+    expect(dupBody.skipped).toBe('NOT_DUE');
+
+    // Next 15-min slot (10:30:00Z): listDueInProgressMissions must include it and cron-tick must advance to tick 2
+    const slot2 = new Date('2026-12-29T10:30:00.000Z');
+    const due = await store.listDueInProgressMissions(slot2);
+    expect(due.some((m) => m.id === 'm_cron_align')).toBe(true);
+
+    const res2 = await room.fetch(
+      new Request('http://internal/__internal/cron-tick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slotTime: slot2.toISOString() })
+      })
+    );
+    expect(res2.status).toBe(200);
+    const body2 = (await res2.json()) as any;
+    expect(body2.success).toBe(true);
+    expect(body2.result.tick).toBe(2);
+  });
 });
