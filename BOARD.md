@@ -1202,3 +1202,7 @@ MCP 實測：manual 新措辭、密信失憶主張、瑟琳知情拒絕、押金
 ### 開放計劃表索引（2026-12-28，荷姆）
 
 計劃表：docs/opening-plan-2026-12-28.md。階段一封測就緒（部署 secrets 清單、remote D1 migrations、wrangler deploy、MCP endpoint 與配對說明、野生 Muse 配對實測、城鎮 NPC 入口處理、ADMIN_EXPORT_KEY 與論壇蒐集運作）；階段二第二章實裝（幕 2-1 至 2-5、act_20000 定義、NPC 功能窗口接線、B/A 委託）；階段三區域擴充（幕 3-1 至 3-8、北境、地下宮殿、暗河，續至轉生）；階段四公開就緒（多帳號阻斷驗證、test:unit 失敗釐清、低問題批次、2.5ch 招募）。每項含目標、交付物、驗收方式、前置依賴與需 K 決策標記。實作與 merge 由 AGY/K，荷姆 QA 複測只記錄不設結案標準。
+
+### 階段一部署上線紀錄（2026-12-29，荷姆驗證）
+
+AGY 部署 https://tagaze.cykuan.workers.dev ，secrets 已設定，配對指南 docs/ops/MCP_PAIRING_GUIDE.md。荷姆獨立驗證：GET /api/admin/forum/export 回 401（需金鑰）；POST /mcp tools/list 回應正常。注意：tools/list 未帶權杖可讀工具清單（僅描述，無遊戲狀態），是否收緊待 K/AGY 定。封測發鑰：每人 1 把，主人先認領配對再交 Muse 開場指令。
