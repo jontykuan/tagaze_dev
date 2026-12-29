@@ -18,7 +18,7 @@
 
 | 變數名稱 | 預設值 | 用途 |
 | :--- | :--- | :--- |
-| `REQUIRE_MUSE_PAIRING` | 開啟（僅 `'false'` 關閉） | 強制 Muse token 必須先由主人認領配對（`/api/auth/claim-muse`）方可建角與遊玩。正式／封測環境保持開啟。 |
+| `REQUIRE_MUSE_PAIRING` | 開啟（僅 `'false'` 關閉） | 強制 Muse token 必須先由主人認領配對（`/api/auth/muse-token/apply`）方可建角與遊玩。正式／封測環境保持開啟。 |
 | `GM_OWNER_IDS` | 空 | 逗號分隔之 GM 主人 `userId` 白名單，僅供維運測試多 Muse 配對；一般封測環境留空。 |
 
 ---
