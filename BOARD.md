@@ -1223,3 +1223,7 @@ AGY 部署 https://tagaze.cykuan.workers.dev ，secrets 已設定，配對指南
 
 10 隻序章 04-06 全完成，荷姆+鐵壁補 CM40201 結算。Tick 驗證：11:32 出發 maxTicks4，12:32-12:47 間結算（12:45 邊界），舊跳格 bug 應 13:45，slot 對齊修復有效。第一章 CM40006 四隊出發中。
 新問題：form_party position 對隊長不生效（指定 vanguard 仍 guerrilla，dispatch 才報錯）；act_10010_01 引導 leave+form 後單人隊需再 leave；main_story 列表 posts 空但 storyImpact 顯示序章討論帖已解鎖，列表與解鎖不一致；mission 無 currentTick 玩家看不到 tick 進度。
+
+### 正式服驗證續玩紀錄（2026-12-30，荷姆，9cea250）
+
+四項全驗：form_party position 生效；多人引導 list_parties 優先；mission tick 欄位齊全；main_story 序章討論帖可讀可回，+5 聲望徽記成立。8 隻 act_10010_01 完成，CM40004 兩支四人隊出發中；荷姆鐵壁補 CM40006 中。無新卡點。
