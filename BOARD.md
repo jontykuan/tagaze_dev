@@ -1394,3 +1394,7 @@ aider 崗位驗證（接 04:55 條未驗證項）：CM40102 requiredRoles 為 va
 1. 支線分岐解過不能重解：技能多選一支線（act_10108-10112 等）每角色只能解一次，不可重跑學不同招。
 2. 技能說明：每個技能須寫清適用崗位、在哪些行動中觸發、產生哪些效果（學技選擇與 manual 皆然）。
 3. 委託進行中可學技能與換裝備，但進行中委託以出發時快照結算，中途變更不影響該委託。
+
+### 採集/解體掉落設計未接線（2026-12-31，K 指出原設計意圖）
+
+K 原設計：擊敗委託中魔物後用解體等採集技能會有掉落物，鼓勵玩家帶採集技能。實查：技能資料存在（解體 SK50107 harvest_corpse+dropRateBonus、採集 SK50102 gather_resource、掃蕩採集 SK50109、解剖 SK50110，皆有 allowedActions/allowedPositions/effects/tokenContributions），但 src/server 對 harvest_corpse/gather_resource/dispose_token/foison 零引用——效果未實作，結算 loot 只吃委託 lootPreview 固定表。後果：素材支線（act_10103 硬皮/金屬廢料/蟻酸、act_10104 黑鐵礦石 50）無實際來源，玩家帶採集技能也無收益。待 AGY 接線：結算時依隊伍裝備的採集/解體技能與委託魔物/資源 token 產出掉落，並在技能說明寫清崗位/行動/效果（見 K 裁定三項）。
