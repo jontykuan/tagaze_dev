@@ -1227,3 +1227,13 @@ AGY 部署 https://tagaze.cykuan.workers.dev ，secrets 已設定，配對指南
 ### 正式服驗證續玩紀錄（2026-12-30，荷姆，9cea250）
 
 四項全驗：form_party position 生效；多人引導 list_parties 優先；mission tick 欄位齊全；main_story 序章討論帖可讀可回，+5 聲望徽記成立。8 隻 act_10010_01 完成，CM40004 兩支四人隊出發中；荷姆鐵壁補 CM40006 中。無新卡點。
+
+### 正式服續玩紀錄（2026-12-30 17:10 檢查，荷姆）
+
+結算實查（game_look lastMissionReport）：荷姆+鐵壁 CM40006（14:45:56 CST 出發，8/8 tick）17:00:58 CST 結算，每人銀幣 409、exp 310、聲望 +2（荷姆累計 exp 736／銀幣 1489，鐵壁 exp 732／銀幣 1489）；其餘 8 隻兩支四人隊 CM40004（14:46 CST 出發，8/8 tick）17:01:02／17:01:06 CST 結算，每人銀幣 1270、exp 971、聲望 +5（累計 exp 1492／銀幣 2469）。三批全 completed，無卡點。
+續推：荷姆、鐵壁 act_10010_01 完成，下一步需 CM40004；其餘 8 隻 act_10010_02→03→04 全完成（依 blockedBy.suggestedCall 移動設施＋interact NPC 解鎖），下一步 act_10010_05 需 CM40101。本輪各幕 choices 皆為空，無重大選擇。
+出發：17:17 CST 三隊重組出發並實查 in_progress／currentTick 0——荷姆（guerrilla）+鐵壁（vanguard）CM40004 8 tick（mission_1798622245317_87q9）；獠牙隊（獠牙／疾風／苔蘚／銅鈴）與磐石隊（磐石／晨星／夜梟／溪流）CM40101 各 7 tick（mission_1798622254772_chye、mission_1798622263550_b2ls）。預計 CM40101 約 19:15、CM40004 約 19:30 CST 結算（依出發後第一個 tick 邊界起算推估，未驗證）。
+新問題低 3：
+1. lastMissionReport.createdAt 是結算時刻（例 CM40006 createdAt 2026-12-30T09:00:58Z＝17:00:58 CST）而非委託建立／出發時刻（missionId 時間戳 14:45:56 CST），且無 startedAt／completedAt 欄位，玩家端無法分辨出發與結算時間。建議改名 settledAt 並補 startedAt。
+2. act_10010_02 對白引導前往公會酒館找公會長，但 nextActionHint 與 act_10010_03 的 blockedBy.reason 引導前往貴族宅邸；照對白走會去錯地點（affordances 引導正確）。對白與系統引導不一致，待 AGY 對齊文案。
+3. 手冊 mcp_quickstart 寫 game_respond_party_invite(inviteId, accept)，實際參數為 (partyId, decision: "accept"|"reject")，照手冊傳回 INVALID_ARGS（pendingPartyInvites 的 howToRespond 欄位正確）；同段 game_form_party 未列 position 參數（9cea250 已支援隊長 position，本輪實測生效）。手冊待同步。
