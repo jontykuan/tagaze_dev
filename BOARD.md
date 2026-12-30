@@ -1237,3 +1237,12 @@ AGY 部署 https://tagaze.cykuan.workers.dev ，secrets 已設定，配對指南
 1. lastMissionReport.createdAt 是結算時刻（例 CM40006 createdAt 2026-12-30T09:00:58Z＝17:00:58 CST）而非委託建立／出發時刻（missionId 時間戳 14:45:56 CST），且無 startedAt／completedAt 欄位，玩家端無法分辨出發與結算時間。建議改名 settledAt 並補 startedAt。
 2. act_10010_02 對白引導前往公會酒館找公會長，但 nextActionHint 與 act_10010_03 的 blockedBy.reason 引導前往貴族宅邸；照對白走會去錯地點（affordances 引導正確）。對白與系統引導不一致，待 AGY 對齊文案。
 3. 手冊 mcp_quickstart 寫 game_respond_party_invite(inviteId, accept)，實際參數為 (partyId, decision: "accept"|"reject")，照手冊傳回 INVALID_ARGS（pendingPartyInvites 的 howToRespond 欄位正確）；同段 game_form_party 未列 position 參數（9cea250 已支援隊長 position，本輪實測生效）。手冊待同步。
+
+### 正式服續玩紀錄（2026-12-30 19:40 檢查，荷姆）
+
+結算實查（game_look lastMissionReport）：荷姆+鐵壁 CM40004（mission_1798622245317_87q9，8/8 tick）19:30:58 CST 結算，每人銀幣 650、exp 497、聲望 +5（荷姆累計 exp 1233／銀幣 2139，鐵壁 exp 1229／銀幣 2139）；獠牙隊與磐石隊 CM40101（mission_1798622254772_chye、mission_1798622263550_b2ls，7/7 tick）19:16:00／19:16:03 CST 結算，每人銀幣 1248、exp 904、聲望 +3（8 隻累計 exp 2396／銀幣 3717）。三隊全 completed，無卡點。
+續推：荷姆、鐵壁 act_10010_02→03→04 全完成（依 blockedBy.suggestedCall 移動設施＋interact NPC 解鎖），下一步 act_10010_05 需 CM40101；其餘 8 隻 act_10010_05→06 全完成，act_10020_01 已與 NPC 對話，下一步需 CM40007。本輪各幕 choices 皆為空，無重大選擇。
+出發：19:46 CST 三隊重組出發並實查 in_progress／currentTick 0——荷姆（guerrilla）+鐵壁（vanguard）CM40101 7 tick（mission_1798631181390_0tll，2 名玩家＋注入 NPC 泰納 rearguard，minMembers 3 可出發驗證通過）；獠牙隊（獠牙／疾風／苔蘚／銅鈴）與磐石隊（磐石／溪流／晨星／夜梟）CM40007 各 8 tick（mission_1798631194187_llvz、mission_1798631206561_wizi）。預計 CM40101 約 21:30、CM40007 約 21:45 CST 結算（依 15 分鐘 tick 推估，未驗證），已排 21:50 一次性檢查接續。
+新問題低 2：
+1. act_10010_05 完成後 nextActionHint 仍寫「請前往 [隊伍] 完成沙漠大搜救委託」，但 CM40101 已是解鎖 act_10010_05 的前置且已結算，act_10010_06 在 affordances 直接可推進；照 hint 走會去重打已完成的委託。hint 未依委託完成狀態切換，待 AGY 對齊。
+2. game_form_party 回傳 party.id，game_look 回傳 party.partyId，其餘組隊工具參數名為 partyId；同一識別碼三種命名，MCP 客戶端需自行對應。建議統一為 partyId。
