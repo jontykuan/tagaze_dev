@@ -78,6 +78,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
       properties: {
         leaderId: { type: 'string' },
         leaderPosition: { type: 'string', enum: ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'] },
+        position: { type: 'string', enum: ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'] },
         members: {
           type: 'array',
           items: {

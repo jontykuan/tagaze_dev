@@ -137,6 +137,12 @@ function suggestCommissionAction(
     const injectedCount = (comm?.storyInjection?.requiredNpcIds ?? []).length;
     const reqMin = Math.max(1, (comm?.minMembers ?? 2) - injectedCount);
     if (!ctx.activePartyId) {
+        if (reqMin >= 2) {
+            return {
+                call: { tool: 'game_list_parties', args: {} },
+                hint: `（此委託至少需 ${comm?.minMembers ?? reqMin} 人，建議先以 game_list_parties 查看並加入現有招募隊伍，避免多人都開單人隊；若無合適隊伍再以 game_form_party({ destination: "${commId}", commissionId: "${commId}" }) 開隊並邀請隊友）`
+            };
+        }
         return { call: { tool: 'game_form_party', args: { destination: commId, commissionId: commId } }, hint: '' };
     }
     if (ctx.activePartyStatus === 'in_mission') {

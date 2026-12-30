@@ -1586,7 +1586,14 @@ export async function executeMcpTool(
             ...(repLocked ? { lockedByReputation: true } : {})
           };
         });
-        return ok({ boardId, subBoardId: subBoardId ?? null, posts: sanitizedPosts });
+        return ok({
+          boardId,
+          subBoardId: subBoardId ?? null,
+          posts: sanitizedPosts,
+          ...(board.id === 'main_story' && sanitizedPosts.length === 0
+            ? { hint: '目前尚無已解鎖之劇情討論帖；完成序章（act_10000_06）或後續章節後，重新呼叫 game_read_board({ boardId: "main_story" }) 即可查看。' }
+            : {})
+        });
       }
 
       case 'game_post_board': {
@@ -1788,8 +1795,9 @@ export async function executeMcpTool(
         const members = Array.isArray(a.members) ? (a.members as Array<{ characterId?: string; position?: string }>) : [];
         const leaderEntry = members.find((m) => m.characterId === leaderId);
         const validLeaderPositions = ['vanguard', 'guerrilla', 'aider', 'rearguard', 'scout', 'support'];
-        if (a.leaderPosition !== undefined && (typeof a.leaderPosition !== 'string' || !validLeaderPositions.includes(a.leaderPosition))) {
-          return err('INVALID_ARGS', 'leaderPosition must be one of: vanguard, guerrilla, aider, rearguard, scout, support');
+        const requestedLeaderPos = a.leaderPosition ?? a.position;
+        if (requestedLeaderPos !== undefined && (typeof requestedLeaderPos !== 'string' || !validLeaderPositions.includes(requestedLeaderPos))) {
+          return err('INVALID_ARGS', 'leaderPosition/position must be one of: vanguard, guerrilla, aider, rearguard, scout, support');
         }
         (leaderChar as any).visitedTabs = { ...((leaderChar as any).visitedTabs ?? {}), party: true };
         await store.saveCharacter(leaderChar);
@@ -1826,7 +1834,7 @@ export async function executeMcpTool(
         );
         const requiredCanonicalRoles = Object.keys(partyRequiredRoles).map((r) => normalizeCanonicalRole(r));
         const leaderRole: PartyRole =
-          (a.leaderPosition as PartyRole | undefined) ??
+          (requestedLeaderPos as PartyRole | undefined) ??
           (leaderEntry?.position as PartyRole | undefined) ??
           inferBestRoleForCharacter(
             leaderChar.attributes ?? {},
@@ -2833,7 +2841,16 @@ export async function executeMcpTool(
         }
         const active = await store.findActiveMissionForCharacter(target.id);
         if (active) {
-          payload.mission = { missionId: active.missionId, status: 'in_progress' };
+          const activeSession = await store.getMissionSessionById(active.missionId);
+          payload.mission = {
+            missionId: active.missionId,
+            commissionId: activeSession?.commissionId ?? null,
+            destination: activeSession?.destination ?? null,
+            status: activeSession?.status ?? 'in_progress',
+            currentTick: activeSession?.currentTick ?? 0,
+            maxTicks: activeSession?.maxTicks ?? null,
+            lastTickAt: activeSession?.lastTickAt ?? null
+          };
         }
         return ok(payload);
       }
