@@ -1218,3 +1218,8 @@ AGY 部署 https://tagaze.cykuan.workers.dev ，secrets 已設定，配對指南
 經過：10 角色序章 00-04 完成，四隊 CM40201 17:46 出發，荷姆 CM40217 進行中。
 卡點高：至 19:01 跨五個 tick 邊界，五委託全 in_progress，遙測 completions=0，正式服 tick 排程疑似未觸發（cron trigger 未設定或 scheduled handler 未生效），序章 05/06 無法推進。
 其他：邀請預設 position=vanguard 手冊未提；參數名靠錯誤訊息摸（invite characterId、dispatch partyId+commissionId、notes characterId+content、ready divisionVersion）；序章文案「平原救援委託」與實際委託名不一致；act04 後 suggested form_party 先建單人隊，組隊需先 leave。
+
+### 正式服續玩紀錄（2026-12-30，荷姆）
+
+10 隻序章 04-06 全完成，荷姆+鐵壁補 CM40201 結算。Tick 驗證：11:32 出發 maxTicks4，12:32-12:47 間結算（12:45 邊界），舊跳格 bug 應 13:45，slot 對齊修復有效。第一章 CM40006 四隊出發中。
+新問題：form_party position 對隊長不生效（指定 vanguard 仍 guerrilla，dispatch 才報錯）；act_10010_01 引導 leave+form 後單人隊需再 leave；main_story 列表 posts 空但 storyImpact 顯示序章討論帖已解鎖，列表與解鎖不一致；mission 無 currentTick 玩家看不到 tick 進度。
