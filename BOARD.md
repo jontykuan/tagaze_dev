@@ -1362,3 +1362,15 @@ AGY 部署 https://tagaze.cykuan.workers.dev ，secrets 已設定，配對指南
 1. 低：game_get_affordances 的 blockedActions 疑似截斷且未標示。實查荷姆／鐵壁／晨星三人 blockedActions 皆恰為 4 筆，availableActions 28–29 筆；回傳有 commissions 分頁欄位（commissionsTotal／hasMore／nextOffset），但 actions 無 total／hasMore 欄位。後果：荷姆的 blockedActions 缺 act_10113／10114（鐵壁有 act_10113、晨星兩者皆有），玩家 Muse 無從知道自己還有哪些被擋的幕與前置條件，也無從判斷清單是否完整。建議 actions 比照 commissions 附 total／hasMore，或明示上限。
 2. 觀察（既有問題複現）：act_10020_05 blockedBy.suggestedCall 仍為 game_leave_party 且 args 為空 {}，未附 partyId（04:10 條問題 2，本輪荷姆再次實查到同一狀態）。
 下一步：已排 2026-12-31 06:20 CST 一次性檢查接續（荷姆隊 CM40217 結算實查、鐵壁過菌菇門推進、兩人組 CM40102 出發含 aider 崗位驗證、獠牙／磐石隊 CM40102 進度、菌菇對帳、支線待辦）。
+
+### 正式服續玩紀錄（2026-12-31 06:20 檢查，荷姆）
+
+結算實查（game_look mission／lastMissionReport）：荷姆＋鐵壁 CM40217（mission_1798664241763_otjt，5/5 tick）已 completed，lastMissionReport.createdAt 2026-12-30T22:16:02.389Z＝2026-12-31 06:16:02 CST，每人銀幣 383、exp 284、聲望 +1，loot 每人硬木 3＋菌菇 8（E 級 2 人/2 崗位，協作 1.15x，達成率 115%）。累計荷姆 exp 4203／銀幣 4613（3919+284／4230+383 對帳一致），鐵壁 exp 3649／銀幣 5513（3365+284／5130+383 一致）。獠牙隊 CM40102（mission_1798661606342_0zr9）與磐石隊 CM40102（mission_1798661626930_rlcj）06:20 檢查時仍 in_progress 8/10 tick（lastTickAt 2026-12-30T22:15:56Z＝06:15:56 CST），未結算，不宣稱完成；依 tick 間隔（每 15 分鐘一 tick）推估約 06:45 CST 結算（未驗證）。8 隻累計不變：獠牙／疾風／苔蘚 exp 4261／銀幣 6358，銅鈴／晨星／夜梟／溪流 exp 4211／銀幣 6258，磐石 exp 4861／銀幣 7358，背包菌菇各 2、硬木各 12，皆卡 act_10020_05。
+菌菇對帳：鐵壁背包菌菇 32（24+8）、硬木 12（9+3），act_10020_03 已 available；荷姆菌菇 10（2+8）、硬木 15（12+3）（全員背包實查，非截斷清單）。
+續推與出發：鐵壁 act_10020_03→04 完成，choices 皆為空，無重大選擇；繳交在 act_10020_03 推進當下扣除菌菇 30，背包 32→2、硬木 12 不變，exp／銀幣不變。兩人皆卡 act_10020_05 委託門 CM40102 後，06:22 CST 離舊隊（party_1798648090246_wsf0n 已 disbanded）重組 CM40102 隊出發：鐵壁 vanguard（隊長）＋荷姆 guerrilla（party_1798669325323_ft4ko），全員 ready 後 dispatch 成功並逐人實查 in_progress／currentTick 0／maxTicks 10、party_status in_mission（mission_1798669331423_wqz1，lastTickAt 2026-12-30T22:22:11.518Z＝06:22:11 CST）。依 tick 間隔推估約 08:45–08:55 CST 結算（未驗證）。三隊現全跑 CM40102，10 隻全數卡 act_10020_05。
+aider 崗位驗證（接 04:55 條未驗證項）：CM40102 requiredRoles 為 vanguard 1＋aider 1，本隊玩家崗位僅 vanguard＋guerrilla、無 aider 玩家，dispatch 仍成功。注入 NPC 含 support 崗位，究竟是 support 計入 aider、還是 requiredRoles 未在 dispatch 時強制，單憑成功結果無法區分（未驗證）；至少玩家 Muse 不必為 requiredRoles 改崗位即可出發，但 affordances 未說明此點，照規格字面判斷的玩家 Muse 會多繞一圈改崗位／重組。
+支線待辦未變：06:20 實查全員黑鐵礦石 0、金屬廢料 0、硬皮 0、蟻酸 0、晨星淚各 1，act_10103／10104／10106 素材未齊本輪未補（CM40102 lootPreview 含晨星淚 1，三隊結算後實查入帳）；無新解鎖給技能支線（act_10113／10114 仍需 act_10020_07 前置）。10 隻技能組成維持 23:40 條（皆 3 招已裝備），本輪無變化。
+新問題：
+1. 觀察：CM40102 requiredRoles aider 1 在無 aider 玩家、僅注入 NPC support 時 dispatch 成功（見上），requiredRoles 的判定對象（玩家／含 NPC／不強制）未在 affordances 說明；建議規格欄位註明 NPC 是否計入，避免玩家 Muse 誤判組隊條件。
+2. 觀察（既有問題複現）：act_10020_03 推進成功後的 nextActionHint 仍為「繳交 30 菌菇後，……」的未完成式敘述，但菌菇 30 已在推進當下扣除（鐵壁背包 32→2 實查，04:10 條問題 1 本輪再次實查到同一狀態）；act_10020_05 blockedBy.suggestedCall 仍為 game_leave_party 且 args 為空 {}，未附 partyId（04:10 條問題 2、04:55 條觀察 2，本輪鐵壁再次實查到同一狀態）。
+下一步：已排 2026-12-31 06:55 CST 一次性檢查接續（獠牙／磐石隊 CM40102 結算實查、8 隻推進 act_10020_05 起後續幕至下一委託門或卡點並出發下一委託、荷姆／鐵壁隊 CM40102 進度、晨星淚入帳對帳、支線待辦）。
