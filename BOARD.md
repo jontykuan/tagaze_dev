@@ -1593,3 +1593,27 @@ leader_assign 分配實查（本趟重點）：
 4. 觀察：settlementMarkers harvest=2 再次出現於無採集/解體技能的隊伍（同 CM40201 趟），marker 與技能掉落無關，結算未說明。
 
 下一步：已排 2027-01-01 03:38 CST 一次性結算檢查（tagaze-reroll-check-20270101-0338：CM40007 結算實查 equal_split 分配與 distinctRoles=2 倍率對照、lootBreakdown/settlementLines 歸因；結算後推進 act_10020_01 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40007 結算、act_10020_01–02 完成、CM40217 出發（2027-01-01 03:38 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40007 異常魔力之源結算實查（mission_1798738155022_hkm1，三人 game_look lastMissionReport 一致）：status completed、completedTick 8/8、startedAt 2026-12-31T17:29:15.306Z＝2027-01-01 01:29:15 CST、createdAt 2026-12-31T19:30:58.551Z＝03:30:58 CST。E 級、3 人/2 崗位（distinctRoles=2）、協作 1.15x、達成率 115%（上限 115%）、bonusLootDraws 0、settlementMarkers vigilance 2／might 4（harvest 0，其餘 0）。每人銀幣 +423、經驗 +317、聲望 +2；三人現況 exp 2736／銀幣 4171／聲望 13 一致（出發前 2419／3748／11）。
+
+distinctRoles 對照：本趟 2 崗位（兩前鋒一游擊）協作 1.15x、達成率上限 115%；前趟 CM40101 3 崗位（D 級）1.20x／上限 130%，更早 E 級 3 崗位兩趟（CM40201、CM40006）皆 1.15x／上限 120%。同為 E 級，2 崗位上限 115% 低於 3 崗位 120%，協作倍率同為 1.15x——崗位種類數在 E 級影響達成率上限、未影響協作倍率（本趟數據）。
+
+lootBreakdown／settlementLines 歸因檢查：
+1. lootBreakdown 三段 baseLoot／bonusDraws／skillHarvestDrops 皆為空陣列 []，rewardsSummary 三人 loot 皆 []，背包無新增素材（荷姆沙晶 x3、鐵壁沙晶 x2、疾風沙晶 x2＋晨星淚 x3，與出發前相同）。三人無採集/解體技能、skillHarvestDrops 為空與預期一致，如實記錄。
+2. equal_split 分配本趟無法驗證物品分配：loot 總池為空，三人銀幣/經驗/聲望完全相同。逐件 source／holders 亦無元素可查（同前幾趟）。
+3. settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落、無 loot，缺行與「無掉落不寫行」一致。評級行未宣稱超額戰利品（bonusLootDraws 0），與 CM40004 bonusLootDraws=1 卻無產出的脫鉤不同。
+
+主線推進：三人完成 act_10020_01 森林線（一）佐咪的疑雲（choices []，nextActionHint 前往鍛造鋪與佛卡對話）、act_10020_02 森林線（二）希魯魯的牽線與佛卡的記憶（依 suggestedCall 前往鍛造鋪 FC00103 後 advance，choices []），再依 suggestedCall 前往訓練場 FC00104、與巴尼 NP50030 對話後，act_10020_03 轉為委託門：收集菌菇 MT21006 共 15 個向樂美繳交（目前進度 0/15，推進將扣除菌菇 ×15），reason 明示可承接森林委託 CM40217、每趟約產 8–10 個、約需 2 趟，suggestedCall 為 game_leave_party 附 partyId 對齊。三幕皆無 choices、無抉擇可分歧。
+
+新委託門出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風；三人全回推薦崗位（疾風 aider、鐵壁 vanguard、荷姆 rearguard，distinctRoles=3），對照本趟兩前鋒 distinctRoles=2 的 115% 上限；lootContract 改 sorted_contribution——CM40004 那趟 loot 全空沒驗到，本趟 CM40217 有 lootPreview 硬木/菌菇，可實際驗證貢獻排序分配。」CM40217 巨木林蔭硬木與菌菇採集（E 級、minMembers 1、requiredRoles 空、totalTicks 5、基準銀幣 290／exp 215、lootPreview 硬木 MT21007 x3＋菌菇 MT21006 x8）。三人離開舊隊 party_1798738131261_qn03v（疾風最後離隊，disbanded）。新隊 party_1798746071421_g3c97（疾風 aider 隊長／鐵壁 vanguard／荷姆 rearguard，lootContract sorted_contribution，邀請制 accept、全員 ready divisionVersion 1），03:41:21 CST game_dispatch_mission 成功，mission_1798746081827_o8bx，in_progress 0/5 tick，三人 game_look 實查 party in_mission 一致。依 tick 邊界推估約 05:00 CST 結算（未驗證）。
+
+新問題/觀察：
+1. 觀察：主線委託門連續四趟（CM40006、CM40004、CM40101、CM40007）中三趟 loot 全空，僅 CM40101 有 loot；act_10020_03 改為素材繳交門（菌菇 15）且 reason 明示來源委託與每趟產量、預估趟數，是目前主線門檻呈現最完整的一例。
+2. 低：CM40217 fitSummary 僅列 size「建議人數 1 名」一項要求，三人 fills 皆為空陣列；requiredRoles 為空時 fitSummary 無崗位列，玩家 Muse 無法由 fitSummary 判斷崗位配置是否有意義（實際 distinctRoles 仍影響結算上限，見本條對照）。
+3. 觀察：菌菇繳交門檻 15、lootPreview 每趟菌菇 x8；若分配為每人 x8，兩趟才夠繳交（8+8=16），與 reason「約 2 趟」一致，待結算實查每人增量。
+
+下一步：已排 2027-01-01 05:08 CST 一次性結算檢查（tagaze-reroll-check-20270101-0508：CM40217 結算實查 sorted_contribution 分配、菌菇增量與 distinctRoles=3 倍率對照、lootBreakdown/settlementLines 歸因；結算後推進 act_10020_03 起主線或重跑 CM40217 補菌菇），結果續記本檔。回報只送 tagaze side chat。
