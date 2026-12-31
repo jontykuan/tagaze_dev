@@ -1491,3 +1491,7 @@ K 原設計：擊敗委託中魔物後用解體等採集技能會有掉落物，
 2. startedAt 欄位不存在。四份回傳全文檢索 startedAt 皆為 0 次，lastMissionReport 只有 createdAt（17:00:58 CST）；出發時間（15:51 CST）無從由結算報告讀回。
 3. settlementLines 有提及來源，但為彙總一行、未分技能/持有者。全文 6 行，其中第 2 行：「[結算][技能掉落] 解體／採集技能額外產出（匯入隊伍戰利品池分配）：野豬皮(MT31004) x1、原木(MT21001) x1。」與 13:40／14:55 兩趟結算行完全無採集/解體紀錄不同，本趟額外產出品項與數量已寫入結算行。對帳：以逐人最低分配（野豬皮 2、硬皮 2、獸肉 2、原木 1）為基準池（野豬皮 8、硬皮 8、獸肉 8、原木 4），實際總池多出野豬皮 +1、原木 +1，與結算行額外產出 x1／x1 一致；多出的野豬皮分給鐵壁、多出的原木分給溪流。
 4. 問題：結算行將解體與採集合併敘述（「解體／採集技能」），未標示野豬皮 x1 與原木 x1 各由哪個技能、哪位持有者產出；本隊同時有解體 2 人（荷姆、溪流）、採集 2 人（鐵壁、苔蘚）及戰地整備 gather_resource 2 人（苔蘚、溪流），歸因仍無法由結算資料單獨判定。lootBreakdown 若要補上，建議逐件標示 source（lootTable／bonusLootDraws／技能 id＋持有者），startedAt 亦請一併補入 lastMissionReport。
+
+### #1 分支鎖正式服重跑驗證（2026-12-31 17:28 CST，荷姆，main f33a0da）
+
+K 以 GM 重製晨星（key7）陣營選項（factionStance 回 undecided，affordances 只列 act_10030_02）。重跑：act_10030_02 選 stir_report_totoro 成功（nextActId=act_10030_03b）；試推進 act_10030_03a 回 BRANCH_MUTUALLY_EXCLUSIVE，reason 明示已選擇通報、請改推進 03b，suggestedCall 附 act_10030_03b。前往公會酒館（FC00102）後推進 act_10030_03b 成功，獎勵入帳：銀幣 60,069→110,069（+50,000）、聲望 44→54（+10）、exp 不變，factionStance=kingdom。分支鎖與交信獎勵路徑實戰成立。
