@@ -16,35 +16,35 @@ describe('Everyday Scenery (Gagarai & Zomi) Sidequest Full Spec Test Suite', () 
     expect(terminalStore.currentStoryActId).toBe('act_10103_02');
   });
 
-  it('2. S2 (act_side_couple_02): Material validation requires 30 hard leather, 30 metal scraps, and 10 ant acid', () => {
+  it('2. S2 (act_side_couple_02): Material validation requires 10 hard leather, 10 metal scraps, and 6 ant acid', () => {
     terminalStore.setCurrentStoryActId('act_10103_02');
 
     // Attempt delivery with empty inventory -> fails
     terminalStore.handleStoryChoice('deliver_couple_materials');
     expect(terminalStore.completedActs).not.toContain('act_10103_02');
 
-    // Provide partial materials (only 20 leather, 20 scraps, 5 acid) -> fails
-    terminalStore.grantNarrativeItems(['MT31005'], SEEDED_ITEMS, 20);
-    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 20);
-    terminalStore.grantNarrativeItems(['MT41005'], SEEDED_ITEMS, 5);
+    // Provide partial materials (only 5 leather, 5 scraps, 3 acid) -> fails
+    terminalStore.grantNarrativeItems(['MT31005'], SEEDED_ITEMS, 5);
+    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 5);
+    terminalStore.grantNarrativeItems(['MT41005'], SEEDED_ITEMS, 3);
     terminalStore.handleStoryChoice('deliver_couple_materials');
     expect(terminalStore.completedActs).not.toContain('act_10103_02');
 
-    // Add remaining required materials to reach 30, 30, 10
-    terminalStore.grantNarrativeItems(['MT31005'], SEEDED_ITEMS, 10);
-    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 10);
-    terminalStore.grantNarrativeItems(['MT41005'], SEEDED_ITEMS, 5);
+    // Add remaining required materials to reach 10, 10, 6
+    terminalStore.grantNarrativeItems(['MT31005'], SEEDED_ITEMS, 5);
+    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 5);
+    terminalStore.grantNarrativeItems(['MT41005'], SEEDED_ITEMS, 3);
 
-    expect(terminalStore.getItemQty('MT31005')).toBe(30);
-    expect(terminalStore.getItemQty('MT11004')).toBe(30);
-    expect(terminalStore.getItemQty('MT41005')).toBe(10);
+    expect(terminalStore.getItemQty('MT31005')).toBe(10);
+    expect(terminalStore.getItemQty('MT11004')).toBe(10);
+    expect(terminalStore.getItemQty('MT41005')).toBe(6);
 
     // Deliver materials -> succeeds!
     terminalStore.handleStoryChoice('deliver_couple_materials');
     expect(terminalStore.completedActs).toContain('act_10103_02');
     expect(terminalStore.currentStoryActId).toBe('act_10103_03');
 
-    // 30 leather, 30 scrap, 10 acid consumed
+    // 10 leather, 10 scrap, 6 acid consumed
     expect(terminalStore.getItemQty('MT31005')).toBe(0);
     expect(terminalStore.getItemQty('MT11004')).toBe(0);
     expect(terminalStore.getItemQty('MT41005')).toBe(0);

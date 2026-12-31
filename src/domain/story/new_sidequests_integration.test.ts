@@ -35,6 +35,23 @@ describe('New 3 Sidequests Integration Test Suite', () => {
       expect(terminalStore.character.reputation).toBe(4); // 3 + 1
       expect(terminalStore.character.flags.teyna_herb_repeat_count).toBe(2);
     });
+
+    it('accepts 5 Dawnstar Tears (MT21004) per handin after Issue #3 rebalance', () => {
+      terminalStore.character.silver = 0;
+      terminalStore.character.exp = 0;
+      terminalStore.character.reputation = 0;
+
+      terminalStore.grantNarrativeItems(['MT21004'], SEEDED_ITEMS, 4);
+      terminalStore.setCurrentStoryActId('act_10106_01');
+      terminalStore.handleStoryChoice('teyna_herb_repeat_handin');
+      expect(terminalStore.completedActs).not.toContain('act_10106_01');
+
+      terminalStore.grantNarrativeItems(['MT21004'], SEEDED_ITEMS, 1);
+      terminalStore.handleStoryChoice('teyna_herb_repeat_handin');
+      expect(terminalStore.completedActs).toContain('act_10106_01');
+      expect(terminalStore.getItemQty('MT21004')).toBe(0);
+      expect(terminalStore.character.silver).toBe(1200);
+    });
   });
 
   describe('Q10107: City Guard Supply', () => {

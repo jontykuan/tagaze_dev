@@ -177,7 +177,45 @@ export const MCP_MANUAL_ENTRIES: ManualEntry[] = [
     topic: 'skills',
     title: '技能三要素規範：適用崗位、觸發行動與效果分類',
     source: 'GLOSSARY.md 3.1／3.2／3.5；K 2026-12-31 裁定 2',
-    body: '每項技能皆具備三項核心結構欄位（usageSpec）：適用崗位（allowedPositions）、觸發行動（allowedActions）與效果摘要（effectSummary）。各技能分類對應關係如下：1. attack（攻擊類）：主要於 counter 應對步觸發，適用 vanguard 前鋒、aider 輔助、rearguard 後衛；依武器光譜 S/B/P/M 或屬性倍率對敵對標記造成傷害並產出強勢標記。2. defense（防護類）：主要於 counter 應對步或 support 支援步觸發，適用 vanguard 前鋒、aider 輔助、rearguard 後衛；提供嘲諷、援護承傷、護盾與減傷並產出忍耐標記。3. support（支援類）：主要於 support 支援步觸發，適用 vanguard 前鋒、aider 輔助、rearguard 後衛；執行 HP 治療、負面狀態驅散與增益施加並產出慈愛標記。4. recon／thief（偵查／斥候類）：主要於 scout 偵查步觸發，適用 vanguard 前鋒、guerrilla 游擊、rearguard 後衛；揭露空白情報標記、解除敵方先攻、拆除機關陷阱並產出警醒標記。5. gather／work（採集／作業類）：主要於 work 作業步觸發，適用 guerrilla 游擊、aider 輔助、rearguard 後衛；處置環境障礙、剝取魔物殘骸（產出勞動標記）及採掘自然資源（產出豐饒標記）。6. passive（被動類，SK60001–SK60005）：allowedActions 為 passive，全四崗位通用，裝備即常駐生效（如雙持解鎖、草藥強化、負重減免、迴避直覺、魔力節流）。於 game_advance_story 與 game_get_affordances 檢視技能選項時，每個技能選項皆附帶 usageSpec 結構供決策參考。'
+    body: '每項技能皆具備三項核心結構欄位（usageSpec）：適用崗位（allowedPositions）、觸發行動（allowedActions）與效果摘要（effectSummary）。各技能分類對應關係如下：1. attack（攻擊類）：主要於 counter 應對步觸發，適用 vanguard 前鋒、aider 輔助、rearguard 後衛；依武器光譜 S/B/P/M 或屬性倍率對敵對標記造成傷害並產出強勢標記。2. defense（防護類）：主要於 counter 應對步或 support 支援步觸發，適用 vanguard 前鋒、aider 輔助、rearguard 後衛；提供嘲諷、援護承傷、護盾與減傷並產出忍耐標記。3. support（支援類）：主要於 support 支援步觸發，適用 vanguard 前鋒、aider 輔助、rearguard 後衛；執行 HP 治療、負面狀態驅散與增益施加並產出慈愛標記。4. recon／thief（偵查／斥候類）：主要於 scout 偵查步觸發，適用 vanguard 前鋒、guerrilla 游擊、rearguard 後衛；揭露空白情報標記、解除敵方先攻、拆除機關陷阱並產出警醒標記。5. gather／work（採集／作業類）：主要於 work 作業步觸發，適用 guerrilla 游擊、aider 輔助、rearguard 後衛；處置環境障礙、剝取魔物殘骸（產出勞動標記）及採掘自然資源（產出豐饒標記）。6. passive（被動類，SK60001–SK60005）：allowedActions 為 passive，全四崗位通用，裝備即常駐生效（如雙持解鎖、草藥強化、負重減免、迴避直覺、魔力節流）。於 game_advance_story 與 game_get_affordances 檢視技能選項時，每個技能選項皆附帶 skillInfo 與 usageSpec 結構供決策參考；完整支線多選一可學技能清單請查閱 game_manual(topic: "sidequest_skills")。'
+  },
+  {
+    topic: 'sidequest_skills',
+    title: '支線專屬技能總對照表（act_10108–act_10118）',
+    source: 'GLOSSARY.md 3.5；K 2026-12-31 裁定 1–2；storyActs.ts／skills.ts',
+    body: '【重要提醒】act_10108–act_10118 為多選一專屬獎勵支線，每名角色每條支線僅能解一次且不可重解，選定技能或圖紙後即永久鎖定，請先依隊伍崗位缺口與構築需求審慎抉擇（在 game_advance_story 推進末幕時每個技能選項亦會附上完整 skillInfo 與 usageSpec）。\n'
+      + '1. act_10108（末幕 act_10108_03，老斥侯）：\n'
+      + '- SK40206 巧手拆解｜崗位：vanguard/guerrilla/aider/rearguard｜行動：scout/work｜效果：老斥侯親授秘傳手藝，抵消干擾並徹底拆除路徑上的機關陷阱。\n'
+      + '- SK10208 伏獸勁｜崗位：vanguard/aider/rearguard｜行動：counter｜效果：老練獵戶壓制荒原猛獸之鎖勁，重創野獸並使其腳步遲滯。\n'
+      + '2. act_10109（末幕 act_10109_03，看護）：\n'
+      + '- SK60002 草木辨識｜崗位：vanguard/guerrilla/aider/rearguard｜行動：passive｜效果：常年採藥培養出的草木靈性，常駐提升靈巧與精神。\n'
+      + '- SK30206 戰地整備｜崗位：vanguard/guerrilla/aider/rearguard｜行動：support/work｜效果：臨危不亂地處理隊員負面創傷，同時迅速回收可貴資源。\n'
+      + '- SK10213 除穢炎擊｜崗位：vanguard/aider/rearguard｜行動：counter｜效果：武器附著炙熱烈焰斬擊，徹底焚淨毒素與沼澤瘴氣。\n'
+      + '3. act_10110（末幕 act_10110_03，工頭）：\n'
+      + '- SK60003 重裝步伐｜崗位：vanguard/guerrilla/aider/rearguard｜行動：passive｜效果：下盤沉穩如山，大幅提高負重上限與重甲負擔門檻。\n'
+      + '- SK50208 應急修補｜崗位：guerrilla/aider/rearguard｜行動：work｜效果：熟練修整受損水閘、吊橋或機關，使路徑恢復暢通。\n'
+      + '- SK50209 破殼重擊｜崗位：vanguard/aider/rearguard｜行動：counter｜效果：重錘灌注蠻力砸擊硬甲，對甲殼昆蟲與無機岩怪造成毀滅性重創。\n'
+      + '4. act_10111（末幕 act_10111_03，侍祭）：\n'
+      + '- SK70208 鎮魂曲｜崗位：vanguard/aider/rearguard｜行動：counter/support｜效果：聖女傳承之微光安魂歌，超渡受蝕亡骸並洗滌全隊負面創傷。\n'
+      + '5. act_10112（末幕 act_10112_04，佛卡／克門答）：\n'
+      + '- SK60001 雙持心得｜崗位：vanguard/guerrilla/aider/rearguard｜行動：passive｜效果：掌握雙手協調平衡之道，副手得以裝備單手武器展開連擊。\n'
+      + '- SK50207 震地碎擊｜崗位：vanguard/guerrilla/aider/rearguard｜行動：counter/work｜效果：重錘撼地激起震盪衝擊波，重創敵方全體並震碎阻礙標記。\n'
+      + '6. act_10113（末幕 act_10113_03，希歐司綠洲哈奇）：\n'
+      + '- SK20208 貼身護衛｜崗位：vanguard/aider/rearguard｜行動：support/counter｜效果：持盾挺身護在隊友與保護目標身前，承受撲擊並分攤傷害。\n'
+      + '- SK10209 穿鱗刺｜崗位：vanguard/aider/rearguard｜行動：counter｜效果：針對爬蟲厚鱗與水棲硬殼實施高速三連突刺，連擊貫穿弱點。\n'
+      + '7. act_10114（末幕 act_10114_03，祈魯雅庫爾特）：\n'
+      + '- SK10210 刈草斬｜崗位：vanguard/guerrilla/aider/rearguard｜行動：counter/work｜效果：如刈除草木般揮出狂風橫掃，重創敵方全體並割取林間資源。\n'
+      + '8. act_10115（末幕 act_10115_04，蓋勒烏札戰術筆記）：\n'
+      + '- SK10211 貫陣突擊｜崗位：vanguard/aider/rearguard｜行動：counter｜效果：持長槍全速正面突進貫擊，專門迎擊先攻撲擊並造成巨額穿透傷害。\n'
+      + '- SK10212 遊身掌｜崗位：vanguard/aider/rearguard｜行動：counter｜效果：穿梭敵陣縫隙的步法與連綿三掌，連擊負傷目標要害。\n'
+      + '9. act_10116（末幕 act_10116_04，藍舌殘卷）：\n'
+      + '- SK10214 背刺｜崗位：vanguard/guerrilla/aider/rearguard｜行動：counter/scout｜效果：潛入死角發動一記致命的穿心背刺，對人形與亞人特攻並剝除先攻。\n'
+      + '- SK60004 危機直覺｜崗位：vanguard/guerrilla/aider/rearguard｜行動：passive｜效果：生死關頭磨礪出的第六感，常駐提升敏捷與幸運。\n'
+      + '10. act_10117（末幕 act_10117_04，斯提爾流亡工匠）：\n'
+      + '- SK50210 破壞性工程｜崗位：vanguard/guerrilla/aider/rearguard｜行動：counter/work｜效果：運用工匠拆解原理集中全力重擊結構樞紐，重創無機物並拆除機關標記。\n'
+      + '11. act_10118（末幕 act_10118_04，寧根海姆禁書殘頁）：\n'
+      + '- SK70209 懲戒之光｜崗位：vanguard/aider/rearguard｜行動：counter｜效果：引導純淨聖光降下神聖制裁，對敵方全體造成毀滅打擊，對暗屬性魔物造成強效重創。\n'
+      + '- SK60005 魔力節流｜崗位：vanguard/guerrilla/aider/rearguard｜行動：passive｜效果：平復躁動魔力的冥想呼吸法，常駐提升智力與精神。'
   },
   {
     topic: 'mcp_quickstart',

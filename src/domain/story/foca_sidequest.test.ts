@@ -7,54 +7,54 @@ describe('Muscle Forged to Steel (Foca Sidequest) Full Spec Test Suite', () => {
     terminalStore.resetAccountData();
   });
 
-  it('1. S1 (act_side_foca_01): Foca fold-forging requires 50 black iron ore and 50 metal scrap', () => {
+  it('1. S1 (act_side_foca_01): Foca fold-forging requires 12 black iron ore and 12 metal scrap', () => {
     terminalStore.setCurrentStoryActId('act_10104_01');
 
     // Attempt without enough materials -> fails
     terminalStore.handleStoryChoice('deliver_foca_ore_materials');
     expect(terminalStore.completedActs).not.toContain('act_10104_01');
 
-    // Grant 40 ore, 40 scrap -> fails
-    terminalStore.grantNarrativeItems(['MT11001'], SEEDED_ITEMS, 40);
-    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 40);
+    // Grant 8 ore, 8 scrap -> fails
+    terminalStore.grantNarrativeItems(['MT11001'], SEEDED_ITEMS, 8);
+    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 8);
     terminalStore.handleStoryChoice('deliver_foca_ore_materials');
     expect(terminalStore.completedActs).not.toContain('act_10104_01');
 
-    // Grant remaining 10 ore, 10 scrap -> reaches 50/50
-    terminalStore.grantNarrativeItems(['MT11001'], SEEDED_ITEMS, 10);
-    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 10);
-    expect(terminalStore.getItemQty('MT11001')).toBe(50);
-    expect(terminalStore.getItemQty('MT11004')).toBe(50);
+    // Grant remaining 4 ore, 4 scrap -> reaches 12/12
+    terminalStore.grantNarrativeItems(['MT11001'], SEEDED_ITEMS, 4);
+    terminalStore.grantNarrativeItems(['MT11004'], SEEDED_ITEMS, 4);
+    expect(terminalStore.getItemQty('MT11001')).toBe(12);
+    expect(terminalStore.getItemQty('MT11004')).toBe(12);
 
     // Deliver materials -> succeeds!
     terminalStore.handleStoryChoice('deliver_foca_ore_materials');
     expect(terminalStore.completedActs).toContain('act_10104_01');
     expect(terminalStore.currentStoryActId).toBe('act_10104_02');
 
-    // 50 ore and 50 scrap consumed
+    // 12 ore and 12 scrap consumed
     expect(terminalStore.getItemQty('MT11001')).toBe(0);
     expect(terminalStore.getItemQty('MT11004')).toBe(0);
   });
 
-  it('2. S2 (act_side_foca_02): Muscle burnout requires 50 beast meat and 50 energy tubers', () => {
+  it('2. S2 (act_side_foca_02): Muscle burnout requires 12 beast meat and 12 energy tubers', () => {
     terminalStore.setCurrentStoryActId('act_10104_02');
 
     // Attempt without enough materials -> fails
     terminalStore.handleStoryChoice('deliver_foca_food_materials');
     expect(terminalStore.completedActs).not.toContain('act_10104_02');
 
-    // Grant 50 meat and 50 tubers
-    terminalStore.grantNarrativeItems(['MT31006'], SEEDED_ITEMS, 50);
-    terminalStore.grantNarrativeItems(['MT21011'], SEEDED_ITEMS, 50);
-    expect(terminalStore.getItemQty('MT31006')).toBe(50);
-    expect(terminalStore.getItemQty('MT21011')).toBe(50);
+    // Grant 12 meat and 12 tubers
+    terminalStore.grantNarrativeItems(['MT31006'], SEEDED_ITEMS, 12);
+    terminalStore.grantNarrativeItems(['MT21011'], SEEDED_ITEMS, 12);
+    expect(terminalStore.getItemQty('MT31006')).toBe(12);
+    expect(terminalStore.getItemQty('MT21011')).toBe(12);
 
     // Deliver materials -> succeeds!
     terminalStore.handleStoryChoice('deliver_foca_food_materials');
     expect(terminalStore.completedActs).toContain('act_10104_02');
     expect(terminalStore.currentStoryActId).toBe('act_10104_03');
 
-    // 50 meat and 50 tubers consumed
+    // 12 meat and 12 tubers consumed
     expect(terminalStore.getItemQty('MT31006')).toBe(0);
     expect(terminalStore.getItemQty('MT21011')).toBe(0);
   });

@@ -175,7 +175,7 @@ describe('Ticket 30: MCP Affordances Pagination, Story Choice Context & Suggeste
     expect(v.allowed).toBe(false);
     if (!v.allowed) {
       expect(v.blockedBy.suggestedCall?.tool).not.toBe('game_dispatch_mission');
-      expect(v.blockedBy.suggestedCall).toEqual({ tool: 'game_leave_party', args: {} });
+      expect(v.blockedBy.suggestedCall).toEqual({ tool: 'game_leave_party', args: { partyId: 'PT000000000000000001' } });
     }
   });
 
@@ -254,5 +254,102 @@ describe('Ticket 30: MCP Affordances Pagination, Story Choice Context & Suggeste
     expect(unlocked.npc?.hasFunction).toBe(true);
     expect(Array.isArray(unlocked.shopCatalog)).toBe(true);
     expect(unlocked.shopCatalog.length).toBeGreaterThan(0);
+  });
+
+  it('Issue #2: attaches full skillInfo and usageSpec to every skill choice in CHOICE_REQUIRED for act_10108-10118', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('支線技能檢驗員');
+    const sidequestPrereqs: Array<{ terminalActId: string; prereqActs: string[]; expectedSkillCount: number }> = [
+      { terminalActId: 'act_10108_03', prereqActs: ['act_10010_06', 'act_10108_01', 'act_10108_02'], expectedSkillCount: 2 },
+      { terminalActId: 'act_10109_03', prereqActs: ['act_10010_06', 'act_10109_01', 'act_10109_02'], expectedSkillCount: 3 },
+      { terminalActId: 'act_10110_03', prereqActs: ['act_10010_06', 'act_10110_01', 'act_10110_02'], expectedSkillCount: 3 },
+      { terminalActId: 'act_10111_03', prereqActs: ['act_10010_06', 'act_10111_01', 'act_10111_02'], expectedSkillCount: 1 },
+      { terminalActId: 'act_10112_04', prereqActs: ['act_10010_06', 'act_10112_01', 'act_10112_02', 'act_10112_03'], expectedSkillCount: 2 },
+      { terminalActId: 'act_10113_03', prereqActs: ['act_10020_07', 'act_10113_01', 'act_10113_02'], expectedSkillCount: 2 },
+      { terminalActId: 'act_10114_03', prereqActs: ['act_10020_07', 'act_10114_01', 'act_10114_02'], expectedSkillCount: 1 },
+      { terminalActId: 'act_10115_04', prereqActs: ['act_10020_07', 'act_10115_01', 'act_10115_02', 'act_10115_03'], expectedSkillCount: 2 },
+      { terminalActId: 'act_10116_04', prereqActs: ['act_10020_07', 'act_10116_01', 'act_10116_02', 'act_10116_03'], expectedSkillCount: 2 },
+      { terminalActId: 'act_10117_04', prereqActs: ['act_10020_07', 'act_10117_01', 'act_10117_02', 'act_10117_03'], expectedSkillCount: 1 },
+      { terminalActId: 'act_10118_04', prereqActs: ['act_10020_07', 'act_10118_01', 'act_10118_02', 'act_10118_03'], expectedSkillCount: 2 }
+    ];
+
+    for (const sq of sidequestPrereqs) {
+      for (const p of sq.prereqActs) {
+        await store.markActCompleted(charId, p);
+      }
+      const res = await executeMcpTool('game_advance_story', { actId: sq.terminalActId }, museCaller, deps);
+      expect(res.isError, sq.terminalActId).toBe(true);
+      const parsed = parseResult(res);
+      expect(parsed.error, sq.terminalActId).toBe('CHOICE_REQUIRED');
+      const skillChoices = (parsed.choices as Array<any>).filter((c) => c.rewardTrack === 'skill');
+      expect(skillChoices.length, sq.terminalActId).toBe(sq.expectedSkillCount);
+      for (const c of skillChoices) {
+        expect(c.usageSpec, `${sq.terminalActId}:${c.actionValue}`).toBeDefined();
+        expect(c.usageSpec.allowedPositions.length, `${sq.terminalActId}:${c.actionValue}`).toBeGreaterThanOrEqual(1);
+        expect(c.usageSpec.allowedActions.length, `${sq.terminalActId}:${c.actionValue}`).toBeGreaterThanOrEqual(1);
+        expect(c.usageSpec.effectSummary.length, `${sq.terminalActId}:${c.actionValue}`).toBeGreaterThan(0);
+        expect(c.skillInfo, `${sq.terminalActId}:${c.actionValue}`).toEqual(
+          expect.objectContaining({
+            id: expect.stringMatching(/^SK\d{5}$/),
+            name: expect.any(String),
+            description: expect.any(String),
+            category: expect.any(String),
+            usageSpec: c.usageSpec
+          })
+        );
+      }
+    }
+  });
+
+  it('Issue #2: exposes sidequest_skills manual entry with all 11 sidequests, 21 skills, and non-repeatable warning', async () => {
+    const { deps, museCaller } = await setupMuse('手冊查詢員');
+    const res = await executeMcpTool('game_manual', { topic: 'sidequest_skills' }, museCaller, deps);
+    expect(res.isError).toBe(false);
+    const parsed = parseResult(res);
+    const body: string = parsed.body ?? parsed.entry?.body ?? '';
+    expect(body).toContain('不可重');
+    const requiredSkillIds = [
+      'SK40206', 'SK10208', 'SK60002', 'SK30206', 'SK10213',
+      'SK60003', 'SK50208', 'SK50209', 'SK70208', 'SK60001',
+      'SK50207', 'SK20208', 'SK10209', 'SK10210', 'SK10211',
+      'SK10212', 'SK10214', 'SK60004', 'SK50210', 'SK70209', 'SK60005'
+    ];
+    for (const sid of requiredSkillIds) {
+      expect(body, sid).toContain(sid);
+    }
+    for (let i = 10108; i <= 10118; i++) {
+      expect(body, `act_${i}`).toContain(`act_${i}`);
+    }
+  });
+
+  it('Issue #3: exposes materialSources hints in affordances and shortage errors for act_10103, act_10104, act_10106 with lowered quantities', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('素材支線檢驗員');
+    await store.markActCompleted(charId, 'act_10000_06');
+    await store.markActCompleted(charId, 'act_10103_01');
+
+    const aff = parseResult(await executeMcpTool('game_get_affordances', {}, museCaller, deps));
+    const available = aff.availableActions as Array<any>;
+
+    const act10103 = available.find((x) => x.target === 'act_10103_02');
+    expect(act10103).toBeDefined();
+    expect(act10103.choices?.[0]?.materialSources?.length).toBe(3);
+    expect(act10103.choices?.[0]?.materialSources?.some((m: any) => m.itemId === 'MT31005' && m.requiredQty === 10 && m.suggestedCommissions.length > 0)).toBe(true);
+    expect(act10103.choices?.[0]?.materialSources?.some((m: any) => m.itemId === 'MT11004' && m.requiredQty === 10 && m.suggestedCommissions.length > 0)).toBe(true);
+    expect(act10103.choices?.[0]?.materialSources?.some((m: any) => m.itemId === 'MT41005' && m.requiredQty === 6 && m.suggestedCommissions.length > 0)).toBe(true);
+
+    const act10104 = available.find((x) => x.target === 'act_10104_01');
+    expect(act10104).toBeDefined();
+    expect(act10104.choices?.[0]?.materialSources?.some((m: any) => m.itemId === 'MT11001' && m.requiredQty === 12 && m.suggestedCommissions.includes('CM40208'))).toBe(true);
+    expect(act10104.choices?.[0]?.materialSources?.some((m: any) => m.itemId === 'MT11004' && m.requiredQty === 12 && m.suggestedCommissions.length > 0)).toBe(true);
+
+    const act10106 = available.find((x) => x.target === 'act_10106_01');
+    expect(act10106).toBeDefined();
+    expect(act10106.choices?.[0]?.materialSources?.some((m: any) => m.itemId === 'MT21004' && m.requiredQty === 5 && m.suggestedCommissions.includes('CM40207'))).toBe(true);
+
+    const fail10103 = parseResult(
+      await executeMcpTool('game_advance_story', { actId: 'act_10103_02', actionValue: 'deliver_couple_materials' }, museCaller, deps)
+    );
+    expect(fail10103.error).toBe('CHOICE_PRECONDITION_UNMET');
+    expect(fail10103.message).toContain('CM40204');
+    expect(fail10103.message).toContain('CM40203');
   });
 });

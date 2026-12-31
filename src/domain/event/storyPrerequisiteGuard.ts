@@ -202,6 +202,50 @@ function suggestCommissionAction(
     return { call: { tool: 'game_dispatch_mission', args: { commissionId: commId, partyId: ctx.activePartyId } }, hint: '' };
 }
 
+export interface MaterialSourceHint {
+    itemId: string;
+    name: string;
+    suggestedCommissions: string[];
+    primaryCommissionId?: string;
+    hint: string;
+}
+
+const MATERIAL_SOURCE_OVERRIDES: Record<string, { commissions: string[]; harvestNote?: string }> = {
+    MT21006: { commissions: ['CM40217'] },
+    MT21004: { commissions: ['CM40207', 'CM40101', 'CM40102'] },
+    MT31005: { commissions: ['CM40204', 'CM40202'], harvestNote: '或於平原／森林對野豬、野豬崽、森林狼、暴熊使用解體取得' },
+    MT11004: { commissions: ['CM40203', 'CM40206', 'CM40208'], harvestNote: '或於平原／暗渠對地精、竊鼠、盜賊使用解體取得' },
+    MT41005: { commissions: ['CM40205', 'CM40409'], harvestNote: '或於暗渠對工蟻、兵蟻使用解體取得' },
+    MT11001: { commissions: ['CM40208'] },
+    MT31006: { commissions: ['CM40204'], harvestNote: '或於平原／森林對野豬、森林狼、暴熊、野兔使用解體取得' },
+    MT21011: { commissions: ['CM40201'] },
+};
+
+export function getMaterialSourceHint(itemId: string): MaterialSourceHint | undefined {
+    const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
+    const name = itemDef?.name ?? itemId;
+    const override = MATERIAL_SOURCE_OVERRIDES[itemId];
+    const dynamicComms = SEEDED_COMMISSIONS
+        .filter((c) => !c.isOneTimeStory && (c.lootTable ?? []).some((l) => l.itemId === itemId))
+        .map((c) => c.id);
+    const commissions = override
+        ? Array.from(new Set([...override.commissions, ...dynamicComms]))
+        : dynamicComms;
+    if (commissions.length === 0) return undefined;
+    const primaryCommissionId = commissions[0];
+    const primaryComm = SEEDED_COMMISSIONS.find((c) => c.id === primaryCommissionId);
+    const commList = commissions.slice(0, 3).join('／');
+    const titlePart = primaryComm ? `（如 ${primaryComm.id}「${primaryComm.title}」）` : '';
+    const harvestPart = override?.harvestNote ? `，${override.harvestNote}` : '';
+    return {
+        itemId,
+        name,
+        suggestedCommissions: commissions,
+        primaryCommissionId,
+        hint: `可承接委託 ${commList}${titlePart} 取得 ${name}${harvestPart}`
+    };
+}
+
 export function validateStoryAdvance(
     act: { id: string; nodes: ReadonlyArray<{ eventLock?: EventLockDefinition }> },
     acts: ReadonlyArray<{ id: string }>,
@@ -314,10 +358,13 @@ export function validateStoryAdvance(
                     const remain = Math.max(0, reqQty - curQty);
                     const estRuns = Math.max(1, Math.ceil(remain / 8));
                     extraHint += `（可承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇，每趟約 8–10 個、尚需約 ${estRuns} 趟）${res.hint}`;
-                } else if (itemId === 'MT21004') {
-                    const res = suggestCommissionAction('CM40207', ctx);
-                    suggestedCall = res.call;
-                    extraHint += `（可承接委託 CM40207／CM40101／CM40102 取得晨星淚）${res.hint}`;
+                } else if (itemId) {
+                    const srcHint = getMaterialSourceHint(itemId);
+                    if (srcHint?.primaryCommissionId) {
+                        const res = suggestCommissionAction(srcHint.primaryCommissionId, ctx);
+                        suggestedCall = res.call;
+                        extraHint += `（${srcHint.hint}）${res.hint}`;
+                    }
                 }
             }
             return {

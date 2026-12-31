@@ -433,7 +433,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 2, phaseName: '採集作業', ticksCount: 2, spawnMatrix: { revealedMonsters: ['token_hare_1'], revealedResources: ['res_dawnstar_tears', 'res_stone'] } },
       { phaseIndex: 3, phaseName: '清點返程', ticksCount: 1, spawnMatrix: { revealedResources: ['res_wood'] } }
     ],
-    lootTable: [{ itemId: 'MT21014', minQty: 2, maxQty: 5, weight: 100 }, { itemId: 'MT11002', minQty: 1, maxQty: 3, weight: 80 }]
+    lootTable: [{ itemId: 'MT21014', minQty: 2, maxQty: 5, weight: 100 }, { itemId: 'MT11002', minQty: 1, maxQty: 3, weight: 80 }, { itemId: 'MT21011', minQty: 2, maxQty: 4, weight: 85 }]
   },
   {
     id: 'CM40202',
@@ -453,7 +453,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 2, phaseName: '伐採原木', ticksCount: 3, spawnMatrix: { revealedMonsters: ['token_boar_piglet_1', 'token_hare_1'], revealedResources: ['res_wood', 'res_wood'] } },
       { phaseIndex: 3, phaseName: '運載返城', ticksCount: 1, spawnMatrix: { revealedResources: ['res_wood'] } }
     ],
-    lootTable: [{ itemId: 'MT21001', minQty: 3, maxQty: 6, weight: 100 }, { itemId: 'MT31004', minQty: 1, maxQty: 2, weight: 60 }]
+    lootTable: [{ itemId: 'MT21001', minQty: 3, maxQty: 6, weight: 100 }, { itemId: 'MT31004', minQty: 1, maxQty: 2, weight: 60 }, { itemId: 'MT31005', minQty: 1, maxQty: 3, weight: 80 }]
   },
   {
     id: 'CM40203',
@@ -473,7 +473,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 2, phaseName: '暗溝打撈', ticksCount: 3, spawnMatrix: { revealedMonsters: ['token_poison_bat_1'], revealedResources: ['res_wood', 'res_stone'], environmentHazards: ['env_muddy_swamp'] } },
       { phaseIndex: 3, phaseName: '攀梯返程', ticksCount: 1, spawnMatrix: { revealedResources: [] } }
     ],
-    lootTable: [{ itemId: 'MT11005', minQty: 2, maxQty: 4, weight: 100 }, { itemId: 'MT41012', minQty: 2, maxQty: 4, weight: 90 }]
+    lootTable: [{ itemId: 'MT11004', minQty: 2, maxQty: 4, weight: 100 }, { itemId: 'MT11005', minQty: 2, maxQty: 4, weight: 100 }, { itemId: 'MT41012', minQty: 2, maxQty: 4, weight: 90 }]
   },
   {
     id: 'CM40204',
@@ -493,7 +493,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 2, phaseName: '野豬決戰', ticksCount: 2, spawnMatrix: { revealedMonsters: ['token_wild_boar_1', 'token_boar_piglet_1'] } },
       { phaseIndex: 3, phaseName: '護送農產', ticksCount: 1, spawnMatrix: { revealedResources: ['res_wood'] } }
     ],
-    lootTable: [{ itemId: 'MT31004', minQty: 2, maxQty: 3, weight: 100 }, { itemId: 'MT21001', minQty: 1, maxQty: 2, weight: 80 }]
+    lootTable: [{ itemId: 'MT31004', minQty: 2, maxQty: 3, weight: 100 }, { itemId: 'MT31005', minQty: 2, maxQty: 3, weight: 90 }, { itemId: 'MT31006', minQty: 2, maxQty: 3, weight: 85 }, { itemId: 'MT21001', minQty: 1, maxQty: 2, weight: 80 }]
   },
   {
     id: 'CM40205',
@@ -533,7 +533,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 2, phaseName: '閥門殲敵', ticksCount: 3, spawnMatrix: { revealedMonsters: ['token_goblin_1', 'token_goblin_2', 'token_poison_bat_1'] } },
       { phaseIndex: 3, phaseName: '重啟水閥', ticksCount: 1, spawnMatrix: { revealedResources: ['res_stone'] } }
     ],
-    lootTable: [{ itemId: 'MT31003', minQty: 2, maxQty: 4, weight: 100 }, { itemId: 'MT91002', minQty: 2, maxQty: 3, weight: 80 }]
+    lootTable: [{ itemId: 'MT31003', minQty: 2, maxQty: 4, weight: 100 }, { itemId: 'MT11004', minQty: 2, maxQty: 3, weight: 85 }, { itemId: 'MT91002', minQty: 2, maxQty: 3, weight: 80 }]
   },
   {
     id: 'CM40207',
@@ -573,7 +573,7 @@ export const SEEDED_COMMISSIONS: MasterCommission[] = [
       { phaseIndex: 2, phaseName: '突破重圍', ticksCount: 3, spawnMatrix: { revealedMonsters: ['token_wild_boar_1', 'token_goblin_1', 'token_boar_piglet_1'], revealedResources: ['res_stone'] } },
       { phaseIndex: 3, phaseName: '押運進城', ticksCount: 2, spawnMatrix: { revealedMonsters: ['token_hare_1'], revealedResources: ['res_stone'] } }
     ],
-    lootTable: [{ itemId: 'MT11001', minQty: 1, maxQty: 3, weight: 80 }, { itemId: 'MT11002', minQty: 3, maxQty: 6, weight: 100 }]
+    lootTable: [{ itemId: 'MT11001', minQty: 2, maxQty: 4, weight: 95 }, { itemId: 'MT11004', minQty: 2, maxQty: 4, weight: 90 }, { itemId: 'MT11002', minQty: 3, maxQty: 6, weight: 100 }]
   },
 
   // =============================================================

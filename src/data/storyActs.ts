@@ -1786,9 +1786,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '加加萊',
-        text: '原本的皮革被佐咪賭氣鎖在庫房裡了……我需要重新收集材料：[硬皮]*30、[金屬廢料]*30、還有用來酸洗軟化生皮的 [蟻酸]*10！拜託你了！',
+        text: '原本的皮革被佐咪賭氣鎖在庫房裡了……我需要重新收集材料：[硬皮]*10、[金屬廢料]*10、還有用來酸洗軟化生皮的 [蟻酸]*6！拜託你了！',
         choices: [
-          { label: '交付製作材料 (硬皮*30、金屬廢料*30、蟻酸*10)', actionValue: 'deliver_couple_materials' }
+          { label: '交付製作材料 (硬皮*10、金屬廢料*10、蟻酸*6)', actionValue: 'deliver_couple_materials' }
         ]
       }
     ]
@@ -1867,9 +1867,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '佛卡',
-        text: '人家不服輸！技術不夠，就用男大姊的肌肉與熱血來湊！冒險者，快幫人家搜集大量的鍛造素材：[黑鐵礦石]*50、[金屬廢料]*50！人家要把全身力量灌進去！',
+        text: '人家不服輸！技術不夠，就用男大姊的肌肉與熱血來湊！冒險者，快幫人家搜集鍛造素材：[黑鐵礦石]*12、[金屬廢料]*12！人家要把全身力量灌進去！',
         choices: [
-          { label: '交付鍛造素材 (黑鐵礦石*50、金屬廢料*50)', actionValue: 'deliver_foca_ore_materials' }
+          { label: '交付鍛造素材 (黑鐵礦石*12、金屬廢料*12)', actionValue: 'deliver_foca_ore_materials' }
         ]
       }
     ]
@@ -1887,9 +1887,9 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '佛卡',
-        text: '快救救人家！帶回 [野獸精肉]*50、[高能塊莖]*50 給我！拜託泰納婆婆幫我煮一鍋大餐……',
+        text: '快救救人家！帶回 [野獸精肉]*12、[高能塊莖]*12 給我！拜託泰納婆婆幫我煮一鍋大餐……',
         choices: [
-          { label: '交付食補素材 (野獸精肉*50、高能塊莖*50)', actionValue: 'deliver_foca_food_materials' }
+          { label: '交付食補素材 (野獸精肉*12、高能塊莖*12)', actionValue: 'deliver_foca_food_materials' }
         ]
       }
     ]
@@ -2072,7 +2072,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10106_01',
     title: '支線：泰納婆婆的草藥蒐集 [S1: 晨星之淚]',
-    summary: '泰納婆婆收購 10 份晨星淚（MT21004）以調配秘藥，可重複繳交。',
+    summary: '泰納婆婆收購 5 份晨星淚（MT21004）以調配秘藥，可重複繳交。',
     nodes: [
       {
         nodeOrder: 1,
@@ -2089,7 +2089,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         speaker: '泰納',
         text: '普通人常把那點嫩芽當雜草拔了，真是暴殄天物。你若是在草叢裡摘著了 [晨星淚的花]，儘管拿來找老身換點熱食和銀幣。老身這鍋藥膏，就指望你們這些俐落的年輕人了。',
         choices: [
-          { label: '繳交 10 份 [晨星淚]（MT21004）', actionValue: 'teyna_herb_repeat_handin' }
+          { label: '繳交 5 份 [晨星淚]（MT21004）', actionValue: 'teyna_herb_repeat_handin' }
         ]
       }
     ]

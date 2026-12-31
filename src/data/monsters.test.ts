@@ -158,4 +158,19 @@ describe('Slice 51 & Relational 3NF Monster/Item Database Verification', () => {
       expect(itemIdSet.has(effRec.itemId)).toBe(true);
     }
   });
+
+  it('Issue #3: provides E/D commission lootTable and monster corpse drop sources for hard leather (MT31005) and metal scrap (MT11004)', () => {
+    const edComms = SEEDED_COMMISSIONS.filter((c) => c.rank === 'E' || c.rank === 'D');
+    const hasCommDrop = (itemId: string) =>
+      edComms.some((c) => (c.lootTable ?? []).some((l) => l.itemId === itemId));
+    expect(hasCommDrop('MT31005')).toBe(true);
+    expect(hasCommDrop('MT11004')).toBe(true);
+    expect(hasCommDrop('MT31006')).toBe(true);
+    expect(hasCommDrop('MT21011')).toBe(true);
+    expect(hasCommDrop('MT11001')).toBe(true);
+    expect(hasCommDrop('MT41005')).toBe(true);
+
+    expect(SEEDED_MONSTER_DROPS.some((d) => d.itemId === 'MT31005' && d.monsterCanonicalId === 'MO12002')).toBe(true);
+    expect(SEEDED_MONSTER_DROPS.some((d) => d.itemId === 'MT11004' && d.monsterCanonicalId === 'MO62001')).toBe(true);
+  });
 });

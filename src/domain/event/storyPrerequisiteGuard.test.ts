@@ -225,4 +225,42 @@ describe('validateStoryAdvance', () => {
         expect(skillsEntry).toBeDefined();
         expect(skillsEntry?.body).toContain('usageSpec');
     });
+
+    it('Issue #3: provides suggested commission source hints for hard leather, metal scrap, ant acid, ore, meat, tuber in HAVE_ITEM_QTY locks', () => {
+        const testItems: Array<{ itemId: string; expectedComm: string }> = [
+            { itemId: 'MT31005', expectedComm: 'CM40204' },
+            { itemId: 'MT11004', expectedComm: 'CM40203' },
+            { itemId: 'MT41005', expectedComm: 'CM40205' },
+            { itemId: 'MT11001', expectedComm: 'CM40208' },
+            { itemId: 'MT31006', expectedComm: 'CM40204' },
+            { itemId: 'MT21011', expectedComm: 'CM40201' },
+            { itemId: 'MT21004', expectedComm: 'CM40207' },
+        ];
+        for (const { itemId, expectedComm } of testItems) {
+            const act = {
+                id: `act_test_mat_${itemId}`,
+                nodes: [
+                    {
+                        eventLock: {
+                            id: `lock_${itemId}`,
+                            condition: { type: 'HAVE_ITEM_QTY', itemId, minQty: 5 },
+                            promptText: `收集素材 ${itemId}`,
+                        },
+                    },
+                ],
+            };
+            const res = validateStoryAdvance(act as any, [act as any], [], undefined, {
+                visitedNpcs: {},
+                equippedItemIds: [],
+                equippedSkills: [],
+                completedMissionsCount: 0,
+                inventory: [],
+            });
+            expect(res.allowed, itemId).toBe(false);
+            if (!res.allowed) {
+                expect(res.blockedBy.reason, itemId).toContain(expectedComm);
+                expect(res.blockedBy.suggestedCall, itemId).toBeDefined();
+            }
+        }
+    });
 });

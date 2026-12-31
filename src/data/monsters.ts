@@ -624,15 +624,18 @@ export const SEEDED_MONSTER_DROPS: MonsterDropRecord[] = [
   // MO12001: 野豬崽
   { id: 'MD00010', monsterCanonicalId: 'MO12001', itemId: 'MT31004', itemCanonicalId: 'MT31004', weight: 60, requiredSkillTag: 'skinning', isSpeciesExclusive: true },
   { id: 'MD00011', monsterCanonicalId: 'MO12001', itemId: 'MT31006', itemCanonicalId: 'MT31006', weight: 40, requiredSkillTag: 'anatomy', isSpeciesExclusive: false },
+  { id: 'MD00095', monsterCanonicalId: 'MO12001', itemId: 'MT31005', itemCanonicalId: 'MT31005', weight: 25, requiredSkillTag: 'skinning', isSpeciesExclusive: false },
 
   // MO12002: 野豬
   { id: 'MD00012', monsterCanonicalId: 'MO12002', itemId: 'MT31011', itemCanonicalId: 'MT31011', weight: 40, requiredSkillTag: 'anatomy', isSpeciesExclusive: true },
   { id: 'MD00013', monsterCanonicalId: 'MO12002', itemId: 'MT31004', itemCanonicalId: 'MT31004', weight: 40, requiredSkillTag: 'skinning', isSpeciesExclusive: true },
   { id: 'MD00014', monsterCanonicalId: 'MO12002', itemId: 'MT31006', itemCanonicalId: 'MT31006', weight: 20, isSpeciesExclusive: false },
+  { id: 'MD00094', monsterCanonicalId: 'MO12002', itemId: 'MT31005', itemCanonicalId: 'MT31005', weight: 30, isSpeciesExclusive: false },
 
   // MO11002: 竊鼠
   { id: 'MD00015', monsterCanonicalId: 'MO11002', itemId: 'MT31009', itemCanonicalId: 'MT31009', weight: 70, requiredSkillTag: 'anatomy', isSpeciesExclusive: true },
   { id: 'MD00016', monsterCanonicalId: 'MO11002', itemId: 'MT91004', itemCanonicalId: 'MT91004', weight: 30, requiredSkillTag: 'scavenge', isSpeciesExclusive: true },
+  { id: 'MD00098', monsterCanonicalId: 'MO11002', itemId: 'MT11004', itemCanonicalId: 'MT11004', weight: 25, isSpeciesExclusive: false },
 
   // MO17001: 溝鼠
   { id: 'MD00017', monsterCanonicalId: 'MO17001', itemId: 'MT31010', itemCanonicalId: 'MT31010', weight: 55, requiredSkillTag: 'skinning', isSpeciesExclusive: true },
@@ -673,6 +676,7 @@ export const SEEDED_MONSTER_DROPS: MonsterDropRecord[] = [
   { id: 'MD00038', monsterCanonicalId: 'MO62001', itemId: 'MT91005', itemCanonicalId: 'MT91005', weight: 45, requiredSkillTag: 'scavenge', isSpeciesExclusive: true },
   { id: 'MD00039', monsterCanonicalId: 'MO62001', itemId: 'MT91002', itemCanonicalId: 'MT91002', weight: 40, isSpeciesExclusive: false },
   { id: 'MD00040', monsterCanonicalId: 'MO62001', itemId: 'MT11002', itemCanonicalId: 'MT11002', weight: 15, isSpeciesExclusive: false },
+  { id: 'MD00097', monsterCanonicalId: 'MO62001', itemId: 'MT11004', itemCanonicalId: 'MT11004', weight: 30, isSpeciesExclusive: false },
 
   // MO24001: 黑蠍
   { id: 'MD00041', monsterCanonicalId: 'MO24001', itemId: 'MT41009', itemCanonicalId: 'MT41009', weight: 45, requiredSkillTag: 'anatomy', isSpeciesExclusive: true },
@@ -712,11 +716,13 @@ export const SEEDED_MONSTER_DROPS: MonsterDropRecord[] = [
   { id: 'MD00061', monsterCanonicalId: 'MO64001', itemId: 'MT91006', itemCanonicalId: 'MT91006', weight: 45, requiredSkillTag: 'scavenge', isSpeciesExclusive: true },
   { id: 'MD00062', monsterCanonicalId: 'MO64001', itemId: 'MT91002', itemCanonicalId: 'MT91002', weight: 35, isSpeciesExclusive: false },
   { id: 'MD00063', monsterCanonicalId: 'MO64001', itemId: 'MT31005', itemCanonicalId: 'MT31005', weight: 20, isSpeciesExclusive: false },
+  { id: 'MD00099', monsterCanonicalId: 'MO64001', itemId: 'MT11004', itemCanonicalId: 'MT11004', weight: 25, isSpeciesExclusive: false },
 
   // MO31001: 森林狼
   { id: 'MD00064', monsterCanonicalId: 'MO31001', itemId: 'MT31001', itemCanonicalId: 'MT31001', weight: 65, isSpeciesExclusive: true },
   { id: 'MD00065', monsterCanonicalId: 'MO31001', itemId: 'MT31006', itemCanonicalId: 'MT31006', weight: 30, isSpeciesExclusive: false },
   { id: 'MD00066', monsterCanonicalId: 'MO31001', itemId: 'MT32010', itemCanonicalId: 'MT32010', weight: 5, isSpeciesExclusive: true },
+  { id: 'MD00096', monsterCanonicalId: 'MO31001', itemId: 'MT31005', itemCanonicalId: 'MT31005', weight: 20, isSpeciesExclusive: false },
 
   // MO35001: 幽靈狼
   { id: 'MD00067', monsterCanonicalId: 'MO35001', itemId: 'MT32002', itemCanonicalId: 'MT32002', weight: 45, requiredSkillTag: 'skinning', isSpeciesExclusive: true },

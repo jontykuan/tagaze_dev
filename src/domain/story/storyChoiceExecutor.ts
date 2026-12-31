@@ -138,6 +138,39 @@ const TRACK_MAP: Record<string, { type: 'skill' | 'item'; id: string; silver: nu
   ql20118_track_b_blueprint_robe: { type: 'item', id: 'MT81013', silver: 400, exp: 250, rep: 5 }
 };
 
+export interface StoryChoiceMaterialRequirement {
+  itemId: string;
+  requiredQty: number;
+}
+
+const STORY_CHOICE_MATERIAL_REQUIREMENTS: Record<string, readonly StoryChoiceMaterialRequirement[]> = {
+  deliver_couple_materials: [
+    { itemId: 'MT31005', requiredQty: 10 },
+    { itemId: 'MT11004', requiredQty: 10 },
+    { itemId: 'MT41005', requiredQty: 6 }
+  ],
+  foca_craft_bandolier: [
+    { itemId: 'MT31005', requiredQty: 10 },
+    { itemId: 'MT11004', requiredQty: 10 },
+    { itemId: 'MT41005', requiredQty: 5 }
+  ],
+  deliver_foca_ore_materials: [
+    { itemId: 'MT11001', requiredQty: 12 },
+    { itemId: 'MT11004', requiredQty: 12 }
+  ],
+  deliver_foca_food_materials: [
+    { itemId: 'MT31006', requiredQty: 12 },
+    { itemId: 'MT21011', requiredQty: 12 }
+  ],
+  teyna_herb_repeat_handin: [
+    { itemId: 'MT21004', requiredQty: 5 }
+  ]
+};
+
+export function getStoryChoiceMaterialRequirements(actionValue: string): readonly StoryChoiceMaterialRequirement[] {
+  return STORY_CHOICE_MATERIAL_REQUIREMENTS[actionValue] ?? [];
+}
+
 export function resolveStoryChoiceSkillId(actionValue: string): string | undefined {
   const track = TRACK_MAP[actionValue];
   if (track?.type === 'skill') return track.id;
@@ -293,10 +326,10 @@ export function executeStoryChoice(
     const leather = getItemQty(character, 'MT31005');
     const metal = getItemQty(character, 'MT11004');
     const acid = getItemQty(character, 'MT41005');
-    if (leather >= 30 && metal >= 30 && acid >= 10) {
-      removeItemQty(character, 'MT31005', 30);
-      removeItemQty(character, 'MT11004', 30);
-      removeItemQty(character, 'MT41005', 10);
+    if (leather >= 10 && metal >= 10 && acid >= 6) {
+      removeItemQty(character, 'MT31005', 10);
+      removeItemQty(character, 'MT11004', 10);
+      removeItemQty(character, 'MT41005', 6);
       return {
         applied: true,
         message: '前往鍛造鋪找佛卡借用火爐。',
@@ -304,11 +337,12 @@ export function executeStoryChoice(
         logCategory: 'story'
       };
     }
-    const msg = formatShortage([
-      { name: '硬皮', required: 30, current: leather },
-      { name: '金屬廢料', required: 30, current: metal },
-      { name: '蟻酸', required: 10, current: acid }
+    const baseMsg = formatShortage([
+      { name: '硬皮', required: 10, current: leather },
+      { name: '金屬廢料', required: 10, current: metal },
+      { name: '蟻酸', required: 6, current: acid }
     ]);
+    const msg = `${baseMsg}（建議來源：硬皮可接 CM40204／CM40202 或解體野豬、金屬廢料可接 CM40203／CM40206／CM40208 或解體地精、蟻酸可接 CM40205／CM40409）`;
     return { applied: false, message: msg, error: msg, logCategory: 'action' };
   }
 
@@ -345,30 +379,32 @@ export function executeStoryChoice(
   if (actionValue === 'deliver_foca_ore_materials') {
     const ore = getItemQty(character, 'MT11001');
     const metal = getItemQty(character, 'MT11004');
-    if (ore >= 50 && metal >= 50) {
-      removeItemQty(character, 'MT11001', 50);
-      removeItemQty(character, 'MT11004', 50);
+    if (ore >= 12 && metal >= 12) {
+      removeItemQty(character, 'MT11001', 12);
+      removeItemQty(character, 'MT11004', 12);
       return { applied: true, message: '佛卡開始折疊鍛打。', completedActIds: ['act_10104_01'], logCategory: 'story' };
     }
-    const msg = formatShortage([
-      { name: '黑鐵礦石', required: 50, current: ore },
-      { name: '金屬廢料', required: 50, current: metal }
+    const baseMsg = formatShortage([
+      { name: '黑鐵礦石', required: 12, current: ore },
+      { name: '金屬廢料', required: 12, current: metal }
     ]);
+    const msg = `${baseMsg}（建議來源：黑鐵礦石可接 CM40208、金屬廢料可接 CM40203／CM40206／CM40208 或解體地精／竊鼠）`;
     return { applied: false, message: msg, error: msg, logCategory: 'action' };
   }
 
   if (actionValue === 'deliver_foca_food_materials') {
     const meat = getItemQty(character, 'MT31006');
     const tuber = getItemQty(character, 'MT21011');
-    if (meat >= 50 && tuber >= 50) {
-      removeItemQty(character, 'MT31006', 50);
-      removeItemQty(character, 'MT21011', 50);
+    if (meat >= 12 && tuber >= 12) {
+      removeItemQty(character, 'MT31006', 12);
+      removeItemQty(character, 'MT21011', 12);
       return { applied: true, message: '前往道具店找泰納。', completedActIds: ['act_10104_02'], logCategory: 'story' };
     }
-    const msg = formatShortage([
-      { name: '野獸精肉', required: 50, current: meat },
-      { name: '高能塊莖', required: 50, current: tuber }
+    const baseMsg = formatShortage([
+      { name: '野獸精肉', required: 12, current: meat },
+      { name: '高能塊莖', required: 12, current: tuber }
     ]);
+    const msg = `${baseMsg}（建議來源：野獸精肉可接 CM40204 或解體野豬／森林狼、高能塊莖可接 CM40201）`;
     return { applied: false, message: msg, error: msg, logCategory: 'action' };
   }
 
@@ -1031,8 +1067,8 @@ export function executeStoryChoice(
   if (actionValue === 'teyna_herb_repeat_handin') {
     const tearCount = getItemQty(character, 'MT21004');
     const legacyCount = getItemQty(character, 'MT21001');
-    if (tearCount >= 10 || legacyCount >= 100) {
-      if (tearCount >= 10) removeItemQty(character, 'MT21004', 10);
+    if (tearCount >= 5 || legacyCount >= 100) {
+      if (tearCount >= 5) removeItemQty(character, 'MT21004', 5);
       else removeItemQty(character, 'MT21001', 100);
       const repeatCount = character.flags.teyna_herb_repeat_count || 0;
       const reward = evaluateTeynaHerbReward(repeatCount);
@@ -1048,7 +1084,7 @@ export function executeStoryChoice(
         logCategory: 'action'
       };
     }
-    const msg = `[任務] 素材不足：[晨星淚](MT21004) 尚缺 ${10 - tearCount}（可承接委託 CM40207／CM40101／CM40102 取得）`;
+    const msg = `[任務] 素材不足：[晨星淚](MT21004) 尚缺 ${5 - tearCount}（可承接委託 CM40207／CM40101／CM40102 取得）`;
     return { applied: false, message: msg, error: msg, logCategory: 'action' };
   }
 

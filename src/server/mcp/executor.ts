@@ -35,8 +35,8 @@ import { SEEDED_SKILLS, formatSkillUsageSpec } from '../../data/skills';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
-import { validateStoryAdvance, validateStoryOrderAndChoice, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
-import { executeStoryChoice, resolveStoryChoiceSkillId } from '../../domain/story/storyChoiceExecutor';
+import { validateStoryAdvance, validateStoryOrderAndChoice, getMaterialSourceHint, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
+import { executeStoryChoice, resolveStoryChoiceSkillId, getStoryChoiceMaterialRequirements } from '../../domain/story/storyChoiceExecutor';
 import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
 import type { RateLimiter } from '../../domain/security/rateLimiter';
@@ -207,6 +207,20 @@ function enrichStoryChoices<T extends { label: string; actionValue?: string }>(
         )
       : undefined;
     const usageSpec = skill ? formatSkillUsageSpec(skill) : undefined;
+    const matReqs = c.actionValue ? getStoryChoiceMaterialRequirements(c.actionValue) : [];
+    const materialSources = matReqs.length > 0
+      ? matReqs
+          .map((req) => {
+            const src = getMaterialSourceHint(req.itemId);
+            return {
+              itemId: req.itemId,
+              name: src?.name ?? req.itemId,
+              requiredQty: req.requiredQty,
+              suggestedCommissions: src?.suggestedCommissions ?? [],
+              hint: src?.hint ?? ''
+            };
+          })
+      : undefined;
     return {
       ...c,
       label: resolveNarrativeText(c.label),
@@ -222,7 +236,8 @@ function enrichStoryChoices<T extends { label: string; actionValue?: string }>(
               usageSpec
             }
           }
-        : {})
+        : {}),
+      ...(materialSources ? { materialSources } : {})
     };
   });
 }
