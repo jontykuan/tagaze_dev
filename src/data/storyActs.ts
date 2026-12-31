@@ -2968,7 +2968,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10116_03',
     title: '支線：藍舌的殘影：斥侯的信條 [S3: 密探密信與立場表態]',
-    summary: '繳獲殘存密信，面臨斯提爾關聯表態與技法/圖紙雙軌抉擇。',
+    summary: '繳獲殘存密信，面臨斯提爾關聯立場表態。',
     nodes: [
       {
         nodeOrder: 1,
@@ -2978,9 +2978,16 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
           { label: '推測當年必有隱情，暫不認定背叛 [保留判斷]', actionValue: 'ql20116_stance_restoration' },
           { label: '傾向採信王國史書記載，但仍需查證 [官方說法]', actionValue: 'ql20116_stance_kingdom' }
         ]
-      },
+      }
+    ]
+  },
+  {
+    id: 'act_10116_04',
+    title: '支線：藍舌的殘影：斥侯的信條 [S4: 技法與圖紙酬勞]',
+    summary: '立場表態完成後，從致命技法與特殊圖紙中擇一作為酬勞。',
+    nodes: [
       {
-        nodeOrder: 2,
+        nodeOrder: 1,
         speaker: '昆比',
         text: '這份表態我替你記下了。既然委託告一段落，按照公會規矩，你可以在致命技法與特殊圖紙中選擇一項作為酬勞。',
         choices: [
@@ -3026,7 +3033,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10117_03',
     title: '支線：灰燼中的魔導齒輪：斯提爾流亡工匠 [S3: 魔導核心的歸宿]',
-    summary: '水閘修復完成，抉擇保留核心火種或上繳王國監管，並選擇獎勵軌道。',
+    summary: '水閘修復完成，抉擇保留核心火種或上繳王國監管。',
     nodes: [
       {
         nodeOrder: 1,
@@ -3036,9 +3043,16 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
           { label: '主張協助流亡工匠保留復國火種 [斯提爾立場]', actionValue: 'ql20117_stance_restoration' },
           { label: '主張移交聖都王國公會監管 [王國立場]', actionValue: 'ql20117_stance_kingdom' }
         ]
-      },
+      }
+    ]
+  },
+  {
+    id: 'act_10117_04',
+    title: '支線：灰燼中的魔導齒輪：斯提爾流亡工匠 [S4: 搶修酬勞擇一]',
+    summary: '立場已定，從破壞重技與魔導飾品圖紙中擇一作為酬勞。',
+    nodes: [
       {
-        nodeOrder: 2,
+        nodeOrder: 1,
         speaker: '巴尼',
         text: '立場已定。不論未來局勢如何，你在搶修工程中的表現有目共睹，選一項獎勵吧。',
         choices: [
@@ -3083,7 +3097,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10118_03',
     title: '支線：魔女的餘燼：寧根海姆的禁書殘頁 [S3: 禁忌手稿的去向]',
-    summary: '手稿回收，抉擇交由放逐者自主反制或聖所封印，並選擇技法/圖紙雙軌。',
+    summary: '手稿回收，抉擇交由放逐學者研究或聖所嚴密封存。',
     nodes: [
       {
         nodeOrder: 1,
@@ -3093,9 +3107,16 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
           { label: '建議交由放逐學者封存研究 [保存研究]', actionValue: 'ql20118_stance_restoration' },
           { label: '建議交由聖所嚴密查封歸檔 [聖所封存]', actionValue: 'ql20118_stance_kingdom' }
         ]
-      },
+      }
+    ]
+  },
+  {
+    id: 'act_10118_04',
+    title: '支線：魔女的餘燼：寧根海姆的禁書殘頁 [S4: 技法與圖紙謝禮]',
+    summary: '立場已記錄，從光輝法術、冥想法與法袍圖紙中擇一作為謝禮。',
+    nodes: [
       {
-        nodeOrder: 2,
+        nodeOrder: 1,
         speaker: '多多羅',
         text: '我已記錄你的選擇。作為平息魔力暴動的謝禮，你可以挑選一項屬於你的成果。',
         choices: [

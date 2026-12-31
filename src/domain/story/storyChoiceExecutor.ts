@@ -138,6 +138,12 @@ const TRACK_MAP: Record<string, { type: 'skill' | 'item'; id: string; silver: nu
   ql20118_track_b_blueprint_robe: { type: 'item', id: 'MT81013', silver: 400, exp: 250, rep: 5 }
 };
 
+export function resolveStoryChoiceSkillId(actionValue: string): string | undefined {
+  const track = TRACK_MAP[actionValue];
+  if (track?.type === 'skill') return track.id;
+  return undefined;
+}
+
 /**
  * Pure domain executor for all story node `actionValue` choices across `storyActs`.
  */
@@ -1212,10 +1218,12 @@ export function executeStoryChoice(
     const prefix = actionValue.slice(0, 7);
     const stance = actionValue.endsWith('_restoration') ? 'RESTORATION' : 'KINGDOM';
     character.flags[`stance_${prefix}`] = stance;
+    const nextActId = `act_10${prefix.slice(4, 7)}_04`;
     return {
       applied: true,
       message: `已記錄立場：[${stance}]。`,
-      nextNodeIndex: 1,
+      nextActId,
+      nextNodeIndex: 0,
       logCategory: 'story'
     };
   }

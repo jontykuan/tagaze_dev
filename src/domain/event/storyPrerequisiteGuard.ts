@@ -1,5 +1,24 @@
 import { evaluateEventLock, type EventLockDefinition } from './eventLock';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
+import { SEEDED_ITEMS } from '../../data/items';
+
+export const NON_REPEATABLE_SIDEQUEST_TERMINAL_ACTS: ReadonlySet<string> = new Set([
+    'act_10108_03',
+    'act_10109_03',
+    'act_10110_03',
+    'act_10111_03',
+    'act_10112_04',
+    'act_10113_03',
+    'act_10114_03',
+    'act_10115_04',
+    'act_10116_04',
+    'act_10117_04',
+    'act_10118_04',
+]);
+
+const NON_REPEATABLE_SIDEQUEST_PREFIXES: ReadonlySet<string> = new Set(
+    Array.from(NON_REPEATABLE_SIDEQUEST_TERMINAL_ACTS, (id) => id.replace(/_\d+$/, ''))
+);
 
 export interface StoryGuardContext {
     currentFacilityId?: string;
@@ -30,6 +49,7 @@ export type StoryAdvanceValidation =
             reason: string;
             unlockAction: string;
             suggestedCall?: { tool: string; args: Record<string, unknown> };
+            deductsItems?: Array<{ itemId: string; name: string; quantity: number }>;
         };
     };
 
@@ -39,6 +59,20 @@ export function validateStoryOrderAndChoice(
     completedActs: readonly string[],
     choiceIndex?: number,
 ): StoryAdvanceValidation {
+    const actPrefix = act.id.replace(/_\d+$/, '');
+    if (
+        (NON_REPEATABLE_SIDEQUEST_TERMINAL_ACTS.has(act.id) || NON_REPEATABLE_SIDEQUEST_PREFIXES.has(actPrefix)) &&
+        completedActs.includes(act.id)
+    ) {
+        return {
+            allowed: false,
+            blockedBy: {
+                code: 'SIDEQUEST_ALREADY_COMPLETED',
+                reason: `支線章節 ${act.id} 已完成且不可重複推進或重選獎勵`,
+                unlockAction: 'SELECT_OTHER_ACT',
+            },
+        };
+    }
     const CHAPTER_PREREQ: Record<string, string> = {
         act_10010_01: 'act_10000_06',
         act_10020_01: 'act_10010_06',
@@ -198,6 +232,7 @@ export function validateStoryAdvance(
             const cond = (lock.condition ?? lock) as Record<string, any>;
             let suggestedCall: { tool: string; args: Record<string, unknown> } | undefined;
             let extraHint = '';
+            let deductsItems: Array<{ itemId: string; name: string; quantity: number }> | undefined;
             if (ev.lockType === 'EQUIP_GEAR') {
                 const reqItems = Array.isArray(cond.itemIds) ? cond.itemIds : (cond.itemId ? [cond.itemId] : ['WP01001', 'AR04001']);
                 const invIds = new Set((ctx.inventory ?? []).map((e: any) => (typeof e === 'string' ? e : String(e?.itemId ?? e?.id ?? ''))));
@@ -242,6 +277,12 @@ export function validateStoryAdvance(
                     return eid === itemId ? sum + (typeof e === 'string' ? 1 : (e?.quantity ?? 1)) : sum;
                 }, 0);
                 extraHint = `（目前進度：${curQty}/${reqQty}）`;
+                if (ev.lockType === 'HAVE_ITEM_QTY' && itemId) {
+                    const itemDef = SEEDED_ITEMS.find((i) => i.id === itemId);
+                    const itemName = itemDef?.name ?? itemId;
+                    deductsItems = [{ itemId, name: itemName, quantity: reqQty }];
+                    extraHint += `（推進此章節將扣除 [${itemName}] ×${reqQty}）`;
+                }
                 if (itemId === 'MT21006') {
                     const res = suggestCommissionAction('CM40217', ctx);
                     suggestedCall = res.call;
@@ -258,7 +299,8 @@ export function validateStoryAdvance(
                     code: 'EVENT_LOCK_UNMET',
                     reason: `${ev.promptText || lock.promptText || '事件鎖條件未滿足'}${extraHint}`,
                     unlockAction,
-                    ...(suggestedCall ? { suggestedCall } : {})
+                    ...(suggestedCall ? { suggestedCall } : {}),
+                    ...(deductsItems ? { deductsItems } : {})
                 }
             };
         }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { validateStoryOrderAndChoice, validateStoryAdvance } from './storyPrerequisiteGuard';
+import {
+    validateStoryOrderAndChoice,
+    validateStoryAdvance,
+    NON_REPEATABLE_SIDEQUEST_TERMINAL_ACTS,
+} from './storyPrerequisiteGuard';
+import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
+import { SEEDED_SKILLS, formatSkillUsageSpec } from '../../data/skills';
+import { findManualEntry } from '../../data/mcpManual';
 
 const makeAct = (id: string, nodeCount = 2) => ({
     id,
@@ -110,5 +117,71 @@ describe('validateStoryAdvance', () => {
             visitedTabs: { party: true },
         });
         expect(res).toEqual({ allowed: true });
+    });
+
+    it('blocks non-repeatable choose-one skill sidequests with SIDEQUEST_ALREADY_COMPLETED', () => {
+        for (const terminalId of NON_REPEATABLE_SIDEQUEST_TERMINAL_ACTS) {
+            const act = SEEDED_QUEST_ACTS.find((a) => a.id === terminalId);
+            expect(act, `expected ${terminalId} to exist in SEEDED_QUEST_ACTS`).toBeDefined();
+            const res = validateStoryOrderAndChoice(act!, SEEDED_QUEST_ACTS, [terminalId]);
+            expect(res.allowed).toBe(false);
+            if (!res.allowed) {
+                expect(res.blockedBy.code).toBe('SIDEQUEST_ALREADY_COMPLETED');
+            }
+        }
+    });
+
+    it('previews MT21004 deduction on act_10030_01 and MT21006 deduction on act_10020_03', () => {
+        const act30 = SEEDED_QUEST_ACTS.find((a) => a.id === 'act_10030_01')!;
+        const res30 = validateStoryAdvance(act30, SEEDED_QUEST_ACTS, ['act_10020_07'], undefined, {
+            currentFacilityId: 'FC00108',
+            visitedNpcs: { NP50130: true },
+            equippedItemIds: [],
+            equippedSkills: [],
+            completedMissionsCount: 0,
+            inventory: [],
+            isInParty: false,
+        });
+        expect(res30.allowed).toBe(false);
+        if (!res30.allowed) {
+            expect(res30.blockedBy.reason).toContain('扣除');
+            expect(res30.blockedBy.reason).toContain('晨星淚');
+            expect(res30.blockedBy.deductsItems).toEqual([{ itemId: 'MT21004', name: '晨星淚', quantity: 1 }]);
+        }
+
+        const act20 = SEEDED_QUEST_ACTS.find((a) => a.id === 'act_10020_03')!;
+        const res20 = validateStoryAdvance(act20, SEEDED_QUEST_ACTS, ['act_10020_02'], undefined, {
+            currentFacilityId: 'FC00104',
+            visitedNpcs: { NP50030: true },
+            equippedItemIds: [],
+            equippedSkills: [],
+            completedMissionsCount: 0,
+            inventory: [],
+        });
+        expect(res20.allowed).toBe(false);
+        if (!res20.allowed) {
+            expect(res20.blockedBy.reason).toContain('扣除');
+            expect(res20.blockedBy.reason).toContain('菌菇');
+            expect(res20.blockedBy.deductsItems).toEqual([{ itemId: 'MT21006', name: '菌菇', quantity: 30 }]);
+        }
+    });
+
+    it('produces non-empty 3-element usageSpec for every skill in SEEDED_SKILLS', () => {
+        expect(SEEDED_SKILLS.length).toBeGreaterThan(0);
+        for (const skill of SEEDED_SKILLS) {
+            const spec = formatSkillUsageSpec(skill);
+            expect(spec.allowedPositions.length, skill.id).toBeGreaterThanOrEqual(1);
+            expect(spec.allowedActions.length, skill.id).toBeGreaterThanOrEqual(1);
+            expect(spec.effectSummary.length, skill.id).toBeGreaterThan(0);
+        }
+    });
+
+    it('documents game_auth, game_get_quest_summary, and skills topic in mcpManual', () => {
+        const quickstart = findManualEntry('mcp_quickstart');
+        expect(quickstart?.body).toContain('game_auth');
+        expect(quickstart?.body).toContain('game_get_quest_summary');
+        const skillsEntry = findManualEntry('skills');
+        expect(skillsEntry).toBeDefined();
+        expect(skillsEntry?.body).toContain('usageSpec');
     });
 });

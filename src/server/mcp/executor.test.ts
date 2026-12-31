@@ -690,7 +690,8 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const list = await executeMcpTool('game_manual', {}, museCaller, deps);
     expect(list.isError).toBe(false);
     const topics = parseResult(list).topics as Array<{ topic: string }>;
-    expect(topics.length).toBe(26);
+    expect(topics.length).toBe(27);
+    expect(topics.some((t) => t.topic === 'skills')).toBe(true);
     expect(topics.some((t) => t.topic === 'story_impact')).toBe(true);
     expect(topics.some((t) => t.topic === 'mcp_quickstart')).toBe(true);
     expect(topics.some((t) => t.topic === 'marks')).toBe(true);
@@ -2003,5 +2004,81 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const badTier = await executeMcpTool('game_look', { talentTier: '99' }, bkCaller, deps);
     expect(badTier.isError).toBe(true);
     expect(parseResult(badTier).error).toBe('INVALID_ARGS');
+  });
+
+  it('wiring-02: blocks replay of completed choose-one skill sidequest with SIDEQUEST_ALREADY_COMPLETED', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('支線防重刷');
+    await store.markActCompleted(charId, 'act_10108_02');
+    const first = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10108_03', actionValue: 'ql20108_track_a_skill_disassemble' },
+      museCaller,
+      deps
+    );
+    expect(first.isError).toBe(false);
+    const afterFirst = await store.getCharacterById(charId);
+    const skillCountAfterFirst = (afterFirst?.learnedSkills ?? []).length;
+    expect(afterFirst?.learnedSkills).toContain('SK40206');
+
+    const replay = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10108_03', actionValue: 'ql20108_track_a_skill_beast' },
+      museCaller,
+      deps
+    );
+    expect(replay.isError).toBe(true);
+    expect(parseResult(replay).error).toBe('SIDEQUEST_ALREADY_COMPLETED');
+    const afterReplay = await store.getCharacterById(charId);
+    expect((afterReplay?.learnedSkills ?? []).length).toBe(skillCountAfterFirst);
+    expect(afterReplay?.learnedSkills).not.toContain('SK10208');
+  });
+
+  it('wiring-02: splits act_10116_03 stance from act_10116_04 reward track and attaches usageSpec to skill choices', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('兩段獎勵測');
+    await store.markActCompleted(charId, 'act_10116_02');
+
+    // Step 1: advance stance in _03
+    const stanceRes = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10116_03', actionValue: 'ql20116_stance_restoration' },
+      museCaller,
+      deps
+    );
+    expect(stanceRes.isError).toBe(false);
+    const afterStance = await store.getCharacterById(charId);
+    expect((afterStance?.flags as Record<string, unknown>)?.stance_ql20116).toBe('RESTORATION');
+
+    // Step 2: inspect _04 choices without choosing yet -> CHOICE_REQUIRED with all 3 reward tracks & usageSpec on skill tracks
+    const inspect04 = await executeMcpTool('game_advance_story', { actId: 'act_10116_04' }, museCaller, deps);
+    expect(inspect04.isError).toBe(true);
+    const inspectData = parseResult(inspect04);
+    expect(inspectData.error).toBe('CHOICE_REQUIRED');
+    const choices = inspectData.choices as Array<{ actionValue: string; usageSpec?: { allowedPositions: string[]; allowedActions: string[]; effectSummary: string } }>;
+    expect(choices.map((c) => c.actionValue)).toEqual([
+      'ql20116_track_a_skill_shadow',
+      'ql20116_track_a_skill_intuition',
+      'ql20116_track_b_blueprint_mask'
+    ]);
+    expect(choices[0].usageSpec?.allowedPositions.length).toBeGreaterThanOrEqual(1);
+    expect(choices[0].usageSpec?.allowedActions.length).toBeGreaterThanOrEqual(1);
+    expect(choices[0].usageSpec?.effectSummary.length).toBeGreaterThan(0);
+    expect(choices[1].usageSpec?.allowedActions).toEqual(['passive']);
+
+    // Step 3: claim reward in _04 and verify replay is blocked
+    const claim04 = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10116_04', actionValue: 'ql20116_track_a_skill_shadow' },
+      museCaller,
+      deps
+    );
+    expect(claim04.isError).toBe(false);
+    const replay04 = await executeMcpTool(
+      'game_advance_story',
+      { actId: 'act_10116_04', actionValue: 'ql20116_track_a_skill_intuition' },
+      museCaller,
+      deps
+    );
+    expect(replay04.isError).toBe(true);
+    expect(parseResult(replay04).error).toBe('SIDEQUEST_ALREADY_COMPLETED');
   });
 });

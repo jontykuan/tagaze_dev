@@ -4039,3 +4039,49 @@ for (const s of SEEDED_SKILLS) {
 export function findMasterSkill(id: string): MasterSkill | undefined {
   return SKILLS_BY_ID.get(id);
 }
+
+export interface SkillUsageSpec {
+  allowedPositions: string[];
+  allowedActions: string[];
+  effectSummary: string;
+}
+
+const CANONICAL_POSITIONS: readonly PartyPosition[] = ['vanguard', 'guerrilla', 'aider', 'rearguard'];
+const ACTION_POSITIONS_MAP: Record<string, readonly PartyPosition[]> = {
+  support: ['vanguard', 'aider', 'rearguard'],
+  scout: ['vanguard', 'guerrilla', 'rearguard'],
+  counter: ['vanguard', 'aider', 'rearguard'],
+  work: ['guerrilla', 'aider', 'rearguard']
+};
+
+export function formatSkillUsageSpec(skill: MasterSkill): SkillUsageSpec {
+  const isPassive = skill.activation === 'passive' || !skill.allowedActions?.length;
+  const allowedActions = isPassive
+    ? ['passive']
+    : Array.from(new Set(skill.allowedActions!));
+
+  let allowedPositions: string[];
+  if (skill.allowedPositions && skill.allowedPositions.length > 0) {
+    allowedPositions = Array.from(new Set(skill.allowedPositions));
+  } else if (isPassive) {
+    allowedPositions = [...CANONICAL_POSITIONS];
+  } else {
+    const posSet = new Set<PartyPosition>();
+    for (const act of allowedActions) {
+      for (const pos of ACTION_POSITIONS_MAP[act] ?? CANONICAL_POSITIONS) {
+        posSet.add(pos);
+      }
+    }
+    allowedPositions = CANONICAL_POSITIONS.filter((p) => posSet.has(p));
+  }
+
+  const desc = skill.description.trim();
+  const tokenNote = skill.tokenEffect?.trim();
+  const effectSummary = tokenNote && !desc.includes(tokenNote) ? `${desc}；${tokenNote}` : desc;
+
+  return {
+    allowedPositions,
+    allowedActions,
+    effectSummary
+  };
+}
