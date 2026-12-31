@@ -1460,3 +1460,22 @@ K 原設計：擊敗委託中魔物後用解體等採集技能會有掉落物，
 新問題：
 1. 中（13:40 條問題 1 複現，本趟再實查）：結算報告仍不揭露解體/採集額外掉落的來源與數量，settlementLines 無解體/採集字樣，rewardsSummary 只有總量；玩家無法分辨基準、超額與技能掉落，也無法歸因是哪個技能產出，帶解體/採集技能的收益在結算呈現上不可見。
 2. 觀察：額外掉落量級為一趟 CM40204（4 tick、2 解體＋2 採集持有者）總池 +2 件（野豬皮 1、原木 1），均分後每人期望增量約 0.5 件；素材支線需求量級（黑鐵礦石/金屬廢料各 50、硬皮 30 等）與此產出速率差距仍大，且本趟掉落品項（野豬皮/原木）非素材支線需求品項。
+
+### 批次 A2/B/整合修復複驗（2026-12-31 15:50 CST，荷姆，main acc4594）
+
+驗證方式：正式服實走，非只看 commit。對象：荷姆（key1）、鐵壁（key2）、苔蘚（key4）、溪流（key10）。
+
+通過（實查證據）：
+1. #2 skillInfo/usageSpec：苔蘚走 act_10113_01→02→03，末幕 choices 含 skillInfo（id/name/description/mpCost/category）與 usageSpec（allowedPositions/allowedActions/effectSummary），貼身護衛 SK20208、穿鱗刺 SK10209 皆完整；苔蘚選貼身護衛成功學會。
+2. #3 素材量級與來源：act_10104 交付改黑鐵礦石 12＋金屬廢料 12、act_10106 改晨星淚 5，choices 附 materialSources（itemId/requiredQty/suggestedCommissions）。
+3. #10 suggestedCall 參數完整：act_10030_01 blockedBy.suggestedCall 為 game_leave_party 且 args 附 partyId。
+4. #11 blockedActions 附 blockedActionsTotal/blockedActionsHasMore（苔蘚 total 6、hasMore true）。
+5. 第二章 act_20000_01 已可見於 affordances（先前 act_20000_01 未定義問題解除）。
+
+未通過（高）：
+6. #1 分支互斥鎖仍未生效。荷姆 act_10030_02 選 stir_report_totoro（nextActId=act_10030_03b）後，game_advance_story(act_10030_03a) 仍推進成功，之後 act_10030_03b 才回 BRANCH_MUTUALLY_EXCLUSIVE；factionStance 變 stir、未領交信獎勵（exp 5415／銀幣 6005 未變）。與 06:55 交信組 4 隻同一缺陷，c205454 的 branch lock 未擋住 advance 路徑。鐵壁選 stir_answer_call 後試 03b 回 FACILITY_MISMATCH（未推進成功，但擋下原因是設施不符非分支鎖）。
+   影響：荷姆現與交信組同狀態（選交信、完成 03a、無獎勵），補償由 K 處理（K 已表示給了）。
+   建議：advance 時以已記錄的分支選擇檢查 act 歸屬，不符直接拒絕；affordances 亦只列所選分支幕。
+
+待結算驗證：
+7. #4 lootBreakdown/startedAt：舊 lastMissionReport 無此欄位（修復前結算）。15:51 CST 已派鐵壁（vanguard 採集）＋荷姆（guerrilla 解體）＋苔蘚（aider）＋溪流（rearguard 解體）跑 CM40204（mission_1798703492903_yb90，maxTicks 4），結算後查 lootBreakdown 是否標示採集/解體來源、startedAt 是否存在。
