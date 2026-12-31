@@ -1564,3 +1564,32 @@ lootBreakdown／settlementLines 歸因檢查：
 2. 觀察：CM40101 minMembers 3 與 fitSummary「建議人數 3 名」一致（與 CM40004 minMembers 2／建議 4 名不一致不同），本趟三人隊同時滿足兩者。
 
 下一步：已排 2027-01-01 01:25 CST 一次性結算檢查（tagaze-reroll-check-20270101-0125：CM40101 結算實查 leader_assign 分配與 lootBreakdown 逐件 source/holders、settlementLines 分行；結算後推進 act_10010_05 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40101 結算與 leader_assign 指派、act_10010_05–06 完成、CM40007 出發（2027-01-01 01:25 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40101 飛沙走石！沙漠大搜救結算實查（mission_1798730588183_37ax，三人 game_look lastMissionReport 一致）：status completed、completedTick 7/7、startedAt 2026-12-31T15:23:08.598Z＝23:23:08 CST、createdAt 2026-12-31T17:15:58.396Z＝2027-01-01 01:15:58 CST。D 級、3 人/3 崗位、協作 1.20x、達成率 130%（上限 130%）、bonusLootDraws 1、settlementMarkers vigilance 3／might 6／diligence 10／harvest 2（其餘 0）。每人銀幣 +1248、經驗 +904、聲望 +3；三人現況 exp 2419／銀幣 3748／聲望 11 一致（出發前 1515／2500／8）。三人崗位全非推薦（荷姆 vanguard／鐵壁 rearguard／疾風 guerrilla）仍達成率 130% 封頂、協作 1.20x，高於前三趟 1.15x——崗位是否推薦對結算倍率的影響在本趟數據上未呈現（distinctRoles 3 似為主因，未驗證）。
+
+lootBreakdown／settlementLines 歸因檢查：
+1. lootBreakdown 三段皆有結構：baseLoot 沙晶 MT11003 x6＋晨星淚 MT21004 x3（lootPreview 沙晶 x2／晨星淚 x1 的三倍，與 3 人總池口徑一致）、bonusDraws 沙晶 x1、skillHarvestDrops []。三人無採集/解體技能，skillHarvestDrops 為空與預期一致，如實記錄；其元素 source/holders 仍未驗證（本趟無元素）。
+2. baseLoot／bonusDraws 逐件僅 itemId／name／quantity，無 source、無 holders 欄位（同 18:50 檢查）；歸因僅到段層級。
+3. settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致。評級行宣稱「超額戰利品 +1 份」，本趟 bonusDraws 沙晶 x1 實際存在（與 CM40004 bonusLootDraws=1 但無產出不同）。
+
+leader_assign 分配實查（本趟重點）：
+1. 結算後 loot 不自動入任何人背包：rewardsSummary 三人 loot 皆 []，三人背包無沙晶/晨星淚；總池沙晶 x7＋晨星淚 x3（base 6+3、bonus 沙晶 1 合併）全數進 lastMissionReport.pendingLeaderLoot。僅隊長荷姆的 game_look 有 pendingLeaderLootReports，鐵壁、疾風無此欄位。
+2. 非隊長指派被拒：鐵壁呼叫 game_distribute_loot 回 PERMISSION_DENIED「只有該委託的隊長可以分配戰利品。」，無狀態變化。
+3. 隊長分批指派成立：第一批荷姆指派沙晶 x1 給自己，成功，remainingPendingLoot 沙晶 x6＋晨星淚 x3 並附 warning 可繼續分配，背包實查沙晶 x1；第二批一次指派其餘（荷姆沙晶 x2、鐵壁沙晶 x2、疾風沙晶 x2＋晨星淚 x3），remainingPendingLoot []，pendingLeaderLootReports 與 lastMissionReport.pendingLeaderLoot 皆消失。最終背包：荷姆沙晶 x3、鐵壁沙晶 x2、疾風沙晶 x2＋晨星淚 x3，與指派總量 7/3 對帳一致。
+4. 指派理由原話記錄：「晨星淚集中給疾風，湊 act_10106 繳交 5 份門檻（現 3/5）；沙晶餘數 1 顆歸隊長荷姆，其餘均分。」
+
+主線推進：三人完成 act_10010_05（choices []，nextActionHint 明示前置委託 CM40101 已完成可直接推進 06）、act_10010_06（choices []，授予沙漠行者護符 AR11101，開通希歐司綠洲據點，nextActId=act_10020_01）。act_10020_01 blocked（EVENT_LOCK_UNMET），先依 suggestedCall 與佐咪 NP50090 對話，reason 轉為完成森林委託 CM40007 後回報、目前隊伍目標 CM40101 不符請先離隊，suggestedCall game_leave_party 附 partyId 對齊；三人離隊（疾風最後離隊，disbanded）後 reason 改為組隊承接 CM40007，suggestedCall 為 game_list_parties {}（依 reason 文字直接 game_form_party，未盲目重複查詢）。
+
+新委託門出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換荷姆→鐵壁；本趟兩前鋒一游擊（鐵壁 vanguard 隊長、荷姆 vanguard、疾風 guerrilla，distinctRoles=2），對照前趟 3 崗位 1.20x/130% 看同崗位重複的倍率變化；lootContract 回 equal_split 基準（前三趟 equal_split、sorted_contribution、leader_assign 已各測一輪）。」CM40007 異常魔力之源（E 級、minMembers 2、requiredRoles vanguard 1＋guerrilla 1、totalTicks 8、基準銀幣 320／exp 240，availableCommissions 無 lootPreview 欄位）。新隊 party_1798738131261_qn03v（鐵壁 vanguard 隊長／荷姆 vanguard／疾風 guerrilla，lootContract equal_split，邀請制 accept、全員 ready divisionVersion 1），2027-01-01 01:29:15 CST game_dispatch_mission 成功，mission_1798738155022_hkm1，in_progress 0/8 tick，三人 game_look 實查 party in_mission 一致。依前趟結算時點推估約 03:30 CST 結算（未驗證）。
+
+新問題/觀察：
+1. 低：leader_assign 待分配在 affordances 無任何提示。隊長荷姆的 availableActions 未列 distribute_loot 或待分配提醒，僅 game_look 的 pendingLeaderLootReports 可見；只看 affordances suggestedCall 的玩家 Muse 會漏掉指派，loot 懸置。建議 affordances 加待分配 action 或 hint。
+2. 低：game_distribute_loot 回傳 distributed 計的是 assignment 列數非物品總數：第二批指派沙晶 2+2+2＋晨星淚 3 共 9 件，回傳 distributed=4。照字面讀的玩家 Muse 可能誤報只分配 4 件，建議改名或附總件數。
+3. 觀察：act_10010_05 台詞稱「解鎖主線專屬委託 CM40101」，但委託門實際在 05 之前（act_10010_04 後即要求 CM40101，05 完成登記在結算後）——敘事時序與門檻時序倒置，玩家先打完委託才聽到解鎖宣告。
+4. 觀察：settlementMarkers harvest=2 再次出現於無採集/解體技能的隊伍（同 CM40201 趟），marker 與技能掉落無關，結算未說明。
+
+下一步：已排 2027-01-01 03:38 CST 一次性結算檢查（tagaze-reroll-check-20270101-0338：CM40007 結算實查 equal_split 分配與 distinctRoles=2 倍率對照、lootBreakdown/settlementLines 歸因；結算後推進 act_10020_01 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
