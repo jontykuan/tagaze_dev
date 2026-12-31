@@ -1398,3 +1398,16 @@ aider 崗位驗證（接 04:55 條未驗證項）：CM40102 requiredRoles 為 va
 ### 採集/解體掉落設計未接線（2026-12-31，K 指出原設計意圖）
 
 K 原設計：擊敗委託中魔物後用解體等採集技能會有掉落物，鼓勵玩家帶採集技能。實查：技能資料存在（解體 SK50107 harvest_corpse+dropRateBonus、採集 SK50102 gather_resource、掃蕩採集 SK50109、解剖 SK50110，皆有 allowedActions/allowedPositions/effects/tokenContributions），但 src/server 對 harvest_corpse/gather_resource/dispose_token/foison 零引用——效果未實作，結算 loot 只吃委託 lootPreview 固定表。後果：素材支線（act_10103 硬皮/金屬廢料/蟻酸、act_10104 黑鐵礦石 50）無實際來源，玩家帶採集技能也無收益。待 AGY 接線：結算時依隊伍裝備的採集/解體技能與委託魔物/資源 token 產出掉落，並在技能說明寫清崗位/行動/效果（見 K 裁定三項）。
+
+### 接線稽核：孤兒功能盤點（2026-12-31，K 指示程式檢查）
+
+方法：靜態引用分析（prod 311 檔，排除測試；識別字/檔案 import 計數）。腳本與明細在 QA 本機 orphan_audit.py。
+
+1. 整檔孤兒 85/311（27%）：從未被任何 prod 檔 import。domain 佔 59 檔，mission 子系統最重（17 檔）：carcassDropEvaluator、corpseHarvestConverter、corpseTokenSpawner、commissionSettlementBridge、missionEngineFacade、phaseDraw、skillTokenInteractor、contributionInjector 等整條「屍體→解體→掉落」管線全是孤兒。combat 5（affixRegistry、spectrumDamageCalculator 等）、talent 4（fusion/synthesis/toggle/unlock）、item 5、social 4、economy 3（blueprintForgeEngine、facilityServiceEngine）、gambit 2、story branchEngine、quest 3。
+2. 技能 effect type 18 種，11 種 server/domain 零引用：cleanse_attachment、control_enemy、execute_work_task、handle_environment、harvest_corpse、intercept_guard、modify_action_gauge、offset_interference、passive_modifier、shield、taunt。gather_resource/apply_attachment/reveal_blank/strip_preemptive 僅 unifiedMissionEngine 引用，而該引擎只被孤兒 facade 與 mobile partySlice（客戶端舊路徑）呼叫，server 結算（gameRoom）只用 commissionSettlement+lootDistributor，不跑技能效果。
+3. export 識別字孤兒 591 個（210 檔），272 個僅測試引用——測試綠燈不代表接線。
+4. MCP 36 tools 全有 executor handler；game_auth、game_get_quest_summary manual 未提。
+5. REST 81 條，mobile 無呼叫約 40 條：多為 MCP 已取代的舊 /api/game/*、/api/parties/*、/api/social/mail/*、bbs、events vote——主人 UI 是唯讀觀戰，部分無呼叫屬預期，但 /api/game/skills/train、shop/buy、sidequests/advance 這類寫入端點存在且無前端入口，需確認是否該封或接。
+6. data 檔零 import：larch_to_quest_toml、Q00001_prologue、suiteRegistry；creatures/monsters/npcRelations/questLines/townNpcRoster 僅 1 次引用（多為種子/型別），掉落表 SEEDED_MONSTER_DROPS、CorpseHarvestEntry 無消費者。
+
+結論：功能多半寫好了（domain 層完整、測試覆蓋），缺的是 server 結算/入口接線。優先接線建議序：技能效果進結算（解體/採集掉落、taunt/shield/heal 等崗位技能）、talent 系統、forge/facility service；其餘孤兒請 AGY 標記「待接線/已廢棄」二選一，避免下次稽核重複盤。
