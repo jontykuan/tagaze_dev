@@ -8,6 +8,7 @@ import { evaluateIncidentAfterTick, isPhaseTransitionTick } from '../engine/inci
 import { spawnMatrixToPoolTokens } from '../engine/spawnMatrixPool';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_ITEMS } from '../../data/items';
+import { SEEDED_SKILLS } from '../../data/skills';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import { processChatContent } from '../../domain/chat/chat';
@@ -357,8 +358,9 @@ export class GameRoom {
     if (rawMarkers) {
       for (const [k, v] of Object.entries(rawMarkers)) {
         if (k.startsWith('drop:') && v > 0) {
-          const itemId = k.slice('drop:'.length);
-          accumulatedHarvestDrops.set(itemId, (accumulatedHarvestDrops.get(itemId) ?? 0) + v);
+          const rest = k.slice('drop:'.length);
+          const key = rest.includes(':') ? rest : `harvest_corpse:${rest}`;
+          accumulatedHarvestDrops.set(key, (accumulatedHarvestDrops.get(key) ?? 0) + v);
         } else if (k.startsWith('pouch:') && v > 0) {
           const rest = k.slice('pouch:'.length);
           const sep = rest.lastIndexOf(':');
@@ -425,9 +427,11 @@ export class GameRoom {
     const tickStart = performance.now();
     const result = TickScheduler.advanceTickWithData(session, party, characters);
     for (const drop of result.harvestedDrops) {
+      const src = drop.source ?? 'harvest_corpse';
+      const key = `${src}:${drop.itemId}`;
       accumulatedHarvestDrops.set(
-        drop.itemId,
-        (accumulatedHarvestDrops.get(drop.itemId) ?? 0) + drop.quantity
+        key,
+        (accumulatedHarvestDrops.get(key) ?? 0) + drop.quantity
       );
     }
     if (result.personalScores) {
@@ -520,7 +524,13 @@ export class GameRoom {
       | {
           baseLoot: Array<{ itemId: string; name: string; quantity: number }>;
           bonusDraws: Array<{ itemId: string; name: string; quantity: number }>;
-          skillHarvestDrops: Array<{ itemId: string; name: string; quantity: number }>;
+          skillHarvestDrops: Array<{
+            itemId: string;
+            name: string;
+            quantity: number;
+            source: 'harvest_corpse' | 'gather_resource';
+            holders: Array<{ characterId: string; name: string; skillId: string; skillName: string }>;
+          }>;
         }
       | undefined;
     const rewardsSummary: Array<{
@@ -575,12 +585,41 @@ export class GameRoom {
           else lootItems.push({ itemId: entry.itemId, quantity: 1 });
         }
       }
-      const skillHarvestDropsRecord: Array<{ itemId: string; name: string; quantity: number }> = [];
-      for (const [itemId, quantity] of accumulatedHarvestDrops) {
+      const collectSkillHolders = (effectType: 'harvest_corpse' | 'gather_resource') => {
+        const holders: Array<{ characterId: string; name: string; skillId: string; skillName: string }> = [];
+        for (const ch of playerChars) {
+          const eq = (ch.equippedSkills ?? []) as Array<{ skillId?: string } | string>;
+          for (const entry of eq) {
+            const sid = typeof entry === 'string' ? entry : entry?.skillId;
+            if (!sid) continue;
+            const sk = SEEDED_SKILLS.find((s) => s.id === sid);
+            if (sk && (sk.effects ?? []).some((e) => e.type === effectType)) {
+              holders.push({ characterId: ch.id, name: ch.name, skillId: sk.id, skillName: sk.name });
+            }
+          }
+        }
+        return holders;
+      };
+      const harvestHolders = collectSkillHolders('harvest_corpse');
+      const gatherHolders = collectSkillHolders('gather_resource');
+      const skillHarvestDropsRecord: Array<{
+        itemId: string;
+        name: string;
+        quantity: number;
+        source: 'harvest_corpse' | 'gather_resource';
+        holders: Array<{ characterId: string; name: string; skillId: string; skillName: string }>;
+      }> = [];
+      for (const [dropKey, quantity] of accumulatedHarvestDrops) {
+        const sep = dropKey.indexOf(':');
+        const source: 'harvest_corpse' | 'gather_resource' =
+          sep > 0 && dropKey.slice(0, sep) === 'gather_resource' ? 'gather_resource' : 'harvest_corpse';
+        const itemId = sep > 0 ? dropKey.slice(sep + 1) : dropKey;
         skillHarvestDropsRecord.push({
           itemId,
           name: SEEDED_ITEMS.find((it) => it.id === itemId)?.name ?? itemId,
-          quantity
+          quantity,
+          source,
+          holders: source === 'gather_resource' ? gatherHolders : harvestHolders
         });
         const existing = lootItems.find((li) => li.itemId === itemId);
         if (existing) existing.quantity += quantity;
@@ -604,9 +643,17 @@ export class GameRoom {
       const silverShare = settlementMetrics.perMemberSilver;
       const baseExpShare = settlementMetrics.perMemberExp;
       session.logs.push(`[結算評級] ${settlementMetrics.summaryNote}`);
-      if (skillHarvestDropsRecord.length > 0) {
-        const dropText = skillHarvestDropsRecord.map((d) => `${d.name}(${d.itemId}) x${d.quantity}`).join('、');
-        session.logs.push(`[結算][技能掉落] 解體／採集技能額外產出（匯入隊伍戰利品池分配）：${dropText}。`);
+      const corpseDrops = skillHarvestDropsRecord.filter((d) => d.source === 'harvest_corpse');
+      if (corpseDrops.length > 0) {
+        const who = harvestHolders.map((h) => `${h.name}(${h.skillName} ${h.skillId})`).join('、') || '隊伍解體技能';
+        const dropText = corpseDrops.map((d) => `${d.name}(${d.itemId}) x${d.quantity}`).join('、');
+        session.logs.push(`[結算][解體掉落] ${who} → ${dropText}（匯入隊伍戰利品池分配）。`);
+      }
+      const gatherDrops = skillHarvestDropsRecord.filter((d) => d.source === 'gather_resource');
+      if (gatherDrops.length > 0) {
+        const who = gatherHolders.map((h) => `${h.name}(${h.skillName} ${h.skillId})`).join('、') || '隊伍採集技能';
+        const dropText = gatherDrops.map((d) => `${d.name}(${d.itemId}) x${d.quantity}`).join('、');
+        session.logs.push(`[結算][採集掉落] ${who} → ${dropText}（匯入隊伍戰利品池分配）。`);
       }
       const recLevel = commission.minLevel ?? 1;
       for (const ch of playerChars) {

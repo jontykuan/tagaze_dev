@@ -2325,4 +2325,66 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(poor.isError).toBe(true);
     expect(parseResult(poor).error).toBe('INSUFFICIENT_SILVER');
   });
+
+  it('blocks act_10030_03a via real MCP advance after flags.chosen_choices records stir_report_totoro and projects startedAt/lootBreakdown in game_look', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('交信驗證者');
+    await store.markActCompleted(charId, 'act_10030_01');
+
+    // 1. Real MCP choice on act_10030_02 writes flags.chosen_choices['act_10030_02'] = 'stir_report_totoro'
+    const chooseRes = parseResult(
+      await executeMcpTool('game_advance_story', { actId: 'act_10030_02', actionValue: 'stir_report_totoro' }, museCaller, deps)
+    );
+    expect(chooseRes.success).toBe(true);
+
+    // 2. Attempting act_10030_03a via real MCP advance MUST be blocked with BRANCH_MUTUALLY_EXCLUSIVE
+    const wrongBranch = await executeMcpTool('game_advance_story', { actId: 'act_10030_03a' }, museCaller, deps);
+    expect(wrongBranch.isError).toBe(true);
+    const wrongParsed = parseResult(wrongBranch);
+    expect(wrongParsed.error).toBe('BRANCH_MUTUALLY_EXCLUSIVE');
+    expect(wrongParsed.blockedBy?.suggestedCall?.args?.actId).toBe('act_10030_03b');
+
+    // 3. game_look projects startedAt and lootBreakdown (with source & holders) from CommissionReport
+    const nowIso = new Date().toISOString();
+    await store.createParty({
+      id: 'party_bd_1',
+      leaderId: charId,
+      destination: 'CM40204',
+      commissionId: 'CM40204',
+      status: 'recruiting',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 4 },
+      members: [{ characterId: charId, name: '交信驗證者', role: 'vanguard', isLeader: true, joinedAt: nowIso }],
+      pendingApplicants: [],
+      createdAt: nowIso
+    } as never);
+    await store.saveCommissionReport({
+      id: 'report_m_bd_1',
+      missionSessionId: 'm_bd_1',
+      partyId: 'party_bd_1',
+      destination: 'CM40204',
+      status: 'completed',
+      createdAt: '2026-12-31T09:00:58.000Z',
+      reportJson: JSON.stringify({
+        startedAt: '2026-12-31T08:00:00.000Z',
+        participantIds: [charId],
+        lootBreakdown: {
+          baseLoot: [{ itemId: 'MT31004', name: '野豬皮', quantity: 4 }],
+          bonusDraws: [],
+          skillHarvestDrops: [
+            {
+              itemId: 'MT31004',
+              name: '野豬皮',
+              quantity: 1,
+              source: 'harvest_corpse',
+              holders: [{ characterId: charId, name: '交信驗證者', skillId: 'SK50107', skillName: '解體' }]
+            }
+          ]
+        },
+        logs: ['[結算][解體掉落] 交信驗證者(解體 SK50107) → 野豬皮(MT31004) x1（匯入隊伍戰利品池分配）。']
+      })
+    });
+    const lookRes = parseResult(await executeMcpTool('game_look', {}, museCaller, deps));
+    expect(lookRes.lastMissionReport?.startedAt).toBe('2026-12-31T08:00:00.000Z');
+    expect(lookRes.lastMissionReport?.lootBreakdown?.skillHarvestDrops?.[0]?.source).toBe('harvest_corpse');
+    expect(lookRes.lastMissionReport?.lootBreakdown?.skillHarvestDrops?.[0]?.holders?.[0]?.skillId).toBe('SK50107');
+  });
 });

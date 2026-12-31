@@ -237,8 +237,12 @@ function buildLastMissionReport(row: CommissionReportRow | undefined) {
       destination: row.destination,
       status: row.status,
       createdAt: row.createdAt,
+      ...(typeof parsed.startedAt === 'string' ? { startedAt: parsed.startedAt } : {}),
       ...(parsed.settlementMetrics && typeof parsed.settlementMetrics === 'object'
         ? { settlementMetrics: parsed.settlementMetrics }
+        : {}),
+      ...(parsed.lootBreakdown && typeof parsed.lootBreakdown === 'object'
+        ? { lootBreakdown: parsed.lootBreakdown }
         : {}),
       ...(Array.isArray(parsed.rewardsSummary) && parsed.rewardsSummary.length > 0
         ? { rewardsSummary: parsed.rewardsSummary }

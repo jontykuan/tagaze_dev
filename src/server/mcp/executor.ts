@@ -172,7 +172,7 @@ export function buildStoryGuardContext(
     activePartyDestination,
     visitedTabs: t.visitedTabs ?? {},
     flags: t.flags ?? {},
-    chosenChoices: t.chosenChoices ?? t.flags?.chosenChoices ?? {}
+    chosenChoices: t.flags?.chosen_choices ?? t.chosenChoices ?? t.flags?.chosenChoices ?? {}
   };
 }
 
@@ -2829,10 +2829,12 @@ export async function executeMcpTool(
               destination: latestReportRow.destination,
               status: latestReportRow.status,
               createdAt: latestReportRow.createdAt,
+              ...(typeof parsed.startedAt === 'string' ? { startedAt: parsed.startedAt } : {}),
               ...(typeof parsed.completedTick === 'number' ? { completedTick: parsed.completedTick } : {}),
               ...(typeof parsed.maxTicks === 'number' ? { maxTicks: parsed.maxTicks } : {}),
               ...(parsed.settlementMarkers && typeof parsed.settlementMarkers === 'object' ? { settlementMarkers: parsed.settlementMarkers } : {}),
               ...(parsed.settlementMetrics && typeof parsed.settlementMetrics === 'object' ? { settlementMetrics: parsed.settlementMetrics } : {}),
+              ...(parsed.lootBreakdown && typeof parsed.lootBreakdown === 'object' ? { lootBreakdown: parsed.lootBreakdown } : {}),
               ...(Array.isArray(parsed.rewardsSummary) && parsed.rewardsSummary.length > 0 ? { rewardsSummary: parsed.rewardsSummary } : {}),
               ...(settlementLines.length > 0 ? { settlementLines } : {}),
               ...(votesSummary.length > 0 ? { votesCount: votesSummary.length, votesSummary } : {}),

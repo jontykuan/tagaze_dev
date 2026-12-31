@@ -7,6 +7,7 @@ import { evaluateCarcassDrops, type DropItemEntry } from './carcassDropEvaluator
 export interface HarvestDropItem {
   itemId: string;
   quantity: number;
+  source?: 'harvest_corpse' | 'gather_resource';
 }
 
 export interface ResolveMissionHarvestDropsArgs {
@@ -61,7 +62,8 @@ export function resolveMissionHarvestDrops(args: ResolveMissionHarvestDropsArgs)
   const harvestSkills = extractPartyHarvestSkills(args.partySkillIds, args.skillsDb ?? SEEDED_SKILLS);
   const harvestEval = evaluateCorpseHarvest(harvestSkills);
   const hasGatherSkill = harvestSkills.some((s) => s.tags.includes('gather_resource'));
-  const dropCounts = new Map<string, number>();
+  const corpseCounts = new Map<string, number>();
+  const gatherCounts = new Map<string, number>();
 
   for (let mIdx = 0; mIdx < args.defeatedMonsterIds.length; mIdx++) {
     const monsterId = args.defeatedMonsterIds[mIdx];
@@ -85,15 +87,18 @@ export function resolveMissionHarvestDrops(args: ResolveMissionHarvestDropsArgs)
 
     const droppedIds = evaluateCarcassDrops(entries, 0, rollValues);
     for (const itemId of droppedIds) {
-      addDropQuantity(dropCounts, itemId, 1);
+      addDropQuantity(corpseCounts, itemId, 1);
     }
   }
 
   if (hasGatherSkill) {
     for (const itemId of args.gatheredResourceItemIds) {
-      addDropQuantity(dropCounts, itemId, 1);
+      addDropQuantity(gatherCounts, itemId, 1);
     }
   }
 
-  return [...dropCounts.entries()].map(([itemId, quantity]) => ({ itemId, quantity }));
+  return [
+    ...[...corpseCounts.entries()].map(([itemId, quantity]) => ({ itemId, quantity, source: 'harvest_corpse' as const })),
+    ...[...gatherCounts.entries()].map(([itemId, quantity]) => ({ itemId, quantity, source: 'gather_resource' as const }))
+  ];
 }

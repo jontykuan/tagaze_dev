@@ -58,8 +58,8 @@ describe('wiring-01b: missionDropResolver', () => {
     });
 
     expect(drops).toEqual([
-      { itemId: 'MT11002', quantity: 1 },
-      { itemId: 'MT21001', quantity: 1 }
+      { itemId: 'MT11002', quantity: 1, source: 'gather_resource' },
+      { itemId: 'MT21001', quantity: 1, source: 'gather_resource' }
     ]);
   });
 
