@@ -1225,7 +1225,7 @@ export const SEEDED_SKILLS: MasterSkill[] = [
     description: '低聲唸誦護身禱詞，橫步立在護送對象前側，分擔迎面撲來的撲擊。'
   },
   {
-    id: 'SK30206',
+    id: 'SK30210',
     name: '誦經',
     trainerNpcId: 'attendant',
     trainer: '侍祭',

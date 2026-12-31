@@ -1301,6 +1301,79 @@ export async function executeMcpTool(
             message: `已完成「${regionalNpc.functionWindow}」窗口互動（${regionalNpc.name}）。`
           });
         }
+        const NPC_TRAINER_KEY_MAP: Record<string, string> = {
+          NP50010: 'hiruru',
+          NP50060: 'lemei',
+          NP50080: 'kaidra',
+          NP50100: 'sanai',
+          NP50120: 'kementa',
+          NP50130: 'mumu',
+          NP50140: 'germien',
+          NP50150: 'quinby',
+          NP50200: 'attendant',
+          NP50210: 'veteran_scout',
+          NP50220: 'foreman',
+          NP50230: 'caregiver'
+        };
+        const trainerKey = NPC_TRAINER_KEY_MAP[npc.id];
+        const trainerSkills = trainerKey
+          ? SEEDED_SKILLS.filter((s) => s.trainerNpcId === trainerKey && (s.priceSilver ?? 0) > 0)
+          : [];
+        if (actionType === 'train_skills' && trainerSkills.length > 0) {
+          const learnedIds = new Set<string>([
+            ...(await store.getLearnedSkills(target.id)),
+            ...(Array.isArray(target.learnedSkills) ? target.learnedSkills : [])
+          ]);
+          const requestedSkillId = typeof a.skillId === 'string' ? a.skillId.trim() : '';
+          if (!requestedSkillId) {
+            return ok({
+              success: true,
+              npcId: npc.id,
+              npcName: npc.name,
+              actionType: 'train_skills',
+              trainableSkills: trainerSkills.map((s) => ({
+                skillId: s.id,
+                name: s.name,
+                priceSilver: s.priceSilver ?? 0,
+                tier: s.tier ?? 1,
+                category: s.category,
+                learned: learnedIds.has(s.id),
+                usageSpec: formatSkillUsageSpec(s)
+              })),
+              howToUse: `呼叫 game_interact_npc({ npcId: "${npc.id}", actionType: "train_skills", skillId: "<skillId>" }) 支付銀幣學習。`
+            });
+          }
+          const skill = trainerSkills.find((s) => s.id === requestedSkillId);
+          if (!skill) {
+            return err('SKILL_NOT_TAUGHT_BY_NPC', `${npc.name}（${npc.id}）並未教授技能 "${requestedSkillId}"。`);
+          }
+          if (learnedIds.has(skill.id)) {
+            return err('SKILL_ALREADY_LEARNED', `角色已學會技能「${skill.name}」（${skill.id}）。`);
+          }
+          const cost = skill.priceSilver ?? 0;
+          if ((target.silver ?? 0) < cost) {
+            return err('INSUFFICIENT_SILVER', `學習「${skill.name}」需 ${cost} 銀幣，目前持有 ${target.silver ?? 0} 銀幣。`);
+          }
+          target.silver = (target.silver ?? 0) - cost;
+          await store.addLearnedSkill(target.id, skill.id);
+          learnedIds.add(skill.id);
+          target.learnedSkills = Array.from(learnedIds);
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            npcId: npc.id,
+            npcName: npc.name,
+            actionType: 'train_skills',
+            learnedSkill: {
+              id: skill.id,
+              name: skill.name,
+              priceSilver: cost,
+              usageSpec: formatSkillUsageSpec(skill)
+            },
+            remainingSilver: target.silver,
+            learnedSkills: target.learnedSkills
+          });
+        }
         if (actionType !== 'dialogue') {
           return err(
             'NOT_IMPLEMENTED',
@@ -1350,6 +1423,13 @@ export async function executeMcpTool(
           Boolean((target.flags as Record<string, unknown> | undefined)?.foca_knife_deposit_paid) &&
           (target.inventory ?? []).some((e: any) => (typeof e === 'string' ? e : e?.itemId) === 'WP02901');
         await store.saveCharacter(target);
+        const learnedForDialogue = trainerSkills.length > 0
+          ? new Set<string>([
+              ...(await store.getLearnedSkills(target.id)),
+              ...(Array.isArray(target.learnedSkills) ? target.learnedSkills : [])
+            ])
+          : new Set<string>();
+        const hasTrainServiceInDef = (npc.services ?? []).some((s) => s.actionType === 'train_skills');
         return ok({
           success: true,
           npc: {
@@ -1374,6 +1454,7 @@ export async function executeMcpTool(
             ...(npc.services ?? []).map((s) => {
               const isShopService = s.actionType === 'catalog_items' || s.actionType === 'catalog_weapon' || s.actionType === 'catalog_armor';
               const isCraftService = s.actionType === 'craft';
+              const isTrainService = s.actionType === 'train_skills' && trainerSkills.length > 0;
               const noteByType: Record<string, string> = {
                 train_skills: '技能學習請透過主線／支線劇情選項執行（game_advance_story）',
                 custom_action: '專屬事件請透過對應主線／支線章節觸發（game_advance_story）'
@@ -1383,7 +1464,7 @@ export async function executeMcpTool(
                 id: s.id,
                 label: s.label,
                 actionType: s.actionType,
-                callable: isRegionalCallable,
+                callable: isRegionalCallable || isTrainService,
                 ...(isRegionalCallable
                   ? {
                       suggestedCall: {
@@ -1391,13 +1472,34 @@ export async function executeMcpTool(
                         args: { npcId: regionalNpc!.id, actionType: s.actionType }
                       }
                     }
-                  : isShopService
-                    ? { howToUse: '檢視下方 shopCatalog 挑選欲購品項，再呼叫 game_act({ action: "buy_item", itemId, quantity })' }
-                    : isCraftService
-                      ? { howToUse: '於鍛造鋪 FC00103 或對應據點呼叫 game_act({ action: "craft_item", blueprintId }) 或 game_act({ action: "attach_gear", itemId, attachmentId })' }
-                      : { note: noteByType[s.actionType] ?? '非直接呼叫項目，請依對應遊戲系統操作' })
+                  : isTrainService
+                    ? {
+                        suggestedCall: {
+                          tool: 'game_interact_npc',
+                          args: { npcId: npc.id, actionType: 'train_skills', skillId: trainerSkills[0].id }
+                        },
+                        howToUse: `檢視下方 trainableSkills，以 game_interact_npc({ npcId: "${npc.id}", actionType: "train_skills", skillId }) 付銀幣學習。`
+                      }
+                    : isShopService
+                      ? { howToUse: '檢視下方 shopCatalog 挑選欲購品項，再呼叫 game_act({ action: "buy_item", itemId, quantity })' }
+                      : isCraftService
+                        ? { howToUse: '於鍛造鋪 FC00103 或對應據點呼叫 game_act({ action: "craft_item", blueprintId }) 或 game_act({ action: "attach_gear", itemId, attachmentId })' }
+                        : { note: noteByType[s.actionType] ?? '非直接呼叫項目，請依對應遊戲系統操作' })
               };
             }),
+            ...(!hasTrainServiceInDef && trainerSkills.length > 0
+              ? [{
+                  id: `${trainerKey}_train_skills`,
+                  label: `向${npc.name}付銀幣研習技能`,
+                  actionType: 'train_skills',
+                  callable: true,
+                  suggestedCall: {
+                    tool: 'game_interact_npc',
+                    args: { npcId: npc.id, actionType: 'train_skills', skillId: trainerSkills[0].id }
+                  },
+                  howToUse: `檢視下方 trainableSkills，以 game_interact_npc({ npcId: "${npc.id}", actionType: "train_skills", skillId }) 付銀幣學習。`
+                }]
+              : []),
             ...(hasKnifeDeposit
               ? [{
                   id: 'foca_refund_knife_deposit',
@@ -1408,6 +1510,19 @@ export async function executeMcpTool(
                 }]
               : [])
           ],
+          ...(trainerSkills.length > 0
+            ? {
+                trainableSkills: trainerSkills.map((s) => ({
+                  skillId: s.id,
+                  name: s.name,
+                  priceSilver: s.priceSilver ?? 0,
+                  tier: s.tier ?? 1,
+                  category: s.category,
+                  learned: learnedForDialogue.has(s.id),
+                  usageSpec: formatSkillUsageSpec(s)
+                }))
+              }
+            : {}),
           ...(grantedList.length > 0 ? { grantedItems: grantedList } : {}),
           ...(npc.id === 'NP50070' || regionalNpc?.serviceActionType === 'catalog_items'
             ? {

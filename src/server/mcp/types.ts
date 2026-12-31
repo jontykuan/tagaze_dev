@@ -57,8 +57,8 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_interact_npc',
-    description: '作用：與設施內的 NPC 對話（actionType 省略或 dialogue）或使用設施常駐服務（actionType: facility_service 搭配 serviceId）。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；npcId 須為 NPC 編號、舊編號或姓名。後果：NPC 以其預設對話與對話清單回應，或執行對應設施資源轉換服務；未實作的服務會回明確錯誤，不回假成功。',
-    inputSchema: { type: 'object', properties: { npcId: { type: 'string' }, actionType: { type: 'string' }, serviceId: { type: 'string' }, characterId: { type: 'string' } }, required: ['npcId'] }
+    description: '作用：與設施內的 NPC 對話（actionType 省略或 dialogue）、向技能導師付銀幣學技（actionType: train_skills 搭配 skillId；省略 skillId 則列出可學清單）或使用設施常駐服務（actionType: facility_service 搭配 serviceId）。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；npcId 須為 NPC 編號、舊編號或姓名。後果：NPC 回應對話／可學技能清單、扣銀幣並寫入已學技能，或執行對應設施資源轉換服務；未實作的服務會回明確錯誤，不回假成功。',
+    inputSchema: { type: 'object', properties: { npcId: { type: 'string' }, actionType: { type: 'string' }, serviceId: { type: 'string' }, skillId: { type: 'string' }, characterId: { type: 'string' } }, required: ['npcId'] }
   },
   {
     name: 'game_chat_irc',

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { executeMcpTool } from './executor';
 import { SEEDED_FACILITIES } from '../../data/facilitiesAndNpcs';
+import { SEEDED_SKILLS } from '../../data/skills';
 import type { McpCaller } from './types';
 import { createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from './testUtils';
 import { hashPassword } from '../utils/cryptoAuth';
@@ -2282,5 +2283,45 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     expect(participant.pouchItems[0].quantity).toBe(0);
     expect(tickRes.personalScores[charId].pouchItemsConsumed).toEqual([{ itemId: 'CS11001', quantity: 1 }]);
     expect(tickRes.logs.some((l) => l.includes('[隨身欄]'))).toBe(true);
+  });
+
+  it('wires NPC train_skills for foreman (SK50102/SK50107) and guarantees unique skill IDs across SEEDED_SKILLS', async () => {
+    const seen = new Set<string>();
+    const duplicates: string[] = [];
+    for (const s of SEEDED_SKILLS) {
+      if (seen.has(s.id)) duplicates.push(s.id);
+      seen.add(s.id);
+    }
+    expect(duplicates).toEqual([]);
+
+    const { store, deps, museCaller, charId } = await setupMuse('解體學徒');
+    const ch = (await store.getCharacterById(charId))!;
+    ch.silver = 300;
+    await store.saveCharacter(ch);
+
+    // 1. Dialogue with foreman NP50220 exposes trainableSkills including SK50102 & SK50107
+    const dlg = parseResult(await executeMcpTool('game_interact_npc', { npcId: 'NP50220' }, museCaller, deps));
+    expect(dlg.success).toBe(true);
+    expect(Array.isArray(dlg.trainableSkills)).toBe(true);
+    expect(dlg.trainableSkills.some((s: any) => s.skillId === 'SK50102')).toBe(true);
+    expect(dlg.trainableSkills.some((s: any) => s.skillId === 'SK50107' && s.priceSilver === 260 && s.usageSpec)).toBe(true);
+
+    // 2. Train SK50107 (260 silver) succeeds and persists learnedSkills
+    const trainOk = parseResult(
+      await executeMcpTool('game_interact_npc', { npcId: 'NP50220', actionType: 'train_skills', skillId: 'SK50107' }, museCaller, deps)
+    );
+    expect(trainOk.success).toBe(true);
+    expect(trainOk.remainingSilver).toBe(40);
+    expect(trainOk.learnedSkills).toContain('SK50107');
+
+    // 3. Re-learning SK50107 fails with SKILL_ALREADY_LEARNED
+    const dupLearn = await executeMcpTool('game_interact_npc', { npcId: 'NP50220', actionType: 'train_skills', skillId: 'SK50107' }, museCaller, deps);
+    expect(dupLearn.isError).toBe(true);
+    expect(parseResult(dupLearn).error).toBe('SKILL_ALREADY_LEARNED');
+
+    // 4. Training SK50102 (100 silver) with 40 silver remaining fails with INSUFFICIENT_SILVER
+    const poor = await executeMcpTool('game_interact_npc', { npcId: 'NP50220', actionType: 'train_skills', skillId: 'SK50102' }, museCaller, deps);
+    expect(poor.isError).toBe(true);
+    expect(parseResult(poor).error).toBe('INSUFFICIENT_SILVER');
   });
 });
