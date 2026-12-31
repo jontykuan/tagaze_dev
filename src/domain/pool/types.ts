@@ -57,6 +57,8 @@ export interface EntityToken extends BaseToken {
   damage?: number;
   maxHp?: number;
   attackPower?: number;
+  def?: number;
+  mdef?: number;
   resourceType?: string;
   isRare?: boolean;
   monsterCanonicalId?: string;

@@ -10,6 +10,11 @@ import { SEEDED_ITEMS } from '../../data/items';
 import { SEEDED_SKILLS } from '../../data/skills';
 import { evaluateAutoConsumable } from '../item/autoConsumableEngine';
 import {
+  applySmoothMitigation,
+  resolveParticipantDefense,
+  resolveSpectrumCombatDamage
+} from '../combat/itemAffixAdapter';
+import {
   createTickSkillRuntimeState,
   dispatchParticipantSkills
 } from '../mission/skillEffectDispatcher';
@@ -150,11 +155,20 @@ export class TickPipeline {
         ? participants.find((p) => p.characterId === skillState.guardInterceptorId)
         : undefined;
 
+      const activeItemsDb = context.itemsDb ?? SEEDED_ITEMS;
+      const itemById = new Map(activeItemsDb.map((it) => [it.id, it]));
+      const resolveEquippedItems = (target: ParticipantPlan) =>
+        (target.equippedItemIds ?? [])
+          .map((id) => itemById.get(id))
+          .filter((it): it is NonNullable<typeof it> => Boolean(it));
+
       const applyIncomingDamage = (target: ParticipantPlan, rawDamage: number): number => {
+        const defProfile = resolveParticipantDefense(resolveEquippedItems(target));
+        const mitigated = applySmoothMitigation(rawDamage, defProfile.def, 'physical');
         const currentShield = skillState.shieldPool[target.characterId] ?? 0;
-        const absorbed = Math.min(currentShield, rawDamage);
+        const absorbed = Math.min(currentShield, mitigated);
         skillState.shieldPool[target.characterId] = currentShield - absorbed;
-        const remaining = Math.max(0, rawDamage - absorbed);
+        const remaining = Math.max(0, mitigated - absorbed);
         if (remaining > 0) {
           target.hp = Math.max(0, target.hp - remaining);
           personalScores[target.characterId].hpLost += remaining;
@@ -189,15 +203,30 @@ export class TickPipeline {
 
     // 2. Player Active Combat Execution
     const combatParticipants = participants.filter((p) => p.actions.includes('combat'));
+    const activeItemsDb = context.itemsDb ?? SEEDED_ITEMS;
+    const itemById = new Map(activeItemsDb.map((it) => [it.id, it]));
     for (const p of combatParticipants) {
       const activeEnemies = pool.getEnemies(false);
       if (activeEnemies.length > 0) {
         const target = activeEnemies[0];
         const skillBonus = skillState.combatBonusByCharId[p.characterId] ?? 0;
-        const attackPower = Math.max(
+        const baseAttack = Math.max(
           5,
-          (p.attackStats ? p.attackStats[ROLE_ATTACK_STAT[p.role]] : p.stats.STR * 1.5 + (p.stats.INT > 10 ? p.stats.INT : 0)) + skillBonus
+          p.attackStats ? p.attackStats[ROLE_ATTACK_STAT[p.role]] : p.stats.STR * 1.5 + (p.stats.INT > 10 ? p.stats.INT : 0)
         );
+        const equippedItems = (p.equippedItemIds ?? [])
+          .map((id) => itemById.get(id))
+          .filter((it): it is NonNullable<typeof it> => Boolean(it));
+        const attackPower = resolveSpectrumCombatDamage({
+          baseAttack,
+          usePrecomputedAttack: Boolean(p.attackStats),
+          role: p.role,
+          stats: p.stats,
+          equippedItems,
+          targetDef: target.def ?? 0,
+          targetMdef: target.mdef ?? 0,
+          skillBonus
+        });
         
         target.hp = (target.hp || 30) - attackPower;
         if (target.hp <= 0) {

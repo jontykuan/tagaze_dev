@@ -241,12 +241,19 @@ export class TickScheduler {
       const liveLearned = ((char?.learnedSkills ?? []) as string[]).filter((id) => typeof id === 'string' && id.length > 0);
       const equippedSkillIds = snapshotSkills ?? (liveEquipped.length > 0 ? liveEquipped : liveLearned);
 
+      const snapshotItems = session.memberSnapshots?.[member.characterId]?.equippedItems;
+      const liveEquippedItems = ((char?.equippedItems ?? []) as Array<{ itemId?: string } | string>)
+        .map((it) => (typeof it === 'string' ? it : String(it?.itemId ?? '')))
+        .filter((id) => id.length > 0);
+      const equippedItemIds = snapshotItems ?? liveEquippedItems;
+
       return {
         characterId: member.characterId,
         name: member.name,
         role: mappedRole,
         actions: shouldWork ? [actionName, 'work'] : [actionName],
         equippedSkillIds,
+        equippedItemIds,
         attackStats: derived ? { melee: mid(derived.meleeAtk), ranged: mid(derived.rangedAtk), magic: mid(derived.magicAtk) } : undefined,
         pouchItems: Array.isArray((char as any)?.pouchItems) ? (char as any).pouchItems : undefined,
         drawCapacity: 2,
