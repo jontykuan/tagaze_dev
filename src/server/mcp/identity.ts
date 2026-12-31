@@ -124,11 +124,20 @@ export async function claimMuseToken(
   return { museId, token };
 }
 
-/** 主人看自己的配對（只回 museId 與角色 id，絕不回 token 明文或雜湊）。 */
+/** 主人看自己的配對（只回 museId、角色 id 與角色暱稱，絕不回 token 明文或雜湊）。 */
 export async function describeOwnerPairings(
   store: D1Store,
   ownerUserId: string
-): Promise<Array<{ museId: string; characterId: string | null; createdAt: string }>> {
+): Promise<Array<{ museId: string; characterId: string | null; characterName: string | null; createdAt: string }>> {
   const rows = await store.getMusePairingsByOwner(ownerUserId);
-  return rows.map((r) => ({ museId: r.id, characterId: r.characterId, createdAt: r.createdAt }));
+  return Promise.all(
+    rows.map(async (r) => {
+      let characterName: string | null = null;
+      if (r.characterId) {
+        const ch = await store.getCharacterById(r.characterId);
+        characterName = ((ch as any)?.playerName || ch?.name || null) as string | null;
+      }
+      return { museId: r.id, characterId: r.characterId, characterName, createdAt: r.createdAt };
+    })
+  );
 }

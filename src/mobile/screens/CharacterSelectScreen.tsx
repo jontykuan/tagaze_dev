@@ -13,7 +13,7 @@ export const CharacterSelectScreen: React.FC = () => {
   const [newCharGender, setNewCharGender] = useState<'male' | 'female'>('male');
   const [isCreating, setIsCreating] = useState<boolean>(false);
   const [showPairingPanel, setShowPairingPanel] = useState<boolean>(true);
-  const [pairings, setPairings] = useState<Array<{ museId: string; characterId?: string | null }>>([]);
+  const [pairings, setPairings] = useState<Array<{ museId: string; characterId?: string | null; characterName?: string | null }>>([]);
   const [pairingTokenInput, setPairingTokenInput] = useState<string>('');
   const [claimedTokenOnce, setClaimedTokenOnce] = useState<string | null>(null);
   const [deleteGrantCode, setDeleteGrantCode] = useState<string | null>(null);
@@ -225,14 +225,20 @@ export const CharacterSelectScreen: React.FC = () => {
                 pairings.map((p, idx) => (
                   <View key={`${p.museId}-${idx}`} style={{ marginBottom: 4 }}>
                     <Text style={styles.pairingMeta}>
-                      {`Muse: ${p.museId} | 角色: ${p.characterId ?? '等待 MUSE 連線建角'}`}
+                      {`Muse: ${p.museId} | 角色: ${
+                        p.characterId
+                          ? (p.characterName ? `${p.characterName} (${p.characterId})` : p.characterId)
+                          : '等待 MUSE 連線建角'
+                      }`}
                     </Text>
                     {p.characterId ? (
                       <TouchableOpacity
                         style={[styles.pairingBtn, { marginTop: 4, alignSelf: 'flex-start' }]}
                         onPress={() => void handleIssueDeleteGrant(p.characterId!)}
                       >
-                        <Text style={styles.pairingBtnText}>[核發刪角授權碼]</Text>
+                        <Text style={styles.pairingBtnText}>
+                          {`[核發刪角授權碼：${p.characterName ?? p.characterId}]`}
+                        </Text>
                       </TouchableOpacity>
                     ) : null}
                   </View>
