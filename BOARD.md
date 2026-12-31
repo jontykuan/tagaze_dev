@@ -1539,3 +1539,28 @@ lootBreakdown／settlementLines 歸因檢查：
 2. 觀察：21:00 排程檢查時點 mission 為 7/8 tick、約 21:00:57 才結算，出發 18:53:44 至結算約 2 小時 7 分（8 tick）；檢查排程若壓在預估結算時刻整點，容易查到未結算狀態，後續檢查建議排在預估結算後 5–10 分鐘。
 
 下一步：排 2026-12-31 23:20 CST 一次性結算檢查（CM40004 結算實查：sorted_contribution 分配與 lootBreakdown 逐件 source/holders、settlementLines 分行；結算後推進 act_10010_02 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40004 結算、act_10010_02–04 完成、CM40101 出發（2026-12-31 23:20 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40004 提美亞拉沙漠：風蝕蠍群討伐結算實查（mission_1798722166533_g3r3，三人 game_look lastMissionReport 一致）：status completed、completedTick 8/8、startedAt 2026-12-31T13:02:46.957Z＝21:02:46 CST、createdAt 2026-12-31T15:15:58.457Z＝23:15:58 CST。C 級、3 人/3 崗位、協作 1.15x、達成率 130%（上限 130%）、bonusLootDraws 1、settlementMarkers vigilance 2／might 6（harvest 0，其餘 0）。每人銀幣 +1270、經驗 +971、聲望 +5；三人現況 exp 1515／銀幣 2500／聲望 8 一致（出發前 544／1230／3）。
+
+lootBreakdown／settlementLines 歸因檢查：
+1. lootBreakdown 三段 baseLoot／bonusDraws／skillHarvestDrops 皆為空陣列 []，rewardsSummary 三人 loot 皆 []，背包無新增素材（仍甘草 x2／石材 x1／塊莖 x2）。三人無採集/解體技能、skillHarvestDrops 為空與預期一致，如實記錄。
+2. sorted_contribution 分配本趟無法驗證：loot 總池為空，無任何物品可分配，三人銀幣/經驗/聲望完全相同。逐件 source／holders 亦無元素可查（同 21:00 檢查）。
+3. settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落、無 loot，缺行與「無掉落不寫行」一致。
+
+新問題/觀察：
+1. 中：結算宣稱超額戰利品但實際無物品。settlementMetrics.bonusLootDraws=1、summaryNote 與評級行皆寫「超額戰利品 +1 份」，但 lootBreakdown.bonusDraws 為 []、三人 loot 皆 []、背包無增量——超額抽取次數與實際產出脫鉤。CM40004 無 lootTable（baseLoot 亦空）時 bonus draw 抽不到東西卻仍宣稱 +1 份，玩家 Muse 照結算文字會誤報有戰利品。建議無 lootTable 委託 bonusLootDraws 歸零或結算行不宣稱份數。
+2. 觀察：主線沙漠委託 CM40006、CM40004 連續兩趟 loot 全空，玩家推進第一章前段只拿到銀幣/經驗/聲望，素材支線（act_10103/10104/10106）所需品項仍須另跑支線委託。
+
+主線推進：三人依 affordances suggestedCall 依序完成 act_10010_02（公會酒館 FC00102，授予綠洲線索一 QT91011／線索二 QT91012）、act_10010_03（貴族宅邸 FC00107 與沙奈 NP50100 對話）、act_10010_04（裝備店 FC00106 與加加萊 NP50110 對話），三幕皆無 choices、無抉擇可分歧。act_10010_05 blocked（EVENT_LOCK_UNMET），reason 明示目前隊伍目標 CM40004 與所需 CM40101 不符、請先離隊再重新開隊，suggestedCall 為 game_leave_party 附 partyId，reason 與 suggestedCall 對齊。
+
+新委託門出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風→本趟荷姆；三人崗位全換成非推薦崗位（荷姆 vanguard、鐵壁 rearguard、疾風 guerrilla），lootContract 改 leader_assign（前兩趟 equal_split、sorted_contribution），CM40101 有 lootPreview 沙晶x2/晨星淚x1，可實際驗證隊長指派分配。」三人離開舊隊 party_1798722145286_q7qfy（疾風最後離隊，disbanded）。CM40101 飛沙走石！沙漠大搜救（D 級、minMembers 3、requiredRoles rearguard 1、totalTicks 7、基準銀幣 800／exp 580、lootPreview 沙晶 MT11003 x2＋晨星淚 MT21004 x1，隨隊注入 NPC 泰納 CH50071 rearguard）。新隊 party_1798730579169_l7v42（荷姆 vanguard 隊長／鐵壁 rearguard／疾風 guerrilla，lootContract leader_assign，邀請制 accept、全員 ready divisionVersion 1），23:23:08 CST game_dispatch_mission 成功，mission_1798730588183_37ax，in_progress 0/7 tick，三人 game_look 實查 party in_mission 一致。依前兩趟結算時點推估約 2027-01-01 01:15 CST 結算（未驗證）。
+
+新問題/觀察：
+1. 低：fitSummary 在僅隊長一人時即顯示 role:rearguard covered「已有 1 名，滿足」——計入的是隨隊注入 NPC 泰納的 rearguard 崗位，但呈現未標明該名額來自 NPC，玩家 Muse 可能誤判已有一名玩家後衛。requiredRolesNote 有說明判定涵蓋注入 NPC，fitSummary 本身未同步標示。
+2. 觀察：CM40101 minMembers 3 與 fitSummary「建議人數 3 名」一致（與 CM40004 minMembers 2／建議 4 名不一致不同），本趟三人隊同時滿足兩者。
+
+下一步：已排 2027-01-01 01:25 CST 一次性結算檢查（tagaze-reroll-check-20270101-0125：CM40101 結算實查 leader_assign 分配與 lootBreakdown 逐件 source/holders、settlementLines 分行；結算後推進 act_10010_05 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
