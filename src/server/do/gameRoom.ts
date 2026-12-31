@@ -329,6 +329,19 @@ export class GameRoom {
       ? (JSON.parse(row.memberSnapshotsJson) as Record<string, import('../db/d1Store').MemberDepartureSnapshot>)
       : undefined;
 
+    const rawMarkers = row.settlementMarkersJson
+      ? (JSON.parse(row.settlementMarkersJson) as Record<string, number>)
+      : undefined;
+    const accumulatedHarvestDrops = new Map<string, number>();
+    if (rawMarkers) {
+      for (const [k, v] of Object.entries(rawMarkers)) {
+        if (k.startsWith('drop:') && v > 0) {
+          const itemId = k.slice('drop:'.length);
+          accumulatedHarvestDrops.set(itemId, (accumulatedHarvestDrops.get(itemId) ?? 0) + v);
+        }
+      }
+    }
+
     const session: MissionSession = {
       id: row.id,
       partyId: row.partyId,
@@ -339,9 +352,7 @@ export class GameRoom {
       status: row.status as MissionSession['status'],
       pool: new PhaseTokenPool(JSON.parse(row.poolTokensJson) as PoolToken[]),
       logs: JSON.parse(row.logsJson || '[]') as string[],
-      settlementMarkers: row.settlementMarkersJson
-        ? (JSON.parse(row.settlementMarkersJson) as Record<string, number>)
-        : undefined,
+      settlementMarkers: rawMarkers,
       memberSnapshots: parsedSnapshots,
       restUntil: row.restUntil,
       createdAt: row.createdAt,
@@ -379,6 +390,12 @@ export class GameRoom {
     // [STEP6] CPU 量測點（第 1 步量測的延續）：純 tick 計算耗時。
     const tickStart = performance.now();
     const result = TickScheduler.advanceTickWithData(session, party, characters);
+    for (const drop of result.harvestedDrops) {
+      accumulatedHarvestDrops.set(
+        drop.itemId,
+        (accumulatedHarvestDrops.get(drop.itemId) ?? 0) + drop.quantity
+      );
+    }
     const tickMs = performance.now() - tickStart;
     await this.recordTickMetric(result.tick, tickMs);
 
@@ -492,6 +509,11 @@ export class GameRoom {
           else lootItems.push({ itemId: entry.itemId, quantity: 1 });
         }
       }
+      for (const [itemId, quantity] of accumulatedHarvestDrops) {
+        const existing = lootItems.find((li) => li.itemId === itemId);
+        if (existing) existing.quantity += quantity;
+        else lootItems.push({ itemId, quantity });
+      }
       const lootRes = distributeCommissionLoot(
         lootContract,
         playerChars.map((c) => c.id),
@@ -537,14 +559,23 @@ export class GameRoom {
       }
     }
 
+    let persistedMarkers = session.settlementMarkers;
+    if (!result.completed && accumulatedHarvestDrops.size > 0) {
+      const encoded: Record<string, number> = { ...(session.settlementMarkers ?? {}) };
+      for (const [itemId, quantity] of accumulatedHarvestDrops) {
+        encoded[`drop:${itemId}`] = quantity;
+      }
+      persistedMarkers = encoded;
+    }
+
     const updatedRow: MissionSessionRow = {
       ...row,
       currentTick: session.currentTick,
       status: session.status,
       poolTokensJson: JSON.stringify(session.pool.getAllTokens()),
       logsJson: JSON.stringify(session.logs),
-      settlementMarkersJson: session.settlementMarkers
-        ? JSON.stringify(session.settlementMarkers)
+      settlementMarkersJson: persistedMarkers
+        ? JSON.stringify(persistedMarkers)
         : undefined,
       restUntil: session.restUntil,
       lastTickAt: alignedTickAt ? alignedTickAt.toISOString() : session.lastTickAt

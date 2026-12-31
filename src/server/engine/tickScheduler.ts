@@ -12,6 +12,7 @@ import { SkillPipeline } from '../../domain/skill/skillPipeline';
 import { ActionGaugeEngine } from '../../domain/skill/actionGauge';
 import { ProficiencyEngine } from '../../domain/proficiency/proficiencyEngine';
 import { resolveNarrativeText } from '../../data/resolveNarrativeText';
+import { resolveMissionHarvestDrops, type HarvestDropItem } from '../../domain/mission/missionDropResolver';
 import { db, type MissionSession } from '../db/inMemoryDb';
 import type { TickIncidentInfo } from './incidentTrigger';
 
@@ -177,6 +178,7 @@ export class TickScheduler {
      */
     incident: TickIncidentInfo | null;
     personalScores: Record<string, PersonalScore>;
+    harvestedDrops: HarvestDropItem[];
   } {
     if (session.status !== 'in_progress') {
       throw new Error(`Mission ${session.id} is not in progress (status: ${session.status})`);
@@ -256,9 +258,49 @@ export class TickScheduler {
       participants
     };
 
+    const preTickResources = new Map<string, string>();
+    for (const res of session.pool.getResources()) {
+      if (res.resourceItemId) preTickResources.set(res.id, res.resourceItemId);
+    }
+    const preTickAliveEnemies = new Map<string, string>();
+    for (const ent of session.pool.getEntityTokens()) {
+      if (ent.subType === 'enemy_normal' || ent.subType === 'enemy_initiative') {
+        preTickAliveEnemies.set(ent.id, ent.monsterCanonicalId ?? ent.id);
+      }
+    }
+
     // Execute 5-step pipeline on current pool
     const pipelineResult = TickPipeline.executeTick(tickContext);
     tickLogs.push(...pipelineResult.logs);
+
+    const postTokenById = new Map(session.pool.getAllTokens().map((t) => [t.id, t]));
+    const gatheredResourceItemIds: string[] = [];
+    for (const [resId, itemId] of preTickResources) {
+      if (!postTokenById.has(resId)) {
+        gatheredResourceItemIds.push(itemId);
+      }
+    }
+    const defeatedMonsterIds: string[] = [];
+    for (const [enemyId, canonicalId] of preTickAliveEnemies) {
+      const after = postTokenById.get(enemyId);
+      if (!after || (after.category === 'entity' && after.subType === 'enemy_defeated')) {
+        defeatedMonsterIds.push(canonicalId);
+      }
+    }
+    const partySkillIds: string[] = [];
+    for (const member of party.members) {
+      const char = characters.get(member.characterId);
+      const equipped = (char?.equippedSkills ?? []) as Array<{ skillId?: string } | string>;
+      for (const s of equipped) {
+        const sid = typeof s === 'string' ? s : s?.skillId;
+        if (sid) partySkillIds.push(sid);
+      }
+    }
+    const harvestedDrops = resolveMissionHarvestDrops({
+      defeatedMonsterIds,
+      gatheredResourceItemIds,
+      partySkillIds
+    });
 
     // Update participant HP from tick results
     for (const p of participants) {
@@ -335,7 +377,8 @@ export class TickScheduler {
       settlementTokens: finalCounts.settlement,
       counts: finalCounts,
       incident: null,
-      personalScores: pipelineResult.personalScores
+      personalScores: pipelineResult.personalScores,
+      harvestedDrops
     };
   }
 }

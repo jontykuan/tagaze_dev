@@ -518,4 +518,112 @@ describe('GameRoom.advanceOneTick', () => {
     expect(body2.success).toBe(true);
     expect(body2.result.tick).toBe(2);
   });
+
+  it('wiring-01b: GameRoom settlement persists harvested and gathered drops into inventory and CommissionReport', async () => {
+    const store = createTestStore();
+    const now = new Date().toISOString();
+    const u1 = await store.createUser('harvest1@test.local', 'hash');
+    await store.saveCharacter({
+      id: 'char_harv_1',
+      userId: u1.id,
+      name: 'Harvester',
+      level: 5,
+      exp: 0,
+      silver: 100,
+      reputation: 0,
+      completedMissionsCount: 0,
+      inventory: [],
+      equippedItems: ['WP01001'],
+      equippedSkills: ['SK50107', 'SK50102'],
+      attributes: { STR: 20, AGI: 12, VIT: 12, INT: 10, DEX: 12, LUK: 10, SPR: 10 },
+      skills: {},
+      createdAt: now
+    } as never);
+
+    const party = {
+      id: 'party_harv_1',
+      leaderId: 'char_harv_1',
+      destination: 'CM40201',
+      commissionId: 'CM40201',
+      status: 'in_mission',
+      rule: {
+        type: 'open',
+        departureRule: 'manual_by_leader',
+        lootContract: 'equal_split',
+        maxMembers: 4,
+        requiredRoles: { vanguard: 1 }
+      },
+      members: [
+        { characterId: 'char_harv_1', name: 'Harvester', role: 'vanguard', isLeader: true, joinedAt: now }
+      ],
+      pendingApplicants: [],
+      createdAt: now
+    } as never;
+    await store.createParty(party, { captainDominantBias: 'CAUTIOUS' });
+
+    const cm40201 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40201')!;
+    // Phase 2 has token_hare_1 (MO11003) and resources res_dawnstar_tears (MT21004), res_stone (MT11002)
+    const phase2Tokens = spawnMatrixToPoolTokens(cm40201.phases![1].spawnMatrix, 2);
+    const memberSnapshots = {
+      char_harv_1: {
+        characterId: 'char_harv_1',
+        name: 'Harvester',
+        level: 5,
+        attributes: { STR: 20, AGI: 12, VIT: 12, INT: 10, DEX: 12, LUK: 10, SPR: 10 },
+        equippedItems: ['WP01001'],
+        equippedSkills: ['SK50107', 'SK50102'],
+        pouchItems: [],
+        activeTalentIds: []
+      }
+    };
+
+    await store.createMissionSession({
+      id: 'm_harv_1',
+      partyId: 'party_harv_1',
+      destination: 'CM40201',
+      commissionId: 'CM40201',
+      currentTick: 3,
+      maxTicks: 4,
+      status: 'in_progress',
+      poolTokensJson: JSON.stringify(phase2Tokens),
+      logsJson: '[]',
+      memberSnapshotsJson: JSON.stringify(memberSnapshots),
+      createdAt: now,
+      lastTickAt: now
+    });
+
+    const state = {
+      id: { name: 'm_harv_1', toString: () => 'm_harv_1' },
+      storage: { get: async () => undefined, put: async () => {} },
+      getWebSockets: () => []
+    } as unknown as DurableObjectState;
+    const env = {
+      DB: (store as unknown as { db: D1Database }).db,
+      CHAT_HUB: {} as DurableObjectNamespace
+    };
+    const room = new GameRoom(state, env);
+    const res = await room.fetch(new Request('http://do/api/missions/m_harv_1/tick', { method: 'POST' }));
+    expect(res.status).toBe(200);
+
+    const reportRow = await store.getCommissionReportByMission('m_harv_1');
+    expect(reportRow).toBeDefined();
+    const report = JSON.parse(reportRow!.reportJson) as {
+      rewardsSummary: Array<{ characterId: string; loot: Array<{ itemId: string; quantity: number }> }>;
+    };
+    const memberLoot = report.rewardsSummary[0].loot;
+    // MT21004 (res_dawnstar_tears) is not in CM40201 base lootTable (which only has MT21014 and MT11002),
+    // so its presence proves gathered drops were merged into rewardsSummary and Character.inventory.
+    const gatheredItem = memberLoot.find((l) => l.itemId === 'MT21004');
+    expect(gatheredItem).toBeDefined();
+    expect(gatheredItem!.quantity).toBeGreaterThanOrEqual(1);
+
+    const finalChar = (await store.getCharacterById('char_harv_1')) as {
+      inventory: Array<{ itemId: string; quantity: number }>;
+    };
+    for (const lootEntry of memberLoot) {
+      const invEntry = finalChar.inventory.find((i) => i.itemId === lootEntry.itemId);
+      expect(invEntry).toBeDefined();
+      expect(invEntry!.quantity).toBe(lootEntry.quantity);
+    }
+  });
 });

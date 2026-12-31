@@ -59,6 +59,9 @@ export interface EntityToken extends BaseToken {
   attackPower?: number;
   resourceType?: string;
   isRare?: boolean;
+  monsterCanonicalId?: string;
+  speciesId?: string;
+  resourceItemId?: string;
 }
 
 export interface SettlementToken extends BaseToken {
