@@ -275,37 +275,25 @@ describe('REST Forum Post, Reply & Vote Write Auth (04a)', () => {
     expect(voteRes.body.pushCount).toBe(1);
   });
 
-  it('returns 401 AUTH_REQUIRED without invoking CHAT_HUB for unauthenticated auction bid/settle/buyout', async () => {
-    for (const action of ['bid', 'settle', 'buyout'] as const) {
-      const chatHubFetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }));
-      const env = makeEnv(chatHubFetch);
-      const res = await callWorker(`/api/forum/posts/post_ann_1/${action}`, { amount: 100 }, undefined, env);
-      expect(res.status).toBe(401);
-      expect(res.body.error).toBe('AUTH_REQUIRED');
-      expect(chatHubFetch).not.toHaveBeenCalled();
-    }
-  });
-
-  it('returns 403 PERMISSION_DENIED without invoking CHAT_HUB when owner token calls auction bid/settle/buyout', async () => {
+  it('returns 410 ENDPOINT_DEPRECATED without invoking CHAT_HUB for auction bid/settle/buyout regardless of auth', async () => {
     const ownerToken = await generateAuthToken('user_1', TEST_SECRET);
-    for (const action of ['bid', 'settle', 'buyout'] as const) {
-      const chatHubFetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }));
-      const env = makeEnv(chatHubFetch);
-      const res = await callWorker(`/api/forum/posts/post_ann_1/${action}`, { amount: 100 }, ownerToken, env);
-      expect(res.status).toBe(403);
-      expect(res.body.error).toBe('PERMISSION_DENIED');
-      expect(chatHubFetch).not.toHaveBeenCalled();
-    }
-  });
+    const tokens: Array<string | undefined> = [undefined, ownerToken, TEST_MUSE_KEY];
+    const expectedTool: Record<'bid' | 'settle' | 'buyout', string> = {
+      bid: 'game_auction_bid',
+      buyout: 'game_auction_bid',
+      settle: 'game_auction_settle'
+    };
 
-  it('forwards valid Muse token auction bid/settle/buyout requests to CHAT_HUB', async () => {
-    for (const action of ['bid', 'settle', 'buyout'] as const) {
-      const chatHubFetch = vi.fn(async () => new Response(JSON.stringify({ success: true, action }), { status: 200 }));
-      const env = makeEnv(chatHubFetch);
-      const res = await callWorker(`/api/forum/posts/post_ann_1/${action}`, { amount: 100 }, TEST_MUSE_KEY, env);
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(chatHubFetch).toHaveBeenCalledTimes(1);
+    for (const token of tokens) {
+      for (const action of ['bid', 'settle', 'buyout'] as const) {
+        const chatHubFetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }));
+        const env = makeEnv(chatHubFetch);
+        const res = await callWorker(`/api/forum/posts/post_ann_1/${action}`, { amount: 100 }, token, env);
+        expect(res.status).toBe(410);
+        expect(res.body.error).toBe('ENDPOINT_DEPRECATED');
+        expect(res.body.mcpTool).toBe(expectedTool[action]);
+        expect(chatHubFetch).not.toHaveBeenCalled();
+      }
     }
   });
 });

@@ -152,6 +152,94 @@ const AVAILABLE_ENDPOINTS = [
   '/api/chat/messages'
 ];
 
+const DEPRECATED_WRITE_MESSAGE = '此寫入端點已停用，請改由 MCP 工具執行遊戲操作。';
+
+const DEPRECATED_STATIC_WRITE_ROUTES: Record<string, string> = {
+  'POST /api/auth/save-character': 'game_act',
+  'POST /api/characters': 'game_create_character',
+  'POST /api/game/action': 'game_act',
+  'POST /api/game/acts/complete': 'game_advance_story',
+  'POST /api/game/shop/buy': 'game_act',
+  'POST /api/game/skills/train': 'game_advance_story',
+  'POST /api/game/sidequests/advance': 'game_advance_story',
+  'POST /api/game/mails/claim': 'game_claim_mail',
+  'POST /api/chat/messages': 'game_chat_irc',
+  'POST /api/parties': 'game_form_party',
+  'POST /api/social/card/update': 'game_act',
+  'POST /api/social/friends/invite': 'game_manage_companion',
+  'POST /api/social/friends/respond': 'game_manage_companion',
+  'POST /api/social/mail/send': 'game_read_mail',
+  'POST /api/social/mail/lock': 'game_read_mail'
+};
+
+const DEPRECATED_PARTY_SUBROUTES: Record<string, string> = {
+  apply: 'game_apply_party',
+  review: 'game_review_application',
+  ready: 'game_ready',
+  'close-recruitment': 'game_form_party',
+  messages: 'game_chat_irc',
+  'division-proposals': 'game_propose_division',
+  remove: 'game_leave_party',
+  'build-proposals': 'game_propose_division',
+  start: 'game_dispatch_mission'
+};
+
+export function matchDeprecatedWriteRoute(method: string, path: string): string | null {
+  const staticHit = DEPRECATED_STATIC_WRITE_ROUTES[`${method} ${path}`];
+  if (staticHit) return staticHit;
+
+  const segments = path.split('/').filter(Boolean);
+  if (segments[0] !== 'api') return null;
+
+  if (method === 'DELETE' && segments.length === 3 && segments[1] === 'characters') {
+    return 'game_act';
+  }
+  if (
+    method === 'PUT' &&
+    segments.length === 5 &&
+    segments[1] === 'characters' &&
+    segments[3] === 'skills' &&
+    segments[4] === 'thresholds'
+  ) {
+    return 'game_act';
+  }
+  if (
+    method === 'POST' &&
+    segments.length === 5 &&
+    segments[1] === 'forum' &&
+    segments[2] === 'posts'
+  ) {
+    if (segments[4] === 'bid' || segments[4] === 'buyout') return 'game_auction_bid';
+    if (segments[4] === 'settle') return 'game_auction_settle';
+  }
+  if (method === 'POST' && segments.length === 4 && segments[1] === 'events' && segments[3] === 'vote') {
+    return 'game_vote';
+  }
+  if (method === 'POST' && segments.length === 4 && segments[1] === 'parties') {
+    return DEPRECATED_PARTY_SUBROUTES[segments[3]] ?? null;
+  }
+  if (method === 'POST' && segments.length === 4 && segments[1] === 'missions' && segments[3] === 'tick') {
+    return 'cron_scheduled_only';
+  }
+  if (method === 'DELETE' && segments.length === 5 && segments[1] === 'social') {
+    if (segments[2] === 'friends') return 'game_manage_companion';
+    if (segments[2] === 'mail') return 'game_read_mail';
+  }
+  return null;
+}
+
+function deprecatedEndpointResponse(mcpTool: string, extraHeaders: Record<string, string> = {}): Response {
+  return jsonResponse(
+    {
+      error: 'ENDPOINT_DEPRECATED',
+      message: DEPRECATED_WRITE_MESSAGE,
+      mcpTool
+    },
+    410,
+    extraHeaders
+  );
+}
+
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -313,6 +401,12 @@ export default {
       }
       const stub = env.CHAT_HUB.get(env.CHAT_HUB.idFromName('global'));
       return forwardToDurableObject(stub, request, extraHeaders);
+    }
+
+    // [wiring-06] Legacy gameplay REST write lockdown: force all gameplay mutations through /mcp.
+    const deprecatedMcpTool = matchDeprecatedWriteRoute(request.method, path);
+    if (deprecatedMcpTool) {
+      return deprecatedEndpointResponse(deprecatedMcpTool, extraHeaders);
     }
 
     // Step 4: auth + character routes (D1-backed). A null return means
