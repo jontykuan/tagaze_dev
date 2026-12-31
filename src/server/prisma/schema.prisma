@@ -837,6 +837,7 @@ model MissionSession {
   //     在 D1 每日 10 萬列寫入額度下是純粹的寫入放大。
   logsJson String @default("[]")
   settlementMarkersJson String? // Record<string, number> JSON；完成或全滅結算時寫入（見 tickScheduler.ts advanceTick）
+  memberSnapshotsJson String? // Record<string, MemberDepartureSnapshot> JSON；出發時凍結之隊員快照（wiring-01a）
   restUntil DateTime? // 全滅後 2 小時休養期結束時間（見 tickScheduler.ts advanceTick）
   createdAt DateTime @default(now())
   lastTickAt DateTime @default(now())

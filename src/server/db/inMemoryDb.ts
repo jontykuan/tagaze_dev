@@ -2,6 +2,7 @@ import type { Character } from '../../domain/character/types';
 import type { Party, RecruitmentRule } from '../../domain/mission/types';
 import type { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { VotingEvent } from '../../domain/event/types';
+import type { MemberDepartureSnapshot } from './d1Store';
 
 export interface MissionSession {
   id: string;
@@ -15,6 +16,7 @@ export interface MissionSession {
   pool: PhaseTokenPool;
   logs: string[];
   settlementMarkers?: Record<string, number>;
+  memberSnapshots?: Record<string, MemberDepartureSnapshot>;
   activeEvent?: VotingEvent;
   restUntil?: string;
   createdAt: string;

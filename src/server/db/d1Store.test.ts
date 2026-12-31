@@ -168,6 +168,7 @@ const MIGRATIONS = [
     "poolTokensJson" TEXT NOT NULL DEFAULT '[]',
     "logsJson" TEXT NOT NULL DEFAULT '[]',
     "settlementMarkersJson" TEXT,
+    "memberSnapshotsJson" TEXT,
     "restUntil" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastTickAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP

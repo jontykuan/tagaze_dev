@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createTestStore, makeTestDeps, parseResult, TEST_AUTH_SALT } from '../mcp/testUtils';
 import { GameRoom } from './gameRoom';
+import { dispatchParty } from '../engine/missionDispatch';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { spawnMatrixToPoolTokens } from '../engine/spawnMatrixPool';
 import { D1Store } from '../db/d1Store';
@@ -293,14 +294,14 @@ describe('GameRoom.advanceOneTick', () => {
     expect(finalChar.inventory.length).toBeGreaterThan(2);
   });
 
-  it('PT-343: rejects equip_gear and unequip_gear with CHARACTER_IN_MISSION when character is in_mission', async () => {
+  it('wiring-01a: dispatch freezes member snapshot and mid-mission gear swap succeeds without altering snapshot', async () => {
     const store = createTestStore();
     const deps = makeTestDeps(store);
-    const owner = await store.createUser('lock@test.local', await hashPassword('pw123456', TEST_AUTH_SALT));
-    const { museId } = await claimMuseToken(store, owner.id, 'MUSE_LOCK_KEY', ['MUSE_LOCK_KEY']);
+    const owner = await store.createUser('snap@test.local', await hashPassword('pw123456', TEST_AUTH_SALT));
+    const { museId } = await claimMuseToken(store, owner.id, 'MUSE_SNAP_KEY', ['MUSE_SNAP_KEY']);
     const createdRes = await executeMcpTool(
       'game_create_character',
-      { playerName: '任務鎖定者', race: 'human', gender: 'male' },
+      { playerName: 'SnapshotHero', race: 'human', gender: 'male' },
       { role: 'muse', museId },
       deps
     );
@@ -310,29 +311,51 @@ describe('GameRoom.advanceOneTick', () => {
     const ch = (await store.getCharacterById(charId))!;
     ch.inventory = [{ itemId: 'WP01001', quantity: 1 }, { itemId: 'AR04001', quantity: 1 }] as any;
     ch.equippedItems = ['WP01001'];
+    ch.equippedSkills = ['SK50107'] as any;
     await store.saveCharacter(ch);
 
     const now = new Date().toISOString();
-    await store.createParty({
-      id: 'party_lock_1',
+    const party = {
+      id: 'party_snap_1',
       leaderId: charId,
       destination: 'CM40201',
       commissionId: 'CM40201',
-      status: 'in_mission',
-      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 4, requiredRoles: { vanguard: 1 } },
-      members: [{ characterId: charId, name: '任務鎖定者', role: 'vanguard', isLeader: true, joinedAt: now }],
+      status: 'recruiting',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 4, requiredRoles: { vanguard: 1, scout: 1 } },
+      members: [
+        { characterId: charId, name: 'SnapshotHero', role: 'vanguard', isLeader: true, isReady: true, joinedAt: now },
+        { characterId: 'CH_SNAP_2', name: 'SnapshotAlly', role: 'scout', isLeader: false, isReady: true, joinedAt: now }
+      ],
       pendingApplicants: [],
       createdAt: now
-    } as never, { captainDominantBias: 'CAUTIOUS' });
+    } as never;
+    await store.createParty(party, { captainDominantBias: 'CAUTIOUS' });
 
+    const dispatched = await dispatchParty(store, party, 'm_snap_1', 'CM40201');
+    const sessionRow = await store.getMissionSessionById(dispatched.missionId);
+    expect(sessionRow).toBeDefined();
+    expect(sessionRow!.memberSnapshotsJson).toBeDefined();
+    const snapshots = JSON.parse(sessionRow!.memberSnapshotsJson!);
+    expect(snapshots[charId]).toBeDefined();
+    expect(snapshots[charId].equippedItems).toEqual(['WP01001']);
+    expect(snapshots[charId].equippedSkills).toEqual(['SK50107']);
+
+    // Mid-mission equip_gear and unequip_gear must succeed (K Ruling 3)
     const equipRes = await executeMcpTool(
       'game_act',
       { action: 'equip_gear', itemIds: ['AR04001'] },
       museCaller,
       deps
     );
-    expect(equipRes.isError).toBe(true);
-    expect(parseResult(equipRes).error).toBe('CHARACTER_IN_MISSION');
+    expect(equipRes.isError).toBe(false);
+
+    const afterEquip = (await store.getCharacterById(charId))!;
+    expect(afterEquip.equippedItems).toContain('AR04001');
+
+    // Snapshot in MissionSession remains frozen
+    const sessionAfter = await store.getMissionSessionById(dispatched.missionId);
+    const snapshotsAfter = JSON.parse(sessionAfter!.memberSnapshotsJson!);
+    expect(snapshotsAfter[charId].equippedItems).toEqual(['WP01001']);
 
     const unequipRes = await executeMcpTool(
       'game_act',
@@ -340,11 +363,72 @@ describe('GameRoom.advanceOneTick', () => {
       museCaller,
       deps
     );
-    expect(unequipRes.isError).toBe(true);
-    expect(parseResult(unequipRes).error).toBe('CHARACTER_IN_MISSION');
+    expect(unequipRes.isError).toBe(false);
+    const afterUnequip = (await store.getCharacterById(charId))!;
+    expect(afterUnequip.equippedItems).not.toContain('WP01001');
+  });
 
-    const after = (await store.getCharacterById(charId))!;
-    expect(after.equippedItems).toEqual(['WP01001']);
+  it('wiring-01a: legacy in_progress MissionSession with null memberSnapshotsJson falls back cleanly', async () => {
+    const store = createTestStore();
+    const now = new Date().toISOString();
+    const u1 = await store.createUser('legacy@test.local', 'hash');
+    await store.saveCharacter({
+      id: 'char_legacy_1',
+      userId: u1.id,
+      name: 'LegacyHero',
+      level: 1,
+      exp: 0,
+      silver: 100,
+      reputation: 0,
+      inventory: [],
+      equippedItems: ['WP01001'],
+      attributes: { STR: 10, AGI: 10, VIT: 10, INT: 10, DEX: 10, LUK: 10, SPR: 10 },
+      skills: {},
+      createdAt: now
+    } as never);
+
+    await store.createParty({
+      id: 'party_legacy_1',
+      leaderId: 'char_legacy_1',
+      destination: 'CM40201',
+      commissionId: 'CM40201',
+      status: 'in_mission',
+      rule: { type: 'open', departureRule: 'manual_by_leader', maxMembers: 4, requiredRoles: { vanguard: 1 } },
+      members: [{ characterId: 'char_legacy_1', name: 'LegacyHero', role: 'vanguard', isLeader: true, joinedAt: now }],
+      pendingApplicants: [],
+      createdAt: now
+    } as never, { captainDominantBias: 'CAUTIOUS' });
+
+    const cm40201 = SEEDED_COMMISSIONS.find((c) => c.id === 'CM40201')!;
+    const phase1Tokens = spawnMatrixToPoolTokens(cm40201.phases![0].spawnMatrix, 1);
+    await store.createMissionSession({
+      id: 'm_legacy_1',
+      partyId: 'party_legacy_1',
+      destination: 'CM40201',
+      commissionId: 'CM40201',
+      currentTick: 0,
+      maxTicks: 4,
+      status: 'in_progress',
+      poolTokensJson: JSON.stringify(phase1Tokens),
+      logsJson: '[]',
+      createdAt: now,
+      lastTickAt: now
+    });
+
+    const state = {
+      id: { name: 'm_legacy_1', toString: () => 'm_legacy_1' },
+      storage: { get: async () => undefined, put: async () => {} },
+      getWebSockets: () => []
+    } as unknown as DurableObjectState;
+    const env = {
+      DB: (store as unknown as { db: D1Database }).db,
+      CHAT_HUB: {} as DurableObjectNamespace
+    };
+    const room = new GameRoom(state, env);
+    const res = await room.fetch(new Request('http://do/api/missions/m_legacy_1/tick', { method: 'POST' }));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { result: { tick: number } };
+    expect(body.result.tick).toBe(1);
   });
 
   it('aligns cron-tick lastTickAt to slotTime so delayed Cron execution never skips the next 15-min boundary', async () => {

@@ -31,12 +31,12 @@ import {
 import { SEEDED_REGIONS } from '../../data/regionsAndTowns';
 import { SEEDED_COMMISSIONS } from '../../data/commissions';
 import { SEEDED_ITEMS } from '../../data/items';
-import { SEEDED_SKILLS } from '../../data/skills';
+import { SEEDED_SKILLS, formatSkillUsageSpec } from '../../data/skills';
 import { SEEDED_QUEST_ACTS } from '../../data/storyActs';
 import { buildFullCharacter } from '../character/characterFactory';
 import { getManualEntry, getManualTopics } from './manual';
 import { validateStoryAdvance, validateStoryOrderAndChoice, type StoryGuardContext } from '../../domain/event/storyPrerequisiteGuard';
-import { executeStoryChoice } from '../../domain/story/storyChoiceExecutor';
+import { executeStoryChoice, resolveStoryChoiceSkillId } from '../../domain/story/storyChoiceExecutor';
 import { resolveNarrativeText } from '../../data/resolveNarrativeText';
 import { sanitizeUntrustedText, formatUntrustedChatLine } from '../../domain/security/textSanitizer';
 import type { RateLimiter } from '../../domain/security/rateLimiter';
@@ -192,20 +192,26 @@ function enrichStoryChoices<T extends { label: string; actionValue?: string }>(
   nodes: ReadonlyArray<{ choices?: ReadonlyArray<T> }>
 ) {
   return nodes.flatMap((n) => n.choices ?? []).map((c) => {
+    const mappedSkillId = c.actionValue ? resolveStoryChoiceSkillId(c.actionValue) : undefined;
     const skill = c.actionValue
-      ? SEEDED_SKILLS.find((s) => s.id === c.actionValue || s.legacyId === c.actionValue)
+      ? SEEDED_SKILLS.find(
+          (s) => s.id === c.actionValue || s.legacyId === c.actionValue || (mappedSkillId && s.id === mappedSkillId)
+        )
       : undefined;
+    const usageSpec = skill ? formatSkillUsageSpec(skill) : undefined;
     return {
       ...c,
       label: resolveNarrativeText(c.label),
-      ...(skill
+      ...(skill && usageSpec
         ? {
+            usageSpec,
             skillInfo: {
               id: skill.id,
               name: skill.name,
               description: skill.description,
               mpCost: skill.mpCost ?? skill.costs?.mpCost,
-              category: skill.category
+              category: skill.category,
+              usageSpec
             }
           }
         : {})
@@ -2870,10 +2876,6 @@ export async function executeMcpTool(
         }
         if (action === 'equip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          const activePartyForGear = await store.findActivePartyForCharacter(target.id);
-          if (activePartyForGear && activePartyForGear.status === 'in_mission') {
-            return err('CHARACTER_IN_MISSION', '角色目前正在委託任務中，裝備已鎖定，無法更換或卸下裝備。');
-          }
           const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
           if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
             return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');
@@ -2941,10 +2943,6 @@ export async function executeMcpTool(
         }
         if (action === 'unequip_gear') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
-          const activePartyForGear = await store.findActivePartyForCharacter(target.id);
-          if (activePartyForGear && activePartyForGear.status === 'in_mission') {
-            return err('CHARACTER_IN_MISSION', '角色目前正在委託任務中，裝備已鎖定，無法更換或卸下裝備。');
-          }
           const rawIds: unknown[] = Array.isArray(a.itemIds) ? a.itemIds : (a.itemId !== undefined ? [a.itemId] : []);
           if (rawIds.length === 0 || !rawIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
             return err('INVALID_ARGS', 'itemId 或 itemIds 必須為非空字串。');

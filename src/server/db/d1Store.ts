@@ -913,12 +913,12 @@ export class D1Store {
   public async createMissionSession(session: MissionSessionRow): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO "MissionSession" ("id", "partyId", "destination", "commissionId", "currentTick", "maxTicks", "status", "poolTokensJson", "logsJson", "settlementMarkersJson", "restUntil", "createdAt", "lastTickAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO "MissionSession" ("id", "partyId", "destination", "commissionId", "currentTick", "maxTicks", "status", "poolTokensJson", "logsJson", "settlementMarkersJson", "memberSnapshotsJson", "restUntil", "createdAt", "lastTickAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         session.id, session.partyId, session.destination, session.commissionId ?? null, session.currentTick, session.maxTicks,
         session.status, session.poolTokensJson, session.logsJson,
-        session.settlementMarkersJson ?? null, session.restUntil ?? null,
+        session.settlementMarkersJson ?? null, session.memberSnapshotsJson ?? null, session.restUntil ?? null,
         session.createdAt, session.lastTickAt
       )
       .run();
@@ -930,32 +930,18 @@ export class D1Store {
       .bind(missionId)
       .first<MissionSessionRowDb>();
     if (!row) return undefined;
-    return {
-      id: row.id,
-      partyId: row.partyId,
-      destination: row.destination,
-      commissionId: row.commissionId ?? undefined,
-      currentTick: row.currentTick,
-      maxTicks: row.maxTicks,
-      status: row.status,
-      poolTokensJson: row.poolTokensJson,
-      logsJson: row.logsJson,
-      settlementMarkersJson: row.settlementMarkersJson ?? undefined,
-      restUntil: row.restUntil ?? undefined,
-      createdAt: row.createdAt,
-      lastTickAt: row.lastTickAt
-    };
+    return toMissionSessionRow(row);
   }
 
   public async saveMissionSession(session: MissionSessionRow): Promise<void> {
     await this.db
       .prepare(
-        `UPDATE "MissionSession" SET "partyId" = ?, "destination" = ?, "commissionId" = ?, "currentTick" = ?, "maxTicks" = ?, "status" = ?, "poolTokensJson" = ?, "logsJson" = ?, "settlementMarkersJson" = ?, "restUntil" = ?, "lastTickAt" = ? WHERE "id" = ?`
+        `UPDATE "MissionSession" SET "partyId" = ?, "destination" = ?, "commissionId" = ?, "currentTick" = ?, "maxTicks" = ?, "status" = ?, "poolTokensJson" = ?, "logsJson" = ?, "settlementMarkersJson" = ?, "memberSnapshotsJson" = ?, "restUntil" = ?, "lastTickAt" = ? WHERE "id" = ?`
       )
       .bind(
         session.partyId, session.destination, session.commissionId ?? null, session.currentTick, session.maxTicks,
         session.status, session.poolTokensJson, session.logsJson,
-        session.settlementMarkersJson ?? null, session.restUntil ?? null,
+        session.settlementMarkersJson ?? null, session.memberSnapshotsJson ?? null, session.restUntil ?? null,
         session.lastTickAt, session.id
       )
       .run();
@@ -1794,6 +1780,20 @@ export interface DivisionProposalRow {
   createdAt: string;
 }
 
+import type { Attributes } from '../../domain/character/types';
+
+export interface MemberDepartureSnapshot {
+  characterId: string;
+  name: string;
+  level: number;
+  attributes: Attributes;
+  equippedItems: string[];
+  equippedSkills: string[];
+  pouchItems: Array<{ itemId: string; quantity: number }>;
+  activeTalentIds: string[];
+  isNpc?: boolean;
+}
+
 /** MissionSession 的 D1 列形狀（pool 已序列化為 poolTokensJson JSON 文字）。 */
 export interface MissionSessionRow {
   id: string;
@@ -1807,6 +1807,7 @@ export interface MissionSessionRow {
   poolTokensJson: string;
   logsJson: string;
   settlementMarkersJson?: string;
+  memberSnapshotsJson?: string;
   restUntil?: string;
   createdAt: string;
   lastTickAt: string;
@@ -1823,6 +1824,7 @@ interface MissionSessionRowDb {
   poolTokensJson: string;
   logsJson: string;
   settlementMarkersJson: string | null;
+  memberSnapshotsJson: string | null;
   restUntil: string | null;
   createdAt: string;
   lastTickAt: string;
@@ -1841,6 +1843,7 @@ function toMissionSessionRow(row: MissionSessionRowDb): MissionSessionRow {
     poolTokensJson: row.poolTokensJson,
     logsJson: row.logsJson,
     settlementMarkersJson: row.settlementMarkersJson ?? undefined,
+    memberSnapshotsJson: row.memberSnapshotsJson ?? undefined,
     restUntil: row.restUntil ?? undefined,
     createdAt: row.createdAt,
     lastTickAt: row.lastTickAt

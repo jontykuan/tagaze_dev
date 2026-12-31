@@ -325,6 +325,10 @@ export class GameRoom {
       return { status: 500, body: { error: `Party ${row.partyId} not found` } };
     }
 
+    const parsedSnapshots = row.memberSnapshotsJson
+      ? (JSON.parse(row.memberSnapshotsJson) as Record<string, import('../db/d1Store').MemberDepartureSnapshot>)
+      : undefined;
+
     const session: MissionSession = {
       id: row.id,
       partyId: row.partyId,
@@ -338,6 +342,7 @@ export class GameRoom {
       settlementMarkers: row.settlementMarkersJson
         ? (JSON.parse(row.settlementMarkersJson) as Record<string, number>)
         : undefined,
+      memberSnapshots: parsedSnapshots,
       restUntil: row.restUntil,
       createdAt: row.createdAt,
       lastTickAt: row.lastTickAt
@@ -347,7 +352,25 @@ export class GameRoom {
     const skillsBefore = new Map<string, string>();
     for (const member of party.members) {
       const ch = await store.getCharacterById(member.characterId);
-      if (ch) {
+      const snap = parsedSnapshots?.[member.characterId];
+      if (snap) {
+        const clonedSkills = { ...((ch as { skills?: Record<string, number> } | undefined)?.skills ?? {}) };
+        const frozenChar = {
+          ...(ch ?? { id: member.characterId }),
+          id: member.characterId,
+          name: snap.name,
+          level: snap.level,
+          attributes: { ...snap.attributes },
+          equippedItems: [...snap.equippedItems],
+          equippedSkills: [...snap.equippedSkills],
+          pouchItems: snap.pouchItems.map((p) => ({ ...p })),
+          activeTalentIds: [...snap.activeTalentIds],
+          skills: clonedSkills,
+          ...(snap.isNpc !== undefined ? { isNpc: snap.isNpc } : {})
+        };
+        characters.set(member.characterId, frozenChar);
+        skillsBefore.set(member.characterId, JSON.stringify(clonedSkills));
+      } else if (ch) {
         characters.set(member.characterId, ch);
         skillsBefore.set(member.characterId, JSON.stringify((ch as { skills?: unknown }).skills ?? {}));
       }

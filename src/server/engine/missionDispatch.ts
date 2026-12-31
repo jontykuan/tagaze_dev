@@ -1,4 +1,5 @@
-import { D1Store, type MissionSessionRow } from '../db/d1Store';
+import { D1Store, type MemberDepartureSnapshot, type MissionSessionRow } from '../db/d1Store';
+import type { Attributes } from '../../domain/character/types';
 import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 import type { PoolToken } from '../../domain/pool/types';
 import type { Party } from '../../domain/mission/types';
@@ -139,6 +140,49 @@ export async function dispatchParty(
       pool.addToken(token);
     }
   }
+  const memberSnapshots: Record<string, MemberDepartureSnapshot> = {};
+  for (const member of party.members) {
+    const ch = await store.getCharacterById(member.characterId);
+    if (!ch) continue;
+    const rawAttrs = (ch.attributes ?? {}) as Record<string, number>;
+    const attributes: Attributes = {
+      STR: rawAttrs.STR ?? rawAttrs.str ?? 10,
+      AGI: rawAttrs.AGI ?? rawAttrs.agi ?? 10,
+      VIT: rawAttrs.VIT ?? rawAttrs.vit ?? 10,
+      INT: rawAttrs.INT ?? rawAttrs.int ?? 10,
+      DEX: rawAttrs.DEX ?? rawAttrs.dex ?? 10,
+      LUK: rawAttrs.LUK ?? rawAttrs.luk ?? 10,
+      SPR: rawAttrs.SPR ?? rawAttrs.spr ?? 10
+    };
+    const equippedItems = ((ch.equippedItems ?? []) as unknown[])
+      .map((e) => (typeof e === 'string' ? e : String((e as { itemId?: string })?.itemId ?? '')))
+      .filter((id) => id.length > 0);
+    const equippedSkills = ((ch.equippedSkills ?? []) as unknown[])
+      .map((s) => (typeof s === 'string' ? s : String((s as { skillId?: string })?.skillId ?? '')))
+      .filter((id) => id.length > 0);
+    const rawPouch = ((ch as { pouchItems?: unknown[]; pouch?: unknown[] }).pouchItems ??
+      (ch as { pouch?: unknown[] }).pouch ??
+      []) as Array<{ itemId?: string; quantity?: number }>;
+    const pouchItems = rawPouch
+      .filter((p) => p && typeof p.itemId === 'string' && p.itemId.length > 0)
+      .map((p) => ({ itemId: p.itemId!, quantity: p.quantity ?? 1 }));
+    const rawTalents = ((ch as { activeTalentIds?: unknown[]; talents?: { activeIds?: unknown[] } }).activeTalentIds ??
+      (ch as { talents?: { activeIds?: unknown[] } }).talents?.activeIds ??
+      []) as unknown[];
+    const activeTalentIds = rawTalents.filter((id): id is string => typeof id === 'string' && id.length > 0);
+    memberSnapshots[member.characterId] = {
+      characterId: member.characterId,
+      name: ch.name || member.name,
+      level: ch.level ?? 1,
+      attributes,
+      equippedItems,
+      equippedSkills,
+      pouchItems,
+      activeTalentIds,
+      ...((ch as { isNpc?: boolean }).isNpc ? { isNpc: true } : {})
+    };
+  }
+
   const maxTicks = commission?.phases?.reduce((s, p) => s + p.ticksCount, 0) || 8;
   const displayTitle = commission?.title ?? party.destination;
   const now = new Date().toISOString();
@@ -152,6 +196,7 @@ export async function dispatchParty(
     status: 'in_progress',
     poolTokensJson: JSON.stringify(pool.getAllTokens()),
     logsJson: JSON.stringify([`[開始冒險] 隊伍出發前往「${displayTitle}」，初始探索代幣池已生成。`]),
+    memberSnapshotsJson: JSON.stringify(memberSnapshots),
     createdAt: now,
     lastTickAt: now
   };
