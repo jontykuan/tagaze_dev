@@ -1645,3 +1645,23 @@ lootBreakdown／settlementLines 歸因檢查：baseLoot 逐件僅 itemId／name�
 重跑出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆；lootContract 改 equal_split——前趟 sorted_contribution 整疊分配使荷姆、疾風菌菇皆 0，equal_split 有 loot 時的均分尚未驗證（CM40007 那趟 loot 全空），本趟同委託 CM40217 可直接對照每人是否硬木 x3＋菌菇 x8；三人維持推薦崗位 distinctRoles=3，鐵壁已過菌菇門仍同隊陪跑，待荷姆、疾風菌菇達 15 後三人會合 act_10020_05 的 CM40102 門。」三人離開舊隊 party_1798746071421_g3c97（疾風最後離隊，disbanded）。新隊 party_1798751497755_u99gh（荷姆 rearguard 隊長／鐵壁 vanguard／疾風 aider，lootContract equal_split，邀請制 accept、全員 ready divisionVersion 1），05:11:46 CST game_dispatch_mission CM40217 成功，mission_1798751506109_swdx，in_progress 0/5 tick，三人 game_look 實查 party in_mission 一致。依前趟結算時點推估約 06:31 CST 結算（未驗證）。
 
 下一步：已排 2027-01-01 06:38 CST 一次性結算檢查（tagaze-reroll-check-20270101-0638：CM40217 重跑 equal_split 分配對帳、菌菇增量與 15 門檻、lootBreakdown/settlementLines 歸因；結算後荷姆/疾風達標則推進 act_10020_03–04 會合 CM40102 門，未達標再重跑 CM40217），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40217 equal_split 均分驗證、菌菇未達門檻、sorted_contribution 順序對照重跑出發（2027-01-01 06:38 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40217 巨木林蔭硬木與菌菇採集結算實查（mission_1798751506109_swdx，三人 game_look lastMissionReport 一致）：status completed、completedTick 5/5、startedAt 2026-12-31T21:11:46.260Z＝2027-01-01 05:11:46 CST、createdAt 2026-12-31T22:30:58.522Z＝06:30:58 CST。E 級、3 人/3 崗位（distinctRoles=3，三人皆推薦崗位）、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers endurance 4／diligence 4／harvest 2／mercy 6（其餘 0）。每人銀幣 +400、經驗 +296、聲望 +1；三人現況 exp 3328／銀幣 4971／聲望 15 一致（出發前 3032／4571／14）。
+
+equal_split 分配實查（本趟重點）：lootBreakdown baseLoot 硬木 MT21007 x9＋菌菇 MT21006 x24（lootPreview 硬木 x3／菌菇 x8 的三倍，3 人總池口徑），bonusDraws []、skillHarvestDrops []。rewardsSummary 三人各硬木 x3＋菌菇 x8，背包逐人對帳一致：荷姆硬木 0→3、菌菇 0→8；鐵壁硬木 0→3、菌菇 9→17；疾風硬木 9→12、菌菇 0→8。equal_split 均分成立，與前趟 sorted_contribution 整疊分配（疾風硬木 x9、鐵壁菌菇 x24、荷姆無 loot）差異明確：同總池下 equal_split 每人各拿三分之一，sorted_contribution 整疊給兩人、一人無 loot。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot 逐件僅 itemId／name／quantity，無 source、無 holders 欄位（同前幾趟）；歸因僅到段層級，skillHarvestDrops 本趟無元素、其元素格式仍未驗證。三人無採集/解體技能、skillHarvestDrops 為空與預期一致，如實記錄。settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致，但每人硬木 x3＋菌菇 x8 的分配只在 rewardsSummary，玩家只看 settlementLines 會漏掉。
+
+主線進度：荷姆、疾風菌菇各 8/15 未達繳交門檻，act_10020_03 皆 blocked（EVENT_LOCK_UNMET），affordances reason 明示尚需約 1 趟 CM40217；荷姆（隊長）suggestedCall 為 game_dispatch_mission CM40217 附 partyId，疾風（隊員）reason 寫請先 game_ready 等待隊長派遣、無 suggestedCall（同前趟隊長/隊員指引不對稱）。鐵壁菌菇 17、已完成 act_10020_03–04，act_10020_05 blocked（需 CM40102，目前隊伍目標 CM40217 不符，suggestedCall game_leave_party 附 partyId 對齊）。
+
+新問題/觀察：
+1. 觀察：settlementMarkers harvest=2 再次出現於無採集/解體技能的隊伍（同 CM40201、CM40101 及前趟 CM40217），marker 與技能掉落無關，結算未說明。
+2. 觀察：菌菇門檻 15、equal_split 每趟每人 +8，兩趟 16 達標，與 affordances reason「約 2 趟」一致；但前趟 sorted_contribution 整疊分配使荷姆、疾風從 0 起算，本趟 equal_split 後仍各差 7，需第三趟——lootContract 選擇對繳交進度的影響，affordances reason 仍未提醒（同前趟記錄）。
+
+重跑出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換荷姆→鐵壁；lootContract 改回 sorted_contribution 做控制變因對照——三人崗位維持推薦崗位不變（鐵壁 vanguard、荷姆 rearguard、疾風 aider），只改隊長與入隊順序（鐵壁→荷姆→疾風，前趟 sorted 為疾風→鐵壁→荷姆），驗整疊分配跟入隊順序還是崗位走：跟順序預期鐵壁硬木整疊、荷姆菌菇整疊、疾風無 loot；跟崗位預期疾風硬木、鐵壁菌菇、荷姆無 loot。代價是疾風菌菇可能仍停在 8，需再一趟 equal_split 補齊。」三人離開舊隊 party_1798751497755_u99gh（疾風最後離隊，disbanded）。新隊 party_1798756791666_sjli3（鐵壁 vanguard 隊長／荷姆 rearguard／疾風 aider，lootContract sorted_contribution，邀請制 accept、全員 ready divisionVersion 1），06:39:58 CST game_dispatch_mission CM40217 成功，mission_1798756798721_7z75，in_progress 0/5 tick，三人 game_look 實查 party in_mission 一致。依前趟結算時點推估約 08:00 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 08:08 CST 一次性結算檢查（tagaze-reroll-check-20270101-0808：CM40217 sorted_contribution 整疊分配順序/崗位對照、菌菇增量與 15 門檻、lootBreakdown/settlementLines 歸因；結算後達標者推進 act_10020_03–04，三人會合 act_10020_05 則出發 CM40102，未達標再重跑 CM40217 equal_split），結果續記本檔。回報只送 tagaze side chat。
