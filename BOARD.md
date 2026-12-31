@@ -1411,3 +1411,19 @@ K 原設計：擊敗委託中魔物後用解體等採集技能會有掉落物，
 6. data 檔零 import：larch_to_quest_toml、Q00001_prologue、suiteRegistry；creatures/monsters/npcRelations/questLines/townNpcRoster 僅 1 次引用（多為種子/型別），掉落表 SEEDED_MONSTER_DROPS、CorpseHarvestEntry 無消費者。
 
 結論：功能多半寫好了（domain 層完整、測試覆蓋），缺的是 server 結算/入口接線。優先接線建議序：技能效果進結算（解體/採集掉落、taunt/shield/heal 等崗位技能）、talent 系統、forge/facility service；其餘孤兒請 AGY 標記「待接線/已廢棄」二選一，避免下次稽核重複盤。
+
+### 接線後掉落驗證出發（2026-12-31 11:41 CST，QA 實測）
+
+背景：9 張接線工單部署後（main 346d2ca），驗證技能 effect dispatcher 與屍體/解體/採集掉落管線在實際結算是否掉素材。
+
+技能盤點（game_look 實查 10 隻）：無人已學解體 SK50107／採集 SK50102／掃蕩採集 SK50109／解剖 SK50110。已裝備帶 gather_resource 效果者：苔蘚、溪流裝戰地整備 SK30206（cleanse_attachment+gather_resource+dispose_token），磐石裝刈草斬 SK10210（damage+gather_resource）。harvest_corpse 類技能 10 隻全無。
+
+新問題：
+1. 高：訓練師學技入口未實作，解體/採集無從取得。工頭 NP50220（鍛造鋪 FC00103，技能資料 trainer=foreman，解體 260 銀、採集 100 銀）對話 services 為空；game_interact_npc actionType=train_skills 回 NOT_IMPLEMENTED（「須改由 game_act 或 game_advance_story 執行」），facility_service 僅有 foreman_exchange_blueprint 一項；src 內 SK50107/SK50102 無任何劇情選項授予（grep 僅測試與 creatures 技能組）。後果：接線後的解體掉落路徑玩家實際走不到，本次驗證只能驗 gather_resource，harvest_corpse 未驗證。manual skill_slots 亦寫「無法經由 NPC train_skills 直接學習」，與技能資料的 trainer/priceSilver 設計矛盾，待 AGY 接線或改資料。
+2. 低：skills 資料 SK30206 id 重複兩筆（誦經、戰地整備），效果與 allowedActions 不同，dispatcher 以 id 查表時取哪筆未驗證。
+
+出發驗證（三隊 11:41 出發，基準背包已記錄於 QA 本機 baseline_20261231_1135.json）：
+- A 對照組（無採集技能）：鐵壁 vanguard＋荷姆 guerrilla，CM40204 農莊外圍野豬群清剿，maxTicks 4，lootPreview 野豬皮x2/原木x1，mission_1798688516618_j6kx。（原隊目標 CM40102 minMembers 4 且與欲派委託不符，解散重組。）
+- B 採集組：獠牙 vanguard／疾風 guerrilla／苔蘚 aider（戰地整備）／銅鈴 rearguard，CM40208 鍛造鋪礦石運輸車隊護衛，maxTicks 7，lootPreview 黑鐵礦石x1/石材x3，mission_1798688465096_hanq。
+- C 採集組：磐石 vanguard（刈草斬）／溪流 guerrilla（戰地整備）／晨星 aider／夜梟 rearguard，CM40205 暗渠工蟻巢穴與巨顎兵蟻肅清，maxTicks 6，lootPreview 蟻顎x1/蟻酸x2，mission_1798688472856_7qex。
+下一步：已排 2026-12-31 13:40 CST 一次性結算對帳（lastMissionReport 與背包增量對基準、gather 組 vs 對照組、素材支線 act_10103/10104/10106 可完成性），結果續記本檔。
