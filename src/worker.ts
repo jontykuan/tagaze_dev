@@ -3,7 +3,7 @@ import { APP_VERSION, DATA_SCHEMA_VERSION, evaluateVersionCompatibility } from '
 import { ALL_MCP_TOOL_SCHEMAS } from './server/mcp/types';
 import { handleMcpJsonRpc, mcpInfoResponse } from './server/mcp/jsonRpc';
 import type { McpExecutorDeps } from './server/mcp/executor';
-import { resolveMcpCaller, claimMuseToken, describeOwnerPairings, parseEnvCsv } from './server/mcp/identity';
+import { resolveMcpCaller, claimMuseToken, describeOwnerPairings, parseEnvCsv, sha256Hex } from './server/mcp/identity';
 import { buildMcpCallLogEntry, logMcpCall, pruneMcpCallLog } from './server/mcp/mcpLog';
 import { RateLimiter } from './domain/security/rateLimiter';
 
@@ -1016,6 +1016,71 @@ async function routeAuth(
     }
     const pairings = await describeOwnerPairings(store, verified.userId);
     return jsonResponse({ success: true, pairings }, 200, extraHeaders);
+  }
+
+  // 12. [2026-12-31] 主人核發一次性刪角授權碼（15 分鐘有效、單次核銷），
+  // 供自己配對之 Muse 以 game_act({ action: "delete_character", authCode }) 執行純歸零重練。
+  if (method === 'POST' && path === '/api/auth/character-delete-grant') {
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return jsonResponse({ error: 'Unauthorized', message: '未提供有效認證憑證。' }, 401, extraHeaders);
+    }
+    const verified = await verifyAuthToken(authHeader.replace('Bearer ', '').trim(), authSecret(env));
+    if (!verified) {
+      return jsonResponse({ error: 'Unauthorized', message: '憑證無效或已過期。' }, 401, extraHeaders);
+    }
+    const body = (await readJsonBody(request)) ?? {};
+    const characterId = typeof (body as { characterId?: unknown }).characterId === 'string'
+      ? (body as { characterId: string }).characterId.trim()
+      : '';
+    if (!characterId) {
+      return jsonResponse({ error: 'INVALID_ARGS', message: '請提供欲授權刪除之 characterId。' }, 400, extraHeaders);
+    }
+    const char = await store.getCharacterById(characterId);
+    if (!char) {
+      return jsonResponse({ error: 'NOT_FOUND', message: '找不到指定角色。' }, 404, extraHeaders);
+    }
+    const pairings = await store.getMusePairingsByOwner(verified.userId);
+    const ownsChar =
+      char.userId === verified.userId ||
+      pairings.some((p) => p.characterId === char.id || p.id === char.userId);
+    if (!ownsChar) {
+      return jsonResponse({ error: 'FORBIDDEN', message: '僅可對自己帳號或配對 Muse 之角色核發刪角授權碼。' }, 403, extraHeaders);
+    }
+    const activeParty = await store.findActivePartyForCharacter(char.id);
+    if (activeParty?.status === 'in_mission') {
+      return jsonResponse(
+        { error: 'CHARACTER_IN_MISSION', message: '角色正在委託進行中，請待結算完成後再核發刪角授權碼。' },
+        409,
+        extraHeaders
+      );
+    }
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const randBytes = crypto.getRandomValues(new Uint8Array(6));
+    let suffix = '';
+    for (const b of randBytes) suffix += alphabet[b % alphabet.length];
+    const authCode = `DEL-${suffix}`;
+    const codeHash = await sha256Hex(authCode);
+    const expiresAt = Date.now() + 15 * 60 * 1000;
+    (char as any).deleteGrant = { codeHash, expiresAt };
+    await store.saveCharacter(char);
+    logAudit('AUTH', verified.userId, 'CHARACTER_DELETE_GRANT_ISSUED', {
+      characterId: char.id,
+      expiresAt: new Date(expiresAt).toISOString()
+    });
+    return jsonResponse(
+      {
+        success: true,
+        characterId: char.id,
+        characterName: (char as any).playerName || char.name,
+        authCode,
+        expiresAt: new Date(expiresAt).toISOString(),
+        ttlMinutes: 15,
+        note: '請將此一次性授權碼交給你的 MUSE，呼叫 game_act({ action: "delete_character", authCode }) 即可刪除角色並重練（純歸零，不繼承經驗）。'
+      },
+      200,
+      extraHeaders
+    );
   }
 
   return null;

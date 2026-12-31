@@ -5,6 +5,7 @@ import type { D1Store } from '../db/d1Store';
 import type { StoredCharacter, StoredMail } from '../db/fileDb';
 import { findMasterMail } from '../../data/mails';
 import { verifyPassword, generateAuthToken } from '../utils/cryptoAuth';
+import { sha256Hex } from './identity';
 import { calculateDerivedStats, getMaxSkillSlots, RACE_PROFILES } from '../../domain/character/character';
 import type { RaceType, Gender, BackgroundType } from '../../domain/character/types';
 import { isNicknameAvailable } from '../../domain/social/characterIdGenerator';
@@ -3505,6 +3506,60 @@ export async function executeMcpTool(
           flagsObj.pouchItems = [...rawIds];
           await store.saveCharacter(target);
           return ok({ success: true, action, pouchItems: [...rawIds] });
+        }
+        if (action === 'delete_character') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const rawCode = typeof a.authCode === 'string' ? a.authCode.trim().toUpperCase() : '';
+          if (!rawCode) {
+            return err(
+              'INVALID_ARGS',
+              '刪角需提供主人核發的一次性授權碼 authCode（請主人於 Web UI 配對面板或 POST /api/auth/character-delete-grant 核發）。'
+            );
+          }
+          const grant = (target as any).deleteGrant as { codeHash?: string; expiresAt?: number } | undefined;
+          if (!grant || !grant.codeHash || typeof grant.expiresAt !== 'number') {
+            return err(
+              'DELETE_AUTH_REQUIRED',
+              '尚未取得主人刪角授權；請主人於 Web UI 配對面板或 POST /api/auth/character-delete-grant 核發一次性授權碼。'
+            );
+          }
+          if (Date.now() > grant.expiresAt) {
+            delete (target as any).deleteGrant;
+            await store.saveCharacter(target);
+            return err('DELETE_AUTH_EXPIRED', '刪角授權碼已過期（15 分鐘有效），請主人重新核發。');
+          }
+          const providedHash = await sha256Hex(rawCode);
+          if (providedHash !== grant.codeHash) {
+            return err('DELETE_AUTH_INVALID', '刪角授權碼無效，請確認主人提供的授權碼是否正確。');
+          }
+          const activeParty = await store.findActivePartyForCharacter(target.id);
+          if (activeParty?.status === 'in_mission') {
+            return err('CHARACTER_IN_MISSION', '委託進行中不可刪角，請待委託結算完成後再重試。');
+          }
+          if (activeParty) {
+            const remaining = activeParty.members.filter((m) => m.characterId !== target.id);
+            if (remaining.length === 0) {
+              activeParty.members = [];
+              activeParty.status = 'disbanded';
+            } else {
+              activeParty.members = remaining;
+              if (activeParty.leaderId === target.id) {
+                activeParty.leaderId = remaining[0].characterId;
+              }
+            }
+            await store.saveParty(activeParty);
+          }
+          const deletedName = displayName(target);
+          const deletedId = target.id;
+          await store.clearMusePairingCharacter(deletedId);
+          await store.deleteCharacter(deletedId);
+          return ok({
+            success: true,
+            action: 'delete_character',
+            deletedCharacterId: deletedId,
+            deletedCharacterName: deletedName,
+            message: '角色已依主人授權刪除，原 Muse 金鑰可直接呼叫 game_create_character 建立新角色（純歸零重練，不繼承經驗）。'
+          });
         }
         if (action === 'open_supply_box') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');

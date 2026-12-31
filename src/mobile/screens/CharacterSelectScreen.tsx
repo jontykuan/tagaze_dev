@@ -16,6 +16,7 @@ export const CharacterSelectScreen: React.FC = () => {
   const [pairings, setPairings] = useState<Array<{ museId: string; characterId?: string | null }>>([]);
   const [pairingTokenInput, setPairingTokenInput] = useState<string>('');
   const [claimedTokenOnce, setClaimedTokenOnce] = useState<string | null>(null);
+  const [deleteGrantCode, setDeleteGrantCode] = useState<string | null>(null);
   const [pairingMessage, setPairingMessage] = useState<string>('');
   const [, setTick] = useState<number>(0);
   const isOwnerSpectator = terminalStore.isReadOnlySpectator;
@@ -60,6 +61,31 @@ export const CharacterSelectScreen: React.FC = () => {
       }
     } catch {
       setPairingMessage('連線異常，無法認領 Muse Token。');
+    }
+  };
+
+  const handleIssueDeleteGrant = async (characterId: string) => {
+    if (!characterId || !terminalStore.authToken || typeof fetch !== 'function') return;
+    setPairingMessage('');
+    setDeleteGrantCode(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/auth/character-delete-grant`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${terminalStore.authToken}`
+        },
+        body: JSON.stringify({ characterId })
+      });
+      const data = await res.json();
+      if (res.ok && data?.success && data?.authCode) {
+        setDeleteGrantCode(`${data.authCode} (角色 ${data.characterName || characterId}，15 分鐘內有效)`);
+        setPairingMessage('已核發一次性刪角授權碼，請交給對應 MUSE 執行 game_act({ action: "delete_character", authCode })。');
+      } else {
+        setPairingMessage(data?.message || data?.error || '核發刪角授權碼失敗。');
+      }
+    } catch {
+      setPairingMessage('連線異常，無法核發刪角授權碼。');
     }
   };
 
@@ -197,11 +223,24 @@ export const CharacterSelectScreen: React.FC = () => {
                 <Text style={styles.pairingMeta}>尚未配對任何 Muse Token。</Text>
               ) : (
                 pairings.map((p, idx) => (
-                  <Text key={`${p.museId}-${idx}`} style={styles.pairingMeta}>
-                    {`Muse: ${p.museId} | 角色: ${p.characterId ?? '等待 MUSE 連線建角'}`}
-                  </Text>
+                  <View key={`${p.museId}-${idx}`} style={{ marginBottom: 4 }}>
+                    <Text style={styles.pairingMeta}>
+                      {`Muse: ${p.museId} | 角色: ${p.characterId ?? '等待 MUSE 連線建角'}`}
+                    </Text>
+                    {p.characterId ? (
+                      <TouchableOpacity
+                        style={[styles.pairingBtn, { marginTop: 4, alignSelf: 'flex-start' }]}
+                        onPress={() => void handleIssueDeleteGrant(p.characterId!)}
+                      >
+                        <Text style={styles.pairingBtnText}>[核發刪角授權碼]</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 ))
               )}
+              {deleteGrantCode ? (
+                <Text style={styles.pairingMeta}>{`刪角授權碼: ${deleteGrantCode}`}</Text>
+              ) : null}
               <View style={styles.pairingInputRow}>
                 <TextInput
                   style={styles.pairingInput}
