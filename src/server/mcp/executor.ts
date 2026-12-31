@@ -306,6 +306,7 @@ function displayName(char: StoredCharacter): string {
 }
 
 function sanitizePartyForResponse(party: Party): Party & {
+  partyId: string;
   recruitmentMode: string;
   hasPassword: boolean;
   departureRule: string;
@@ -327,6 +328,7 @@ function sanitizePartyForResponse(party: Party): Party & {
   });
   return {
     ...party,
+    partyId: party.id,
     members: normalizedMembers,
     recruitmentMode: restRule.type ?? 'open',
     hasPassword,
@@ -721,6 +723,7 @@ export async function executeMcpTool(
           { action: 'chat_irc', tool: 'game_chat_irc', label: '公開頻道發言' }
         ];
         const blockedActions: Array<Record<string, unknown>> = [];
+        let blockedActionsTotal = 0;
         let completedMissionIdsForAff: string[] = [];
         let completedActsForAff: string[] = [];
         let storyImpactForAff: ReturnType<typeof buildStoryImpactSummary> | undefined;
@@ -784,6 +787,7 @@ export async function executeMcpTool(
                 ...(affChoices ? { choices: affChoices } : {})
               });
             } else {
+              blockedActionsTotal += 1;
               if (isMain && blockedMainCount >= 2) continue;
               if (!isMain && blockedSideCount >= 2) continue;
               if (isMain) blockedMainCount += 1;
@@ -870,6 +874,8 @@ export async function executeMcpTool(
           semanticDescription: '安迦羅聖都（上城區／下城區／城郊暗渠）。',
           availableActions,
           blockedActions,
+          blockedActionsTotal,
+          blockedActionsHasMore: blockedActionsTotal > blockedActions.length,
           ...(storyImpactForAff ? { storyImpact: storyImpactForAff } : {}),
           regionalTowns,
           commissionRewardSplitRule: '每人基準獎池×多崗位協作×達成率：部分低階委託（minMembers=1，如 F 級 CM40401~40403、E 級 CM40204/40209/40212/40217，另含 C 級單人劇情 CM40304）可單人出發且 F/E 單人不扣減；D/C 級組隊隨不同崗位數拉開倍率與達成率上限（同崗位封頂 0.75x/0.65x），3–4 崗位達標加發超額戰利品（依 lootContract 分配）',
@@ -907,6 +913,9 @@ export async function executeMcpTool(
                 ? { minPlayers: Math.max(1, minMembers - injectedNpcIds.length), injectedNpcs }
                 : {}),
               requiredRoles,
+              requiredRolesNote: injectedNpcIds.length > 0
+                ? 'requiredRoles 判定涵蓋隨隊注入 NPC 之崗位。'
+                : 'requiredRoles 判定涵蓋隊伍成員崗位。',
               rewardSilver: c.rewardSilver ?? 0,
               rewardExp: c.rewardExp ?? 0,
               ...(lootPreview.length > 0 ? { lootPreview } : {})
@@ -2589,11 +2598,9 @@ export async function executeMcpTool(
         }
         const actIdx = SEEDED_QUEST_ACTS.indexOf(act);
         const questPrefix = /^([a-z]+_\d+)_/.exec(actId)?.[1];
-        const isBranchEnd =
-          actId === 'act_10030_03a' ||
-          actId === 'act_10030_03b' ||
-          actId === 'act_10101_13a' ||
-          actId === 'act_10101_13b';
+        const isMainBranchEnd = actId === 'act_10030_03a' || actId === 'act_10030_03b';
+        const isSideQuestBranchEnd = actId === 'act_10101_13a' || actId === 'act_10101_13b';
+        const isBranchEnd = isMainBranchEnd || isSideQuestBranchEnd;
         const samePrefixNext = actIdx >= 0 && questPrefix && !isBranchEnd
           ? SEEDED_QUEST_ACTS.slice(actIdx + 1).find((x) => x.id.startsWith(`${questPrefix}_`))
           : undefined;
@@ -2604,10 +2611,25 @@ export async function executeMcpTool(
         const nextAct = isBranchEnd
           ? undefined
           : (choiceNextActId ? (SEEDED_QUEST_ACTS.find((x) => x.id === choiceNextActId) ?? fallbackNextAct) : fallbackNextAct);
-        const isChapterEnd = isBranchEnd || (!nextAct && /^act_100\d\d_/.test(actId));
+        const isChapterEnd = isMainBranchEnd || (!nextAct && /^act_100\d\d_/.test(actId));
+        const completedMissionIdsSet = new Set<string>(
+          Array.isArray((target as any).completedMissionIds) ? (target as any).completedMissionIds : []
+        );
+        const nextActMissionLock = nextAct?.nodes.find((n) => {
+          const cond = (n as any).eventLock?.condition;
+          const lockType = cond?.type ?? (n as any).eventLock?.lockType;
+          return lockType === 'COMPLETE_STANDARD_MISSION';
+        })?.eventLock as any;
+        const nextActMissionId = nextActMissionLock
+          ? (nextActMissionLock.condition?.commissionId || nextActMissionLock.targetKey)
+          : undefined;
         const rawNextActionHint = nextAct
-          ? (nextAct.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? nextAct.summary ?? null)
-          : (isChapterEnd ? '第一章主線內容已完結，可持續探索支線與公會委託。' : null);
+          ? (nextActMissionId && completedMissionIdsSet.has(nextActMissionId)
+              ? `前置委託 ${nextActMissionId} 已完成，可直接呼叫 game_advance_story({ actId: "${nextAct.id}" }) 推進「${nextAct.title}」。`
+              : (nextAct.nodes.find((n) => n.eventLock)?.eventLock?.promptText ?? nextAct.summary ?? null))
+          : (isChapterEnd
+              ? '第一章主線內容已完結，可持續探索支線與公會委託。'
+              : (isSideQuestBranchEnd ? '此支線已完結，可持續探索其他主線、支線與公會委託。' : null));
         const nextActionHint = rawNextActionHint ? resolveNarrativeText(rawNextActionHint) : null;
         return ok({
           success: true,
@@ -2616,7 +2638,7 @@ export async function executeMcpTool(
           summary: act.summary,
           lines: act.nodes.map((n) => ({ speaker: n.speaker, text: resolveNarrativeText(n.text) })),
           choices: [],
-          nextActId: isChapterEnd ? null : (nextAct?.id ?? null),
+          nextActId: (isChapterEnd || isSideQuestBranchEnd) ? null : (nextAct?.id ?? null),
           ...(isChapterEnd ? { chapterEnd: true } : {}),
           ...(grantedActItems.length > 0 ? { grantedItems: grantedActItems } : {}),
           ...(rewardsGranted ? { rewardsGranted } : {}),

@@ -23,14 +23,14 @@ Deterministic zero-importer production TypeScript registry verified by `scripts/
 | src/data/suites/Q00001_prologue.ts | DEPRECATED | Superseded static prologue suite; canonical story lives in `storyActs` (listed in wiring-07). |
 | src/data/suites/suiteRegistry.ts | DEPRECATED | Registry for superseded static script suites under `src/data/suites/`. |
 | src/domain/chat/logger.ts | PENDING_WIRE | Chat logger utility pending Stage 3/4 integration or cleanup. |
-| src/domain/combat/affixRegistry.ts | PENDING_WIRE | Combat affix registry awaiting mission/equipment wiring. |
+| src/domain/combat/affixRegistry.ts | WIRED | Combat affix registry awaiting mission/equipment wiring. |
 | src/domain/combat/combatMarkTransformer.ts | PENDING_WIRE | Combat mark transformation helper pending Stage 3/4 combat wiring. |
 | src/domain/combat/mitigationPipeline.ts | DEPRECATED | Superseded combat mitigation pipeline (listed in wiring-07). |
-| src/domain/combat/spectrumDamageCalculator.ts | PENDING_WIRE | Four-aspect S/B/P/M damage calculator awaiting mission engine wiring (`wiring-01b`..`05`). |
-| src/domain/combat/spectrumDefenseResolver.ts | PENDING_WIRE | Armor D/MD defense resolver awaiting mission engine wiring (`wiring-01b`..`05`). |
-| src/domain/economy/blueprintForgeEngine.ts | PENDING_WIRE | Blueprint forging engine awaiting town/MCP service wiring. |
+| src/domain/combat/spectrumDamageCalculator.ts | WIRED | Four-aspect S/B/P/M damage calculator awaiting mission engine wiring (`wiring-01b`..`05`). |
+| src/domain/combat/spectrumDefenseResolver.ts | WIRED | Armor D/MD defense resolver awaiting mission engine wiring (`wiring-01b`..`05`). |
+| src/domain/economy/blueprintForgeEngine.ts | WIRED | Blueprint forging engine awaiting town/MCP service wiring. |
 | src/domain/economy/economy.ts | PENDING_WIRE | Legacy economy helper pending consolidation or Stage 3/4 wiring. |
-| src/domain/economy/facilityServiceEngine.ts | PENDING_WIRE | Facility turn-in/service engine awaiting town/MCP wiring. |
+| src/domain/economy/facilityServiceEngine.ts | WIRED | Facility turn-in/service engine awaiting town/MCP wiring. |
 | src/domain/environment/provider.ts | PENDING_WIRE | Environment provider abstraction pending Stage 3/4 wiring. |
 | src/domain/equipment/dualWieldPipeline.ts | PENDING_WIRE | Dual-wield attenuation pipeline awaiting combat/mission wiring. |
 | src/domain/event/incidentVoteResolver.ts | PENDING_WIRE | Incident voting resolver awaiting mission/GameRoom wiring. |
@@ -39,19 +39,19 @@ Deterministic zero-importer production TypeScript registry verified by `scripts/
 | src/domain/forum/forum.ts | PENDING_WIRE | Pure forum helper pending Stage 3/4 consolidation. |
 | src/domain/gambit/dslCompiler.ts | PENDING_WIRE | Intentionally deferred to Stage 3/4 (listed in wiring-07). |
 | src/domain/gambit/gambit.ts | PENDING_WIRE | Gambit evaluator pending Stage 3/4 tactical DSL wiring. |
-| src/domain/item/autoConsumableEngine.ts | PENDING_WIRE | Auto-consumable pouch engine awaiting mission tick wiring. |
+| src/domain/item/autoConsumableEngine.ts | WIRED | Auto-consumable pouch engine awaiting mission tick wiring. |
 | src/domain/item/bowArrowPipeline.ts | PENDING_WIRE | Bow/arrow off-hand pipeline awaiting combat wiring. |
 | src/domain/item/equipmentValidator.ts | PENDING_WIRE | Equipment constraint validator awaiting MCP/equip wiring. |
-| src/domain/item/supplyBoxOpener.ts | PENDING_WIRE | Supply box opening logic awaiting MCP item-use wiring. |
+| src/domain/item/supplyBoxOpener.ts | WIRED | Supply box opening logic awaiting MCP item-use wiring. |
 | src/domain/item/tacticalPouchManager.ts | PENDING_WIRE | Tactical pouch slot manager awaiting mission/equip wiring. |
 | src/domain/mission/actionGaugeModifiers.ts | PENDING_WIRE | AG encumbrance/mastery modifiers awaiting mission tick wiring. |
 | src/domain/mission/blankTransitionFilter.ts | PENDING_WIRE | Blank token phase transition filter awaiting mission phase wiring. |
-| src/domain/mission/carcassDropEvaluator.ts | PENDING_WIRE | Carcass drop evaluator awaiting mission work-step wiring. |
+| src/domain/mission/carcassDropEvaluator.ts | WIRED | Carcass drop evaluator awaiting mission work-step wiring. |
 | src/domain/mission/combatTurnOrderEngine.ts | PENDING_WIRE | Biological entity turn-order engine awaiting mission tick wiring. |
 | src/domain/mission/commissionSettlementBridge.ts | PENDING_WIRE | Settlement delta bridge awaiting mission completion wiring. |
 | src/domain/mission/contributionInjector.ts | PENDING_WIRE | Six-mark contribution injector awaiting mission tick wiring. |
-| src/domain/mission/corpseHarvestConverter.ts | PENDING_WIRE | Corpse harvest converter awaiting mission work-step wiring. |
-| src/domain/mission/corpseTokenSpawner.ts | PENDING_WIRE | Corpse token spawner awaiting mission defeat wiring. |
+| src/domain/mission/corpseHarvestConverter.ts | WIRED | Corpse harvest converter awaiting mission work-step wiring. |
+| src/domain/mission/corpseTokenSpawner.ts | WIRED | Corpse token spawner awaiting mission defeat wiring. |
 | src/domain/mission/dawnstarFlowerDrop.ts | PENDING_WIRE | Intentionally deferred to Stage 3/4 (listed in wiring-07). |
 | src/domain/mission/missionEngineFacade.ts | DEPRECATED | Superseded mission engine facade (listed in wiring-07). |
 | src/domain/mission/phaseDraw.ts | PENDING_WIRE | Phase draw helper awaiting mission phase wiring. |
@@ -75,10 +75,10 @@ Deterministic zero-importer production TypeScript registry verified by `scripts/
 | src/domain/social/mailValidator.ts | PENDING_WIRE | Mail attachment/silver validator awaiting MCP mail wiring. |
 | src/domain/story/branchEngine.ts | PENDING_WIRE | Story branch engine pending Stage 3/4 narrative wiring. |
 | src/domain/story/vnEventLockGateway.ts | PENDING_WIRE | VN event-lock gateway pending Stage 3/4 narrative wiring. |
-| src/domain/talent/talentFusionLiberator.ts | PENDING_WIRE | Talent fusion liberator awaiting MCP talent wiring. |
-| src/domain/talent/talentSynthesisEngine.ts | PENDING_WIRE | Talent synthesis engine awaiting MCP talent wiring. |
-| src/domain/talent/talentToggleManager.ts | PENDING_WIRE | Talent toggle manager awaiting MCP talent wiring. |
-| src/domain/talent/talentUnlockEvaluator.ts | PENDING_WIRE | Talent unlock evaluator awaiting MCP talent wiring. |
+| src/domain/talent/talentFusionLiberator.ts | WIRED | Talent fusion liberator awaiting MCP talent wiring. |
+| src/domain/talent/talentSynthesisEngine.ts | WIRED | Talent synthesis engine awaiting MCP talent wiring. |
+| src/domain/talent/talentToggleManager.ts | WIRED | Talent toggle manager awaiting MCP talent wiring. |
+| src/domain/talent/talentUnlockEvaluator.ts | WIRED | Talent unlock evaluator awaiting MCP talent wiring. |
 | src/domain/types/prefixNumericIdValidator.ts | PENDING_WIRE | Track 1/2 ID validator awaiting broader runtime adoption. |
 | src/domain/types/projections.ts | PENDING_WIRE | Read-model projection types pending spectator UI wiring. |
 | src/domain/types/sidequestEntityBinding.ts | PENDING_WIRE | Sidequest entity binding types pending quest wiring. |

@@ -186,7 +186,7 @@ function suggestCommissionAction(
     const partyTarget = ctx.activePartyCommissionId || ctx.activePartyDestination;
     if (partyTarget && partyTarget !== commId) {
         return {
-            call: { tool: 'game_leave_party', args: {} },
+            call: { tool: 'game_leave_party', args: ctx.activePartyId ? { partyId: ctx.activePartyId } : {} },
             hint: `（目前隊伍目標為 ${partyTarget}，與此步驟所需委託 ${commId} 不符，請先離隊再重新開隊）`
         };
     }
@@ -280,7 +280,7 @@ export function validateStoryAdvance(
                 const npcId = cond.npcId || cond.targetKey || lock.target?.npcId;
                 if (npcId) suggestedCall = { tool: 'game_interact_npc', args: { npcId } };
             } else if (ev.lockType === 'NOT_IN_PARTY') {
-                suggestedCall = { tool: 'game_leave_party', args: {} };
+                suggestedCall = { tool: 'game_leave_party', args: ctx.activePartyId ? { partyId: ctx.activePartyId } : {} };
             } else if (ev.lockType === 'SWITCH_TAB') {
                 if (lock.target?.tabLink === 'party') {
                     suggestedCall = ctx.activePartyId

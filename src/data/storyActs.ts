@@ -673,7 +673,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10020_04',
     title: '森林線（四）：爆料！森林裡的尖耳朵少女',
-    summary: '繳交 30 菌菇後，巴尼爆料看到加加萊在森林與漂亮尖耳朵少女碰面。',
+    summary: '已完成菌菇繳交；巴尼爆料看到加加萊在森林與漂亮尖耳朵少女碰面。',
     nodes: [
       {
         nodeOrder: 1,
@@ -728,7 +728,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
           id: 'lock_forest06_talk_beja',
           condition: { type: 'TALK_NPC', npcId: 'NP50020', numericNpcId: 5002 },
           target: { townId: 'TW01001', district: 'outskirts', facilityTypeId: 103, facilityId: 'FC00101', facilityName: '醫護所', numericNpcId: 5006, npcId: 'NP50020', npcName: '貝加', tabLink: 'action' },
-          promptText: '請前往 [城外] -> [醫護所] 與 貝加 對話。'
+          promptText: '請前往 [城外] -> [醫護所]（若尚未與 貝加 對話過，須先呼叫 game_interact_npc）。'
         }
       }
     ]
@@ -762,7 +762,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
           id: 'lock_forest07_talk_totoro',
           condition: { type: 'TALK_NPC', npcId: 'NP50040', numericNpcId: 5004 },
           target: { townId: 'TW01001', district: 'lower', facilityTypeId: 102, facilityId: 'FC00102', facilityName: '公會酒館', numericNpcId: 5004, npcId: 'NP50040', npcName: '多多羅', tabLink: 'action' },
-          promptText: '請前往 [下城區] -> [公會酒館] 與 多多羅 對話。'
+          promptText: '請前往 [下城區] -> [公會酒館]（若尚未與 多多羅 對話過，須先呼叫 game_interact_npc）。'
         }
       },
       {
@@ -1576,7 +1576,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10101_06',
     title: '支線：巴巴利家的項鍊 (S6: 工房借刀)',
-    summary: '前往佛卡工房，支付 2,000 押金借出形狀奇怪的武士刀。',
+    summary: '前往佛卡工房，選擇借刀將立即扣除 2,000 銀幣押金（走貴族線可全額退還）。',
     nodes: [
       {
         nodeOrder: 1,
@@ -1588,7 +1588,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
         speaker: '佛卡',
         text: '押金 2,000 銀幣，只要完好無損帶回來，佛卡一分不少全額退給你呦！',
         choices: [
-          { label: '支付 2,000 銀幣押金借出武士刀', actionValue: 'borrow_strange_knife' }
+          { label: '[扣除 2,000 銀幣押金] 支付 2,000 銀幣押金借出武士刀（走貴族線可退還）', actionValue: 'borrow_strange_knife' }
         ]
       },
       {
@@ -1715,7 +1715,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10102_04',
     title: '支線：神聖的煩惱 (第四節：神清氣爽的功效)',
-    summary: '向貝加回報狀況，解鎖穆姆修女神職進階技能。',
+    summary: '向貝加回報狀況（本節不直接發放免費技能；神職技能可向穆姆修女 NP50130 付費研習恩典／祈福）。',
     nodes: [
       {
         nodeOrder: 1,
@@ -1735,7 +1735,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 4,
         speaker: '劇情旁白',
-        text: '看著穆姆離開的身影，你下定決心就算學習女神的技能，也不要染上這種惡習。\n\n[技能解鎖] 穆姆修女已解鎖神職進階支援技能教學！'
+        text: '看著穆姆離開的身影，你下定決心就算學習女神的技能，也不要染上這種惡習。\n\n[提示] 穆姆修女（NP50130）的神職支援技能 [恩典]（200 銀幣）與 [祈福]（350 銀幣）可透過 game_interact_npc({ npcId: "NP50130", actionType: "train_skills", skillId }) 付費研習。'
       }
     ]
   },
@@ -2644,7 +2644,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_10110_03',
     title: '支線：揮汗如雨！打通坍塌的舊礦坑 [S3: 重工者的回饋]',
-    summary: '礦坑打通，工頭傳授沉穩步伐或護腰圖紙。',
+    summary: '礦坑打通，工頭提供四擇一回饋：重裝步伐、應急修補、破殼重擊或鉚釘護腰圖紙。',
     nodes: [
       {
         nodeOrder: 1,

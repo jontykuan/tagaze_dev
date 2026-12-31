@@ -219,10 +219,26 @@ export function buildStoryImpactSummary(input: StoryImpactInput): StoryImpactSum
         : {})
     }));
 
-  const sidePrefixes = new Set<string>();
-  for (const actId of input.completedActs) {
-    const m = SIDE_ACT_PREFIX_RE.exec(actId);
-    if (m) sidePrefixes.add(m[1]);
+  const sideTerminalActsByPrefix = new Map<string, { maxStage: number; actIds: string[] }>();
+  for (const act of SEEDED_QUEST_ACTS) {
+    const m = SIDE_ACT_PREFIX_RE.exec(act.id);
+    if (!m) continue;
+    const prefix = m[1];
+    const stageMatch = /^act_101\d\d_(\d+)/.exec(act.id);
+    const stageNum = stageMatch ? Number(stageMatch[1]) : 0;
+    const cur = sideTerminalActsByPrefix.get(prefix);
+    if (!cur || stageNum > cur.maxStage) {
+      sideTerminalActsByPrefix.set(prefix, { maxStage: stageNum, actIds: [act.id] });
+    } else if (stageNum === cur.maxStage) {
+      cur.actIds.push(act.id);
+    }
+  }
+
+  let completedSideQuestsCount = 0;
+  for (const { actIds } of sideTerminalActsByPrefix.values()) {
+    if (actIds.some((id) => completedSet.has(id))) {
+      completedSideQuestsCount += 1;
+    }
   }
 
   const badges = evaluateForumBadges(repliedSystemPostIds);
@@ -233,7 +249,7 @@ export function buildStoryImpactSummary(input: StoryImpactInput): StoryImpactSum
     factionStance,
     recordedChoices,
     openThreads,
-    completedSideQuestsCount: sidePrefixes.size,
+    completedSideQuestsCount,
     completedCommissionsCount: Array.isArray(input.completedMissionIds) ? input.completedMissionIds.length : 0,
     forumContribution: {
       repliedSystemPostIds,
