@@ -1100,16 +1100,17 @@ export function executeStoryChoice(
   if (actionValue === 'guard_supply_finish') {
     const alreadyDone = Boolean(character.flags.guard_supply_completed);
     if (!alreadyDone) {
-      character.silver = (character.silver || 0) + 1000;
-      character.exp = (character.exp || 0) + 500;
-      character.reputation = (character.reputation || 0) + 2;
+      character.silver = (character.silver || 0) + 1500;
+      character.exp = (character.exp || 0) + 600;
+      character.reputation = (character.reputation || 0) + 30;
+      character.flags.foca_advanced_armor_unlocked = true;
       character.flags.guard_supply_completed = true;
     }
     return {
       applied: true,
       message: alreadyDone
         ? '已完成邊境巡防軍需。'
-        : '完成邊境巡防軍需，獲得 銀幣 1,000、經驗 500 EXP、聲望 +2，並解鎖進階防具目錄。',
+        : '完成支線【邊境巡防軍需】！獲得 1500 銀幣、600 經驗值、30 聲望，並解鎖進階防具目錄。',
       completedActIds: ['act_10107_04'],
       logCategory: 'action'
     };

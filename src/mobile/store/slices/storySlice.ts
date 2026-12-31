@@ -340,9 +340,10 @@ export class StorySlice {
     } else if (actId === 'act_10107_03') {
       this.advanceSidequestAct('act_10107_03', 'act_10107_04', '軍械車隊抵達平原哨所並完成驗收。');
     } else if (actId === 'act_10107_04') {
-      if (character) {
+      if (character && !character.flags?.guard_supply_completed) {
         if (!character.flags) character.flags = {};
         character.flags.foca_advanced_armor_unlocked = true;
+        character.flags.guard_supply_completed = true;
         character.silver = (character.silver || 0) + 1500;
         character.exp = (character.exp || 0) + 600;
         character.reputation = (character.reputation || 0) + 30;
