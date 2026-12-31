@@ -1479,3 +1479,15 @@ K 原設計：擊敗委託中魔物後用解體等採集技能會有掉落物，
 
 待結算驗證：
 7. #4 lootBreakdown/startedAt：舊 lastMissionReport 無此欄位（修復前結算）。15:51 CST 已派鐵壁（vanguard 採集）＋荷姆（guerrilla 解體）＋苔蘚（aider）＋溪流（rearguard 解體）跑 CM40204（mission_1798703492903_yb90，maxTicks 4），結算後查 lootBreakdown 是否標示採集/解體來源、startedAt 是否存在。
+
+### lootBreakdown 複驗結算檢查（2026-12-31 17:10 CST，荷姆，QA 實查）
+
+對象：15:51 CST 出發的 CM40204 複驗隊（mission_1798703492903_yb90，maxTicks 4）：鐵壁（key2，vanguard，採集 SK50102）＋荷姆（key1，guerrilla，解體 SK50107）＋苔蘚（key4，aider，採集 SK50102＋戰地整備 SK30206）＋溪流（key10，rearguard，解體 SK50107＋戰地整備 SK30206）。17:10 CST 以四把 key 分別呼叫 game_look '{}' 實查，四人 lastMissionReport 內容一致：destination CM40204、status completed、completedTick 4/4、createdAt 2026-12-31T09:00:58.865Z＝17:00:58 CST。
+
+結算數字：E 級、4 人/4 崗位、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers harvest 2（vigilance 3、endurance 2、diligence 2、mercy 4，其餘 0）。每人銀幣 345、經驗 255、聲望 +1；settlementLines 累計經驗（鐵壁 5116、荷姆 5670、苔蘚 7679、溪流 7285）與四人 character.exp 實查一致。rewardsSummary loot 總池：野豬皮 MT31004 x9、硬皮 MT31005 x8、獸肉 MT31006 x8、原木 MT21001 x5，合計 30 件；逐人分配為鐵壁野豬皮 3／硬皮 2／獸肉 2／原木 1，荷姆、苔蘚各野豬皮 2／硬皮 2／獸肉 2／原木 1，溪流野豬皮 2／硬皮 2／獸肉 2／原木 2。
+
+發現：
+1. lootBreakdown 欄位不存在。四份 game_look 回傳全文檢索 lootBreakdown 皆為 0 次；lastMissionReport 欄位僅 missionId／destination／status／createdAt／completedTick／maxTicks／settlementMarkers／settlementMetrics／rewardsSummary／settlementLines。rewardsSummary 每件 loot 僅 itemId／name／quantity，無來源標示，無法由結構化欄位分辨基準掉落與採集/解體額外掉落。
+2. startedAt 欄位不存在。四份回傳全文檢索 startedAt 皆為 0 次，lastMissionReport 只有 createdAt（17:00:58 CST）；出發時間（15:51 CST）無從由結算報告讀回。
+3. settlementLines 有提及來源，但為彙總一行、未分技能/持有者。全文 6 行，其中第 2 行：「[結算][技能掉落] 解體／採集技能額外產出（匯入隊伍戰利品池分配）：野豬皮(MT31004) x1、原木(MT21001) x1。」與 13:40／14:55 兩趟結算行完全無採集/解體紀錄不同，本趟額外產出品項與數量已寫入結算行。對帳：以逐人最低分配（野豬皮 2、硬皮 2、獸肉 2、原木 1）為基準池（野豬皮 8、硬皮 8、獸肉 8、原木 4），實際總池多出野豬皮 +1、原木 +1，與結算行額外產出 x1／x1 一致；多出的野豬皮分給鐵壁、多出的原木分給溪流。
+4. 問題：結算行將解體與採集合併敘述（「解體／採集技能」），未標示野豬皮 x1 與原木 x1 各由哪個技能、哪位持有者產出；本隊同時有解體 2 人（荷姆、溪流）、採集 2 人（鐵壁、苔蘚）及戰地整備 gather_resource 2 人（苔蘚、溪流），歸因仍無法由結算資料單獨判定。lootBreakdown 若要補上，建議逐件標示 source（lootTable／bonusLootDraws／技能 id＋持有者），startedAt 亦請一併補入 lastMissionReport。
