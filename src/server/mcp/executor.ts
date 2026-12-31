@@ -54,6 +54,9 @@ import { toggleOwnedTalent } from '../../domain/talent/talentToggleManager';
 import { FUSION_CATALYST_ID, TalentFusionLiberator } from '../../domain/talent/talentFusionLiberator';
 import { executeSynthesis, findAvailableSyntheses } from '../../domain/talent/talentSynthesisEngine';
 import { isTalentUnlocked } from '../../domain/talent/talentUnlockEvaluator';
+import { openStarterSupplyBox } from '../../domain/item/supplyBoxOpener';
+import { executeFacilityService, FACILITY_SERVICE_RECIPES } from '../../domain/economy/facilityServiceEngine';
+import { BLUEPRINT_FORGE_RECIPES, evaluateBlueprintForge } from '../../domain/economy/blueprintForgeEngine';
 
 interface UnifiedMcpMail {
   source: 'user' | 'stored';
@@ -348,28 +351,23 @@ interface ForgeRecipeInfo {
 
 function buildForgeRecipes(): ForgeRecipeInfo[] {
   const recipes: ForgeRecipeInfo[] = [];
-  for (const bp of SEEDED_ITEMS) {
-    if (!bp.id.startsWith('MT81') || !bp.name.includes('圖紙')) continue;
-    const craftedName = bp.name.replace(/圖紙$/, '');
-    const res = SEEDED_ITEMS.find((i) => i.name === craftedName && i.id !== bp.id);
-    if (!res) continue;
-    const mats =
-      (bp.tier ?? 1) >= 3
-        ? [
-            { itemId: 'MT11001', name: SEEDED_ITEMS.find((i) => i.id === 'MT11001')?.name ?? '黑鐵礦石', quantity: 2 },
-            { itemId: 'MT21007', name: SEEDED_ITEMS.find((i) => i.id === 'MT21007')?.name ?? '硬木', quantity: 2 }
-          ]
-        : [
-            { itemId: 'MT11002', name: SEEDED_ITEMS.find((i) => i.id === 'MT11002')?.name ?? '石材', quantity: 2 }
-          ];
+  for (const r of BLUEPRINT_FORGE_RECIPES) {
+    const bp = SEEDED_ITEMS.find((i) => i.id === r.blueprintId);
+    const res = SEEDED_ITEMS.find((i) => i.id === r.outputItemId);
     recipes.push({
-      blueprintId: bp.id,
-      blueprintName: bp.name,
-      resultItemId: res.id,
-      resultItemName: res.name,
-      resultItemType: res.itemType,
-      craftFeeSilver: Math.max(100, Math.floor((bp.priceSilver || 200) * 0.5)),
-      materials: mats
+      blueprintId: r.blueprintId,
+      blueprintName: bp?.name ?? r.blueprintId,
+      resultItemId: r.outputItemId,
+      resultItemName: res?.name ?? r.outputItemId,
+      resultItemType: res?.itemType ?? 'EQUIPMENT',
+      craftFeeSilver: Math.max(100, Math.floor(((bp?.priceSilver ?? 200)) * 0.5)),
+      materials: r.requirements
+        .filter((req) => req.itemId !== r.blueprintId)
+        .map((req) => ({
+          itemId: req.itemId,
+          name: SEEDED_ITEMS.find((i) => i.id === req.itemId)?.name ?? req.name,
+          quantity: req.quantity
+        }))
     });
   }
   return recipes;
@@ -1149,6 +1147,62 @@ export async function executeMcpTool(
               requiredAct: regionalNpc.requiredAct
             }
           );
+        }
+        if (actionType === 'facility_service') {
+          const serviceId = typeof a.serviceId === 'string' ? a.serviceId.trim() : '';
+          const recipe = FACILITY_SERVICE_RECIPES.find((r) => r.serviceId === serviceId);
+          if (!recipe || recipe.npcCanonicalId !== npc.id) {
+            return err('SERVICE_NOT_FOUND', `NPC「${npc.name}」未提供設施服務 "${serviceId}"。`, {
+              availableServices: FACILITY_SERVICE_RECIPES.filter((r) => r.npcCanonicalId === npc.id).map((r) => ({
+                serviceId: r.serviceId,
+                outputItemId: r.outputItemId,
+                costs: r.costs
+              }))
+            });
+          }
+          const invCounts: Record<string, number> = {};
+          for (const entry of target.inventory ?? []) {
+            const eid = typeof entry === 'string' ? entry : String((entry as any)?.itemId ?? '');
+            const qty = typeof entry === 'string' ? 1 : Number((entry as any)?.quantity ?? 1);
+            if (eid) invCounts[eid] = (invCounts[eid] ?? 0) + qty;
+          }
+          const svcRes = executeFacilityService(serviceId, invCounts);
+          if (!svcRes.success) {
+            return err('INSUFFICIENT_MATERIALS', `材料不足，無法執行設施服務 "${serviceId}"。`, {
+              costs: recipe.costs
+            });
+          }
+          let nextInv = (target.inventory ?? []).map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e }));
+          for (const cost of svcRes.consumedItems) {
+            let rem = cost.quantity;
+            const filtered: Array<{ itemId: string; quantity: number }> = [];
+            for (const e of nextInv) {
+              if (rem > 0 && e.itemId === cost.itemId) {
+                const q = e.quantity ?? 1;
+                if (q <= rem) { rem -= q; continue; }
+                filtered.push({ ...e, quantity: q - rem });
+                rem = 0;
+              } else {
+                filtered.push(e);
+              }
+            }
+            nextInv = filtered;
+          }
+          const existingOut = nextInv.find((e) => e.itemId === svcRes.outputItemId);
+          if (existingOut) existingOut.quantity = (existingOut.quantity ?? 1) + 1;
+          else nextInv.push({ itemId: svcRes.outputItemId, quantity: 1 });
+          target.inventory = nextInv as any;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            npcId: npc.id,
+            actionType,
+            serviceId,
+            outputItemId: svcRes.outputItemId,
+            consumedItems: svcRes.consumedItems,
+            restReductionMs: svcRes.restReductionMs,
+            inventory: target.inventory
+          });
         }
         if (actionType === 'foca_refund_knife_deposit' && npc.id === 'NP50050') {
           const refundRes = executeStoryChoice('foca_refund_knife_deposit', target, {
@@ -3297,6 +3351,48 @@ export async function executeMcpTool(
           await store.saveCharacter(target);
           return ok({ success: true, action, pouchItems: [...rawIds] });
         }
+        if (action === 'open_supply_box') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const boxItemId = typeof a.itemId === 'string' ? a.itemId.trim() : '';
+          if (!boxItemId) return err('INVALID_ARGS', 'itemId 為必填。');
+          const inv = Array.isArray(target.inventory)
+            ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e }))
+            : [];
+          const ownedBoxCount = inv.reduce((s, e) => (e.itemId === boxItemId ? s + (e.quantity ?? 1) : s), 0);
+          if (ownedBoxCount < 1) {
+            return err('ITEM_NOT_FOUND', `背包中未持有補給包 "${boxItemId}"。`);
+          }
+          const openRes = openStarterSupplyBox(boxItemId);
+          if (!openRes.success) {
+            return err('INVALID_SUPPLY_BOX', `道具 "${boxItemId}" 不是可開啟的補給包。`);
+          }
+          let rem = 1;
+          const nextInv: Array<{ itemId: string; quantity: number }> = [];
+          for (const e of inv) {
+            if (rem > 0 && e.itemId === boxItemId) {
+              const q = e.quantity ?? 1;
+              if (q <= rem) { rem -= q; continue; }
+              nextInv.push({ ...e, quantity: q - rem });
+              rem = 0;
+            } else {
+              nextInv.push(e);
+            }
+          }
+          for (const drop of openRes.grantedItems) {
+            const existing = nextInv.find((e) => e.itemId === drop.itemId);
+            if (existing) existing.quantity = (existing.quantity ?? 1) + drop.quantity;
+            else nextInv.push({ itemId: drop.itemId, quantity: drop.quantity });
+          }
+          target.inventory = nextInv as any;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            consumedBoxId: openRes.consumedBoxId,
+            grantedItems: openRes.grantedItems,
+            inventory: target.inventory
+          });
+        }
         if (action === 'craft_item') {
           if (!target) return err('NO_CHARACTER', '找不到對應角色。');
           const curCraftFac = (target as any).currentFacilityId as string | undefined;
@@ -3311,19 +3407,18 @@ export async function executeMcpTool(
             return err('INVALID_BLUEPRINT', `無效的鍛造圖紙 "${blueprintId}"（請於鍛造鋪 FC00103 檢視 forgeCatalog.recipes）。`);
           }
           const inv = Array.isArray(target.inventory) ? target.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e })) : [];
-          const countInInv = (id: string) => inv.reduce((s, e) => (e.itemId === id ? s + (e.quantity ?? 1) : s), 0);
-          const missingMaterials: Array<{ itemId: string; name: string; required: number; owned: number }> = [];
-          const bpOwned = countInInv(blueprintId);
-          if (bpOwned < 1) {
-            missingMaterials.push({ itemId: blueprintId, name: recipe.blueprintName, required: 1, owned: bpOwned });
+          const invCounts: Record<string, number> = {};
+          for (const e of inv) {
+            invCounts[e.itemId] = (invCounts[e.itemId] ?? 0) + (e.quantity ?? 1);
           }
-          for (const mat of recipe.materials) {
-            const have = countInInv(mat.itemId);
-            if (have < mat.quantity) {
-              missingMaterials.push({ itemId: mat.itemId, name: mat.name, required: mat.quantity, owned: have });
-            }
-          }
-          if (missingMaterials.length > 0) {
+          const forgeEval = evaluateBlueprintForge(blueprintId, invCounts);
+          if (!forgeEval.success) {
+            const missingMaterials = forgeEval.missingItems.map((m) => ({
+              itemId: m.itemId,
+              name: m.name,
+              required: m.quantity,
+              owned: invCounts[m.itemId] ?? 0
+            }));
             const desc = missingMaterials.map((m) => `${m.name}(${m.itemId}) ${m.owned}/${m.required}`).join('、');
             return err(
               'INSUFFICIENT_MATERIALS',
@@ -3353,13 +3448,13 @@ export async function executeMcpTool(
             }
             return out;
           };
-          let nextInv = consumeItem(inv, blueprintId, 1);
-          for (const mat of recipe.materials) {
-            nextInv = consumeItem(nextInv, mat.itemId, mat.quantity);
+          let nextInv = inv;
+          for (const consumed of forgeEval.consumedItems) {
+            nextInv = consumeItem(nextInv, consumed.itemId, consumed.quantity);
           }
-          const existingRes = nextInv.find((e) => e.itemId === recipe.resultItemId);
+          const existingRes = nextInv.find((e) => e.itemId === forgeEval.outputItemId);
           if (existingRes) existingRes.quantity = (existingRes.quantity ?? 1) + 1;
-          else nextInv.push({ itemId: recipe.resultItemId, quantity: 1 });
+          else nextInv.push({ itemId: forgeEval.outputItemId, quantity: 1 });
           target.silver = (target.silver ?? 0) - recipe.craftFeeSilver;
           target.inventory = nextInv;
           await store.saveCharacter(target);
@@ -3367,11 +3462,12 @@ export async function executeMcpTool(
             success: true,
             action,
             blueprintId,
-            consumedMaterials: [
-              { itemId: blueprintId, name: recipe.blueprintName, quantity: 1 },
-              ...recipe.materials
-            ],
-            craftedItem: { itemId: recipe.resultItemId, name: recipe.resultItemName },
+            consumedMaterials: forgeEval.consumedItems.map((c) => ({
+              itemId: c.itemId,
+              name: SEEDED_ITEMS.find((i) => i.id === c.itemId)?.name ?? c.itemId,
+              quantity: c.quantity
+            })),
+            craftedItem: { itemId: forgeEval.outputItemId, name: recipe.resultItemName },
             cost: recipe.craftFeeSilver,
             silver: target.silver
           });

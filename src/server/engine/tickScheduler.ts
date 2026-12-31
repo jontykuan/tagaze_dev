@@ -218,21 +218,37 @@ export class TickScheduler {
       }
       let actionName: ActionType = 'combat';
       if (member.role === 'vanguard') actionName = 'combat';
-      else if (member.role === 'scout') actionName = 'search';
-      else if (member.role === 'support') actionName = 'support';
-      else if (member.role === 'dps') actionName = 'combat';
+      else if (member.role === 'scout' || member.role === 'guerrilla') actionName = 'search';
+      else if (member.role === 'support' || member.role === 'aider') actionName = 'support';
+      else if (member.role === 'dps' || member.role === 'rearguard') actionName = 'combat';
 
-      const mappedRole: JobRole = (member.role === 'scout' ? 'guerrilla' : member.role === 'dps' ? 'guerrilla' : member.role === 'support' ? 'support' : 'vanguard') as JobRole;
+      const mappedRole: JobRole =
+        member.role === 'scout' || member.role === 'dps' || member.role === 'guerrilla'
+          ? 'guerrilla'
+          : member.role === 'support' || member.role === 'aider'
+            ? 'aider'
+            : member.role === 'rearguard'
+              ? 'rearguard'
+              : 'vanguard';
       const effective = char?.attributes ? calculateEffectiveCharacterStats(char, TALENTS_BY_ID) : undefined;
       const derived = effective?.combatStats;
       const effAttrs = effective?.effectiveAttributes ?? char?.attributes;
+
+      const snapshotSkills = session.memberSnapshots?.[member.characterId]?.equippedSkills;
+      const liveEquipped = ((char?.equippedSkills ?? []) as Array<{ skillId?: string } | string>)
+        .map((s) => (typeof s === 'string' ? s : String(s?.skillId ?? '')))
+        .filter((id) => id.length > 0);
+      const liveLearned = ((char?.learnedSkills ?? []) as string[]).filter((id) => typeof id === 'string' && id.length > 0);
+      const equippedSkillIds = snapshotSkills ?? (liveEquipped.length > 0 ? liveEquipped : liveLearned);
 
       return {
         characterId: member.characterId,
         name: member.name,
         role: mappedRole,
         actions: shouldWork ? [actionName, 'work'] : [actionName],
+        equippedSkillIds,
         attackStats: derived ? { melee: mid(derived.meleeAtk), ranged: mid(derived.rangedAtk), magic: mid(derived.magicAtk) } : undefined,
+        pouchItems: Array.isArray((char as any)?.pouchItems) ? (char as any).pouchItems : undefined,
         drawCapacity: 2,
         hp: derived?.maxHp ?? char?.combatStats?.maxHp ?? 100,
         maxHp: derived?.maxHp ?? char?.combatStats?.maxHp ?? 100,

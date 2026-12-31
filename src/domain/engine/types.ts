@@ -1,8 +1,8 @@
 import type { PhaseTokenPool } from '../pool/tokenPool';
 import type { SettlementTokenType } from '../pool/types';
-import type { Character } from '../character/types';
+import type { MasterSkill } from '../../data/skills';
 
-export type JobRole = 'vanguard' | 'guerrilla' | 'center' | 'support' | 'rearguard';
+export type JobRole = 'vanguard' | 'guerrilla' | 'aider' | 'rearguard' | 'support';
 export type ActionType = 'support' | 'search' | 'combat' | 'work';
 
 export interface ParticipantPlan {
@@ -10,6 +10,7 @@ export interface ParticipantPlan {
   name: string;
   role: JobRole;
   actions: ActionType[];
+  equippedSkillIds?: string[];
   drawCapacity: number;
   hp: number;
   maxHp: number;
@@ -29,6 +30,7 @@ export interface ParticipantPlan {
     ranged: number;
     magic: number;
   };
+  pouchItems?: Array<{ itemId: string; quantity: number }>;
 }
 
 export interface TickContext {
@@ -37,6 +39,7 @@ export interface TickContext {
   phaseId: string;
   pool: PhaseTokenPool;
   participants: ParticipantPlan[];
+  skillsDb?: readonly MasterSkill[];
 }
 
 export interface PersonalScore {
@@ -48,6 +51,7 @@ export interface PersonalScore {
   mpSpent: number;
   hpLost: number;
   skillsUsed: string[];
+  pouchItemsConsumed?: Array<{ itemId: string; quantity: number }>;
 }
 
 export interface TickResult {

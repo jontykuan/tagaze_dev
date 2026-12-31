@@ -12,6 +12,8 @@ import type { McpExecutorDeps } from './executor';
 import { RateLimiter } from '../../domain/security/rateLimiter';
 import { applyToPartyHelper } from '../routes/mission';
 import { MASTER_TALENTS } from '../../data/talents/masterTalents';
+import { TickPipeline } from '../../domain/engine/pipeline';
+import { PhaseTokenPool } from '../../domain/pool/tokenPool';
 
 const KEY_1 = 'MUSE_TEST_KEY_ALPHA';
 const KEY_2 = 'MUSE_TEST_KEY_BETA';
@@ -1686,7 +1688,8 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     aliceChar!.inventory = [
       { itemId: 'CS11001', quantity: 2 },
       { itemId: 'MT81003', quantity: 1 },
-      { itemId: 'MT11002', quantity: 2 },
+      { itemId: 'MT11001', quantity: 5 },
+      { itemId: 'MT31005', quantity: 5 },
       { itemId: 'WP01001', quantity: 1 }
     ];
     aliceChar!.silver = 1000;
@@ -2198,5 +2201,86 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     const afterGem = await store.getCharacterById(charId);
     const gemCount = (afterGem?.inventory ?? []).reduce((sum, e: any) => (e?.itemId === 'MT54001' ? sum + (e.quantity ?? 1) : sum), 0);
     expect(gemCount).toBe(0);
+  });
+
+  it('wiring-04: opens CS91001 supply box, runs Kaidra facility_service MT53001->MT54001, and auto-consumes pouch CS11001 in TickPipeline', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('工坊補給測');
+
+    // 1. open_supply_box fails with ITEM_NOT_FOUND when missing
+    const missingBox = await executeMcpTool('game_act', { action: 'open_supply_box', itemId: 'CS91001' }, museCaller, deps);
+    expect(missingBox.isError).toBe(true);
+    expect(parseResult(missingBox).error).toBe('ITEM_NOT_FOUND');
+
+    // Grant 1x CS91001 -> open succeeds, consumes box, grants drops
+    const ch = await store.getCharacterById(charId);
+    ch!.inventory = [{ itemId: 'CS91001', quantity: 1 }, { itemId: 'MT53001', quantity: 3 }];
+    await store.saveCharacter(ch!);
+
+    const openRes = await executeMcpTool('game_act', { action: 'open_supply_box', itemId: 'CS91001' }, museCaller, deps);
+    expect(openRes.isError).toBe(false);
+    const afterBox = await store.getCharacterById(charId);
+    const boxCount = (afterBox?.inventory ?? []).reduce((s, e: any) => (e?.itemId === 'CS91001' ? s + (e.quantity ?? 1) : s), 0);
+    const hpPotCount = (afterBox?.inventory ?? []).reduce((s, e: any) => (e?.itemId === 'CS11001' ? s + (e.quantity ?? 1) : s), 0);
+    expect(boxCount).toBe(0);
+    expect(hpPotCount).toBeGreaterThanOrEqual(2);
+
+    // 2. Kaidra (NP50080) facility_service refines 3x MT53001 -> 1x MT54001
+    const refineRes = await executeMcpTool(
+      'game_interact_npc',
+      { npcId: 'NP50080', actionType: 'facility_service', serviceId: 'kaidra_refine_fairy_gem' },
+      museCaller,
+      deps
+    );
+    expect(refineRes.isError).toBe(false);
+    const afterRefine = await store.getCharacterById(charId);
+    const t3Count = (afterRefine?.inventory ?? []).reduce((s, e: any) => (e?.itemId === 'MT53001' ? s + (e.quantity ?? 1) : s), 0);
+    const t4Count = (afterRefine?.inventory ?? []).reduce((s, e: any) => (e?.itemId === 'MT54001' ? s + (e.quantity ?? 1) : s), 0);
+    expect(t3Count).toBe(0);
+    expect(t4Count).toBe(1);
+
+    // Repeat refine fails with INSUFFICIENT_MATERIALS; unknown service fails with SERVICE_NOT_FOUND
+    const refineAgain = await executeMcpTool(
+      'game_interact_npc',
+      { npcId: 'NP50080', actionType: 'facility_service', serviceId: 'kaidra_refine_fairy_gem' },
+      museCaller,
+      deps
+    );
+    expect(refineAgain.isError).toBe(true);
+    expect(parseResult(refineAgain).error).toBe('INSUFFICIENT_MATERIALS');
+
+    const badSvc = await executeMcpTool(
+      'game_interact_npc',
+      { npcId: 'NP50080', actionType: 'facility_service', serviceId: 'unknown_svc' },
+      museCaller,
+      deps
+    );
+    expect(badSvc.isError).toBe(true);
+    expect(parseResult(badSvc).error).toBe('SERVICE_NOT_FOUND');
+
+    // 3. TickPipeline auto-consumable triggers at <= 40% HP and decrements pouch count
+    const participant = {
+      characterId: charId,
+      name: '工坊補給測',
+      role: 'vanguard' as const,
+      actions: ['combat' as const],
+      drawCapacity: 2,
+      hp: 35,
+      maxHp: 100,
+      mp: 50,
+      maxMp: 50,
+      stats: { STR: 10, AGI: 10, VIT: 10, INT: 10, DEX: 10, LUK: 10, SPR: 10 },
+      pouchItems: [{ itemId: 'CS11001', quantity: 1 }]
+    };
+    const tickRes = TickPipeline.executeTick({
+      tickIndex: 1,
+      totalTicks: 4,
+      phaseId: 'phase_1',
+      pool: new PhaseTokenPool([]),
+      participants: [participant]
+    });
+    expect(participant.hp).toBe(85);
+    expect(participant.pouchItems[0].quantity).toBe(0);
+    expect(tickRes.personalScores[charId].pouchItemsConsumed).toEqual([{ itemId: 'CS11001', quantity: 1 }]);
+    expect(tickRes.logs.some((l) => l.includes('[隨身欄]'))).toBe(true);
   });
 });

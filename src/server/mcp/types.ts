@@ -57,8 +57,8 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_interact_npc',
-    description: '作用：與設施內的 NPC 對話（actionType 省略或 dialogue）。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；npcId 須為 NPC 編號、舊編號或姓名。後果：NPC 以其預設對話與對話清單回應，並列出該 NPC 提供的服務項目；只對話，不執行服務。train_skills、catalog、craft 等服務目前沒有對應的資料層對照可接實線，呼叫會回明確錯誤，不回假成功。',
-    inputSchema: { type: 'object', properties: { npcId: { type: 'string' }, actionType: { type: 'string' }, characterId: { type: 'string' } }, required: ['npcId'] }
+    description: '作用：與設施內的 NPC 對話（actionType 省略或 dialogue）或使用設施常駐服務（actionType: facility_service 搭配 serviceId）。前置條件：須以 Muse 權杖呼叫；角色須存在且屬於呼叫的 Muse；npcId 須為 NPC 編號、舊編號或姓名。後果：NPC 以其預設對話與對話清單回應，或執行對應設施資源轉換服務；未實作的服務會回明確錯誤，不回假成功。',
+    inputSchema: { type: 'object', properties: { npcId: { type: 'string' }, actionType: { type: 'string' }, serviceId: { type: 'string' }, characterId: { type: 'string' } }, required: ['npcId'] }
   },
   {
     name: 'game_chat_irc',
@@ -184,7 +184,7 @@ export const ALL_MCP_TOOL_SCHEMAS: McpToolSchema[] = [
   },
   {
     name: 'game_act',
-    description: '作用：執行城鎮與角色養成動作：裝備／卸下裝備（equip_gear、unequip_gear）、裝備技能與設定三維度戰術條件（equip_skill）、解鎖／切換／融合種族天賦（unlock_talent、toggle_talent、synthesize_talent）、商店買賣（buy_item、sell_item）、消耗品使用與隨身欄設定（use_item、set_pouch）、鍛造與附件鑲嵌（craft_item、attach_gear）、快照隱私切換（toggle_snapshot）、消耗經驗值提升屬性與等級（upgrade_stat），以及作用域介面動作（tab:*、facility:*、choose:*）。前置條件：須以 Muse 權杖呼叫；buy_item 限道具店／裝備店／鍛造鋪、sell_item 限道具店 FC00105、craft_item／attach_gear 限鍛造鋪 FC00103；equip_gear 僅限已持有之裝備類品項且同部位互斥；set_pouch 限 2 格消耗品且委託中凍結。後果：校驗通過即寫入角色狀態；拒絕時回明確錯誤碼，不寫入任何狀態。',
+    description: '作用：執行城鎮與角色養成動作：裝備／卸下裝備（equip_gear、unequip_gear）、裝備技能與設定三維度戰術條件（equip_skill）、解鎖／切換／融合種族天賦（unlock_talent、toggle_talent、synthesize_talent）、商店買賣（buy_item、sell_item）、消耗品使用／開啟補給包／隨身欄設定（use_item、open_supply_box、set_pouch）、鍛造與附件鑲嵌（craft_item、attach_gear）、快照隱私切換（toggle_snapshot）、消耗經驗值提升屬性與等級（upgrade_stat），以及作用域介面動作（tab:*、facility:*、choose:*）。前置條件：須以 Muse 權杖呼叫；buy_item 限道具店／裝備店／鍛造鋪、sell_item 限道具店 FC00105、craft_item／attach_gear 限鍛造鋪 FC00103；equip_gear 僅限已持有之裝備類品項且同部位互斥；set_pouch 限 2 格消耗品且委託中凍結。後果：校驗通過即寫入角色狀態；拒絕時回明確錯誤碼，不寫入任何狀態。',
     inputSchema: {
       type: 'object',
       properties: {

@@ -68,6 +68,7 @@ interface CharacterMissionDelta {
   completedMissionsCountDelta?: number;
   completedMissionId?: string;
   lootDrops?: Array<{ itemId: string; quantity: number }>;
+  pouchConsumed?: Array<{ itemId: string; quantity: number }>;
   skills?: Record<string, number>;
 }
 
@@ -107,6 +108,25 @@ async function mergeMissionDeltaAndSave(
   }
   if (delta.lootDrops && delta.lootDrops.length > 0) {
     fresh.inventory = mergeLootDropsIntoInventory(fresh.inventory, delta.lootDrops);
+  }
+  if (delta.pouchConsumed && delta.pouchConsumed.length > 0 && Array.isArray(fresh.inventory)) {
+    let nextInv = fresh.inventory.map((e: any) => (typeof e === 'string' ? { itemId: e, quantity: 1 } : { ...e }));
+    for (const used of delta.pouchConsumed) {
+      let rem = used.quantity;
+      const out: Array<{ itemId: string; quantity: number }> = [];
+      for (const e of nextInv) {
+        if (rem > 0 && e.itemId === used.itemId) {
+          const q = e.quantity ?? 1;
+          if (q <= rem) { rem -= q; continue; }
+          out.push({ ...e, quantity: q - rem });
+          rem = 0;
+        } else {
+          out.push(e);
+        }
+      }
+      nextInv = out;
+    }
+    fresh.inventory = nextInv;
   }
   if (delta.skills) {
     fresh.skills = { ...(fresh.skills ?? {}), ...delta.skills };
@@ -333,11 +353,25 @@ export class GameRoom {
       ? (JSON.parse(row.settlementMarkersJson) as Record<string, number>)
       : undefined;
     const accumulatedHarvestDrops = new Map<string, number>();
+    const accumulatedPouchConsumed = new Map<string, Map<string, number>>();
     if (rawMarkers) {
       for (const [k, v] of Object.entries(rawMarkers)) {
         if (k.startsWith('drop:') && v > 0) {
           const itemId = k.slice('drop:'.length);
           accumulatedHarvestDrops.set(itemId, (accumulatedHarvestDrops.get(itemId) ?? 0) + v);
+        } else if (k.startsWith('pouch:') && v > 0) {
+          const rest = k.slice('pouch:'.length);
+          const sep = rest.lastIndexOf(':');
+          if (sep > 0) {
+            const charId = rest.slice(0, sep);
+            const itemId = rest.slice(sep + 1);
+            let charMap = accumulatedPouchConsumed.get(charId);
+            if (!charMap) {
+              charMap = new Map<string, number>();
+              accumulatedPouchConsumed.set(charId, charMap);
+            }
+            charMap.set(itemId, (charMap.get(itemId) ?? 0) + v);
+          }
         }
       }
     }
@@ -395,6 +429,24 @@ export class GameRoom {
         drop.itemId,
         (accumulatedHarvestDrops.get(drop.itemId) ?? 0) + drop.quantity
       );
+    }
+    if (result.personalScores) {
+      for (const [charId, score] of Object.entries(result.personalScores)) {
+        if (score.pouchItemsConsumed && score.pouchItemsConsumed.length > 0) {
+          let charMap = accumulatedPouchConsumed.get(charId);
+          if (!charMap) {
+            charMap = new Map<string, number>();
+            accumulatedPouchConsumed.set(charId, charMap);
+          }
+          for (const used of score.pouchItemsConsumed) {
+            charMap.set(used.itemId, (charMap.get(used.itemId) ?? 0) + used.quantity);
+          }
+        }
+        const frozenChar = characters.get(charId);
+        if (parsedSnapshots?.[charId] && Array.isArray(frozenChar?.pouchItems)) {
+          parsedSnapshots[charId].pouchItems = frozenChar.pouchItems.map((p: { itemId: string; quantity: number }) => ({ ...p }));
+        }
+      }
     }
     const tickMs = performance.now() - tickStart;
     await this.recordTickMetric(result.tick, tickMs);
@@ -530,13 +582,18 @@ export class GameRoom {
         const gainedExp = Math.max(1, Math.floor(baseExpShare * expFactor));
         const completedCommId = row.commissionId || session.destination;
         const memberDrops = lootRes.perMemberLoot[ch.id] ?? [];
+        const consumedMap = accumulatedPouchConsumed.get(ch.id);
+        const pouchConsumed = consumedMap
+          ? Array.from(consumedMap.entries()).map(([itemId, quantity]) => ({ itemId, quantity }))
+          : undefined;
         const saved = await mergeMissionDeltaAndSave(store, ch.id, ch, {
           silverDelta: silverShare,
           expDelta: gainedExp,
           reputationDelta: commission.rewardReputation ?? 0,
           completedMissionsCountDelta: 1,
           completedMissionId: completedCommId,
-          lootDrops: memberDrops
+          lootDrops: memberDrops,
+          ...(pouchConsumed && pouchConsumed.length > 0 ? { pouchConsumed } : {})
         });
         session.logs.push(
           `[結算] ${ch.name} 獲得 銀幣 ${silverShare}、經驗 ${gainedExp} EXP（累計 ${saved.exp} EXP，可透過 upgrade_stat 消耗經驗提升屬性與等級）。`
@@ -560,10 +617,15 @@ export class GameRoom {
     }
 
     let persistedMarkers = session.settlementMarkers;
-    if (!result.completed && accumulatedHarvestDrops.size > 0) {
+    if (!result.completed && (accumulatedHarvestDrops.size > 0 || accumulatedPouchConsumed.size > 0)) {
       const encoded: Record<string, number> = { ...(session.settlementMarkers ?? {}) };
       for (const [itemId, quantity] of accumulatedHarvestDrops) {
         encoded[`drop:${itemId}`] = quantity;
+      }
+      for (const [charId, charMap] of accumulatedPouchConsumed) {
+        for (const [itemId, quantity] of charMap) {
+          encoded[`pouch:${charId}:${itemId}`] = quantity;
+        }
       }
       persistedMarkers = encoded;
     }
@@ -577,6 +639,7 @@ export class GameRoom {
       settlementMarkersJson: persistedMarkers
         ? JSON.stringify(persistedMarkers)
         : undefined,
+      memberSnapshotsJson: parsedSnapshots ? JSON.stringify(parsedSnapshots) : row.memberSnapshotsJson,
       restUntil: session.restUntil,
       lastTickAt: alignedTickAt ? alignedTickAt.toISOString() : session.lastTickAt
     };

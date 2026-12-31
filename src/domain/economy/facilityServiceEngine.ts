@@ -7,10 +7,11 @@ export interface FacilityServiceRecipe {
 }
 
 export const FACILITY_SERVICE_RECIPES: FacilityServiceRecipe[] = [
-  { serviceId: 'caregiver_brew_stamina', npcCanonicalId: 'NP05023', outputItemId: 'CS11002', restReductionMs: 600000, costs: [{ itemId: 'MT21003', quantity: 3 }] },
-  { serviceId: 'foreman_exchange_blueprint', npcCanonicalId: 'NP05022', outputItemId: 'MT81001', costs: [{ itemId: 'MT11001', quantity: 5 }, { itemId: 'MT11002', quantity: 5 }] },
-  { serviceId: 'kaidra_refine_fairy_crystal', npcCanonicalId: 'NP05008', outputItemId: 'MT52001', costs: [{ itemId: 'MT51001', quantity: 3 }] },
-  { serviceId: 'kaidra_refine_high_fairy_crystal', npcCanonicalId: 'NP05008', outputItemId: 'MT53001', costs: [{ itemId: 'MT52001', quantity: 3 }] }
+  { serviceId: 'caregiver_brew_stamina', npcCanonicalId: 'NP50230', outputItemId: 'CS11002', restReductionMs: 600000, costs: [{ itemId: 'MT21003', quantity: 3 }] },
+  { serviceId: 'foreman_exchange_blueprint', npcCanonicalId: 'NP50220', outputItemId: 'MT81001', costs: [{ itemId: 'MT11001', quantity: 5 }, { itemId: 'MT11002', quantity: 5 }] },
+  { serviceId: 'kaidra_refine_fairy_crystal', npcCanonicalId: 'NP50080', outputItemId: 'MT52001', costs: [{ itemId: 'MT51001', quantity: 3 }] },
+  { serviceId: 'kaidra_refine_high_fairy_crystal', npcCanonicalId: 'NP50080', outputItemId: 'MT53001', costs: [{ itemId: 'MT52001', quantity: 3 }] },
+  { serviceId: 'kaidra_refine_fairy_gem', npcCanonicalId: 'NP50080', outputItemId: 'MT54001', costs: [{ itemId: 'MT53001', quantity: 3 }] }
 ];
 
 export function executeFacilityService(serviceId: string, inventoryCounts: Record<string, number>) {

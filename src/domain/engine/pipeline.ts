@@ -6,6 +6,8 @@ import type {
   JobRole
 } from './types';
 import type { SettlementTokenType, EntityToken } from '../pool/types';
+import { SEEDED_ITEMS } from '../../data/items';
+import { evaluateAutoConsumable } from '../item/autoConsumableEngine';
 
 const ROLE_ATTACK_STAT: Record<JobRole, 'melee' | 'ranged' | 'magic'> = {
   vanguard: 'melee',
@@ -149,6 +151,40 @@ export class TickPipeline {
           logs.push(`[戰鬥] ${p.name} 發動強攻，擊敗了【${target.name}】！產出 2 枚【強勢】標記。`);
         } else {
           logs.push(`[戰鬥] ${p.name} 攻擊了【${target.name}】造成 ${attackPower} 點傷害 (剩餘 HP: ${target.hp})。`);
+        }
+      }
+    }
+
+    // 3. Auto-Consumable Pouch Check (after combat damage)
+    for (const p of participants) {
+      if (!p.pouchItems || p.pouchItems.length === 0 || p.maxHp <= 0) continue;
+      const availablePouchItems = p.pouchItems
+        .filter((slot) => slot.quantity > 0)
+        .map((slot) => SEEDED_ITEMS.find((it) => it.id === slot.itemId))
+        .filter((it): it is NonNullable<typeof it> => Boolean(it));
+      if (availablePouchItems.length === 0) continue;
+      const autoRes = evaluateAutoConsumable(
+        { currentHp: p.hp, maxHp: p.maxHp, hasDebuff: false },
+        availablePouchItems
+      );
+      if (autoRes.triggered && autoRes.usedItemId) {
+        const slot = p.pouchItems.find((s) => s.itemId === autoRes.usedItemId && s.quantity > 0);
+        if (slot) {
+          const heal = autoRes.healAmount ?? 0;
+          const beforeHp = p.hp;
+          p.hp = Math.min(p.maxHp, p.hp + heal);
+          slot.quantity -= 1;
+          const score = personalScores[p.characterId];
+          if (score) {
+            score.pouchItemsConsumed = score.pouchItemsConsumed ?? [];
+            const existing = score.pouchItemsConsumed.find((c) => c.itemId === autoRes.usedItemId);
+            if (existing) existing.quantity += 1;
+            else score.pouchItemsConsumed.push({ itemId: autoRes.usedItemId, quantity: 1 });
+          }
+          const itemDef = availablePouchItems.find((it) => it.id === autoRes.usedItemId);
+          logs.push(
+            `[隨身欄] ${p.name} 自動使用【${itemDef?.name ?? autoRes.usedItemId}】，恢復 ${p.hp - beforeHp} HP（HP ${beforeHp} -> ${p.hp}，剩餘 ${slot.quantity}）。`
+          );
         }
       }
     }

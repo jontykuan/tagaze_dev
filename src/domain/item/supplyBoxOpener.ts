@@ -16,7 +16,7 @@ const STARTER_BOX_DROPS: SupplyBoxDrop[] = [
 ];
 
 export function openStarterSupplyBox(boxItemId: string): SupplyBoxOpenResult {
-  const isStarterBox = boxItemId === 'CS90001' || boxItemId === 'CS90001';
+  const isStarterBox = boxItemId === 'CS90001' || boxItemId === 'CS91001';
   if (!isStarterBox) return { success: false, consumedBoxId: boxItemId, grantedItems: [] };
   return { success: true, consumedBoxId: boxItemId, grantedItems: STARTER_BOX_DROPS };
 }
