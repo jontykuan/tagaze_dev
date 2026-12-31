@@ -98,7 +98,7 @@ describe('TickPipeline 5-Step Resolution Tests', () => {
 
     const vanguard = createTestParticipant('c1', '前衛坦', 'vanguard', ['combat'], { hp: 80 });
     // No search role to strip initiative!
-    const dps = createTestParticipant('c2', '中鋒輸出', 'center', ['combat']);
+    const dps = createTestParticipant('c2', '游擊輸出', 'guerrilla', ['combat']);
 
     const result = TickPipeline.executeTick({
       tickIndex: 1,

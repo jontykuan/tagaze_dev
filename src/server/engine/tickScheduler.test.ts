@@ -98,4 +98,14 @@ describe('TickScheduler Domain Integration (Slice A5)', () => {
     expect(result.settlementTokens.diligence).toBeGreaterThan(0);
     expect((result as any).personalScores['char_leader'].hpLost).toBe(15);
   });
+
+  it('wiring-01c: TickScheduler passes equippedSkills from snapshot/character into TickPipeline and emits [技能] logs', () => {
+    const leader = db.characters.get('char_leader')!;
+    leader.equippedSkills = ['SK10101'];
+    const session = TickScheduler.createMissionSession('party_test_01', '迷霧沙原', 3);
+    const party = db.parties.get('party_test_01')!;
+    const result = TickScheduler.advanceTickWithData(session, party, db.characters);
+
+    expect(result.logs.some((l) => l.includes('[技能]'))).toBe(true);
+  });
 });

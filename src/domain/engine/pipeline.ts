@@ -5,14 +5,19 @@ import type {
   ParticipantPlan,
   JobRole
 } from './types';
-import type { SettlementTokenType, EntityToken } from '../pool/types';
+import type { SettlementTokenType } from '../pool/types';
 import { SEEDED_ITEMS } from '../../data/items';
+import { SEEDED_SKILLS } from '../../data/skills';
 import { evaluateAutoConsumable } from '../item/autoConsumableEngine';
+import {
+  createTickSkillRuntimeState,
+  dispatchParticipantSkills
+} from '../mission/skillEffectDispatcher';
 
 const ROLE_ATTACK_STAT: Record<JobRole, 'melee' | 'ranged' | 'magic'> = {
   vanguard: 'melee',
-  center: 'melee',
   guerrilla: 'ranged',
+  aider: 'magic',
   rearguard: 'magic',
   support: 'magic'
 };
@@ -45,6 +50,19 @@ export class TickPipeline {
         score.totalScore += count * 10;
       }
     };
+
+    const skillState = createTickSkillRuntimeState(pool, participants);
+    const activeSkillsDb = context.skillsDb ?? SEEDED_SKILLS;
+    for (const p of participants) {
+      if (!p.equippedSkillIds || p.equippedSkillIds.length === 0) continue;
+      const skillOutcome = dispatchParticipantSkills(p, activeSkillsDb, skillState);
+      if (skillOutcome.logs.length > 0) {
+        logs.push(...skillOutcome.logs);
+      }
+      if (skillOutcome.executedSkillIds.length > 0) {
+        personalScores[p.characterId].skillsUsed.push(...skillOutcome.executedSkillIds);
+      }
+    }
 
     // ==========================================
     // STEP 1: 支援行動 (Support)
@@ -123,13 +141,49 @@ export class TickPipeline {
     // 1. Suffer unresolved initiative enemy damage
     const unstrippedInitiativeEnemies = pool.getEnemies(true);
     if (unstrippedInitiativeEnemies.length > 0) {
-      const vanguard = participants.find((p) => p.role === 'vanguard') || participants[0];
+      const defaultTarget = participants.find((p) => p.role === 'vanguard') || participants[0];
+      const taunter = skillState.tauntTargetId
+        ? participants.find((p) => p.characterId === skillState.tauntTargetId)
+        : undefined;
+      const primaryTarget = taunter ?? defaultTarget;
+      const guardInterceptor = skillState.guardInterceptorId
+        ? participants.find((p) => p.characterId === skillState.guardInterceptorId)
+        : undefined;
+
+      const applyIncomingDamage = (target: ParticipantPlan, rawDamage: number): number => {
+        const currentShield = skillState.shieldPool[target.characterId] ?? 0;
+        const absorbed = Math.min(currentShield, rawDamage);
+        skillState.shieldPool[target.characterId] = currentShield - absorbed;
+        const remaining = Math.max(0, rawDamage - absorbed);
+        if (remaining > 0) {
+          target.hp = Math.max(0, target.hp - remaining);
+          personalScores[target.characterId].hpLost += remaining;
+        }
+        return remaining;
+      };
+
       for (const enemy of unstrippedInitiativeEnemies) {
+        if (skillState.controlledEnemyIds.has(enemy.id)) {
+          logs.push(`[戰鬥] 敵人【${enemy.name}】受到牽制，無法發動先攻。`);
+          continue;
+        }
         const dmg = enemy.attackPower ?? enemy.damage ?? 10;
-        vanguard.hp = Math.max(0, vanguard.hp - dmg);
-        personalScores[vanguard.characterId].hpLost += dmg;
-        recordContribution(vanguard.characterId, 'endurance', 2);
-        logs.push(`[戰鬥] 敵人【${enemy.name}】發動先攻！前衛 ${vanguard.name} 抵擋了 ${dmg} 點傷害，產出 2 枚【忍耐】標記。`);
+        if (guardInterceptor && guardInterceptor.characterId !== primaryTarget.characterId) {
+          const redirected = Math.floor(dmg * 0.5);
+          const remainder = dmg - redirected;
+          const guardNet = applyIncomingDamage(guardInterceptor, redirected);
+          const targetNet = applyIncomingDamage(primaryTarget, remainder);
+          recordContribution(guardInterceptor.characterId, 'endurance', 2);
+          logs.push(
+            `[戰鬥] 敵人【${enemy.name}】發動先攻！${guardInterceptor.name} 援護攔截 ${redirected} 點（實損 ${guardNet}），${primaryTarget.name} 實損 ${targetNet}，產出 2 枚【忍耐】標記。`
+          );
+        } else {
+          const netDmg = applyIncomingDamage(primaryTarget, dmg);
+          recordContribution(primaryTarget.characterId, 'endurance', 2);
+          logs.push(
+            `[戰鬥] 敵人【${enemy.name}】發動先攻！${primaryTarget.name} 抵擋了 ${dmg} 點傷害（實損 ${netDmg}），產出 2 枚【忍耐】標記。`
+          );
+        }
       }
     }
 
@@ -139,9 +193,10 @@ export class TickPipeline {
       const activeEnemies = pool.getEnemies(false);
       if (activeEnemies.length > 0) {
         const target = activeEnemies[0];
+        const skillBonus = skillState.combatBonusByCharId[p.characterId] ?? 0;
         const attackPower = Math.max(
           5,
-          p.attackStats ? p.attackStats[ROLE_ATTACK_STAT[p.role]] : p.stats.STR * 1.5 + (p.stats.INT > 10 ? p.stats.INT : 0)
+          (p.attackStats ? p.attackStats[ROLE_ATTACK_STAT[p.role]] : p.stats.STR * 1.5 + (p.stats.INT > 10 ? p.stats.INT : 0)) + skillBonus
         );
         
         target.hp = (target.hp || 30) - attackPower;
@@ -202,8 +257,9 @@ export class TickPipeline {
 
         // Interference check from alive unengaged enemies
         const aliveEnemies = pool.getEnemies();
-        const baseCount = res.isRare ? 2 : 1;
-        const penalty = aliveEnemies.length > 0 ? 1 : 0;
+        const baseCount = (res.isRare ? 2 : 1) + skillState.workProgressBonus;
+        const rawPenalty = aliveEnemies.length > 0 ? 1 : 0;
+        const penalty = Math.max(0, rawPenalty - skillState.interferenceOffset);
         const finalCount = Math.max(1, baseCount - penalty);
 
         recordContribution(p.characterId, 'diligence', finalCount);
