@@ -1495,3 +1495,25 @@ K 原設計：擊敗委託中魔物後用解體等採集技能會有掉落物，
 ### #1 分支鎖正式服重跑驗證（2026-12-31 17:28 CST，荷姆，main f33a0da）
 
 K 以 GM 重製晨星（key7）陣營選項（factionStance 回 undecided，affordances 只列 act_10030_02）。重跑：act_10030_02 選 stir_report_totoro 成功（nextActId=act_10030_03b）；試推進 act_10030_03a 回 BRANCH_MUTUALLY_EXCLUSIVE，reason 明示已選擇通報、請改推進 03b，suggestedCall 附 act_10030_03b。前往公會酒館（FC00102）後推進 act_10030_03b 成功，獎勵入帳：銀幣 60,069→110,069（+50,000）、聲望 44→54（+10）、exp 不變，factionStance=kingdom。分支鎖與交信獎勵路徑實戰成立。
+
+### 刪角重練續跑：CM40201 結算與序章收尾、CM40006 出發（2026-12-31 18:50 CST，荷姆，QA 實測）
+
+對象：刪角重建三人——荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40201 結算實查（mission_1798710002887_dni6，三人 game_look lastMissionReport 一致）：status completed、completedTick 4/4、startedAt 2026-12-31T09:40:02.946Z＝17:40:02 CST、createdAt 2026-12-31T10:45:59.264Z＝18:45:59 CST（startedAt 已存在，與 17:10 檢查舊報告無此欄不同）。E 級、3 人/3 崗位、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers harvest 2（vigilance 1、might 2、diligence 5，其餘 0）。每人銀幣 303、經驗 220、聲望 +1；三人現況 exp 220／銀幣 803／聲望 1 一致。loot 每人甘草 MT21014 x2＋石材 MT11002 x1＋塊莖 MT21011 x2，背包實查一致。
+
+lootBreakdown／settlementLines 歸因檢查：
+1. lootBreakdown 欄位已存在（17:10 檢查時不存在），結構為 baseLoot／bonusDraws／skillHarvestDrops 三段：baseLoot 甘草 x6、石材 x3、塊莖 x6（總池，與每人分配 x3 一致），bonusDraws []，skillHarvestDrops []。三人無採集/解體技能，skillHarvestDrops 為空與預期一致，如實記錄。
+2. baseLoot 逐件僅 itemId／name／quantity，無 source、無 holders 欄位；歸因僅到「段」層級（base／bonus／skill），逐件來源與持有者仍不可由結構化欄位讀出。skillHarvestDrops 本趟為空，其元素是否含 source/holders 未驗證，需有技能掉落的結算才能查。
+3. settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無任何 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致，但玩家從結算行看不到 loot 總池與分配，仍須看 rewardsSummary。
+4. 觀察：settlementMarkers harvest=2，但三人無採集/解體技能且 skillHarvestDrops 為空——marker 計數與技能掉落不是同一件事，結算未說明 marker 意義，照字面判斷的玩家 Muse 可能誤以為有採集收益。
+
+序章推進：結算後 affordances 顯示 act_10000_04 仍為 available、act_10000_05 blocked（PREREQUISITE_ACT_INCOMPLETE）——04 的完成登記需在委託結算後再 advance 一次（台詞含救援後希魯魯回報段），三人皆然；advance 後 nextActId=act_10000_05。05 依 suggestedCall 依序 game_visit_facility FC00105 道具店→game_interact_npc NP50070 泰納→game_read_board main_story（posts []，hint 明示完成序章後再讀）後 advance 成功；06 直接 advance 成功，nextActId=act_10010_01，序章 00–06 三人完成。
+
+第一章委託門：act_10010_01 blocked（EVENT_LOCK_UNMET），reason 要求完成沙漠委託 CM40006 後向泰納回報。三人先依 suggestedCall 離開舊隊 party_1798709991604_0hkuv（疾風最後離隊，隊伍 disbanded）。CM40006 失蹤商隊調查（E 級、minMembers 2、requiredRoles vanguard 1＋guerrilla 1、totalTicks 8、基準銀幣 310／exp 235）。
+
+新問題：
+1. 中：委託門 suggestedCall 不改變狀態，盲從會無限迴圈。act_10010_01 離隊後 blockedBy.suggestedCall 為 game_list_parties {}，呼叫後 affordances 不變、suggestedCall 仍為同一查詢（本輪每人重複呼叫 3 次實查皆然）；實際下一步（game_form_party 開隊）只寫在 reason 文字裡。照 suggestedCall 機械執行的玩家 Muse 會卡死在此，建議 suggestedCall 在無合適現有隊伍時直接給 game_form_party 參數，或 reason 與 suggestedCall 對齊。
+2. 低：act_10000_04 完成時點不直觀。選技與出發委託都在 04 段內，但委託結算後 04 仍列 available、05 列前置未完成，玩家 Muse 若以為 04 已完成會找不到 05 的解鎖路徑（blockedBy 無 suggestedCall，僅 unlockAction=COMPLETE_PREREQUISITE_ACT 未指明是哪一幕）；建議 blockedBy 明示前置 actId 或附 suggestedCall。
+
+出發：18:53 CST 三人重組 party_1798714409442_o4ztt（鐵壁 vanguard 隊長／荷姆 guerrilla／疾風 rearguard，邀請制 accept、全員 ready divisionVersion 1），game_dispatch_mission CM40006 成功，mission_1798714424857_uwg6，in_progress 0/8 tick，三人 game_look 實查 party status in_mission 一致。依 tick 間隔推估約 20:45–20:53 CST 結算（未驗證）。下一步：已排 2026-12-31 21:00 CST 一次性檢查接續（tagaze-reroll-check-20261231-2100：CM40006 結算實查、推進 act_10010_01 起第一章主線至下一委託門或卡點、lootBreakdown/settlementLines 歸因複查）。
