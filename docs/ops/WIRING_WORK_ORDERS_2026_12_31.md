@@ -16,15 +16,17 @@
 
 ## 二、工單總表（依優先序）
 
-| 工單 | 優先序 | 主題 | 依賴 | 狀態 |
-| :--- | :--- | :--- | :--- | :--- |
-| **WO-01** | P0 | 技能效果進委託結算＋屍體／解體／採集掉落管線＋出發快照（K 裁定 3） | 無 | `[OPEN]` |
-| **WO-02** | P0 | K 裁定 1（支線不可重解）與裁定 2（技能說明三要素）＋封測 UX 提示修正 | 無 | `[OPEN]` |
-| **WO-03** | P1 | Talent 系統孤兒接線（toggle／synthesis／fusion／unlockEvaluator） | 無 | `[OPEN]` |
-| **WO-04** | P1 | 鍛造與城鎮設施服務接線（blueprintForgeEngine／facilityServiceEngine／補給箱／隨身欄自動消耗） | WO-01 | `[OPEN]` |
-| **WO-05** | P2 | 戰鬥光譜／減傷／詞綴管線接進 `TickPipeline` | WO-01 | `[OPEN]` |
-| **WO-06** | P2 | 遺留 REST 寫入端點清查與封鎖（防繞過 MCP） | 無 | `[OPEN]` |
-| **WO-07** | P2 | 85 個孤兒檔案總表標記（`WIRED` / `PENDING_WIRE` / `DEPRECATED`）與舊碼清理 | WO-01~06 | `[OPEN]` |
+| 工單 | 優先序 | 主題 | 依賴 | 切片票據 | 狀態 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **WO-01a** | P0 | D1 `0010` 出發快照＋移除進行中換裝鎖（K 裁定 3） | 無 | `.mnb/tickets/wiring-01a-mission-departure-snapshot.md` | `[OPEN]` |
+| **WO-01b** | P0 | 屍體生成＋解體／採集掉落管線進 `GameRoom` 結算 | `wiring-01a` | `.mnb/tickets/wiring-01b-corpse-harvest-drop-pipeline.md` | `[OPEN]` |
+| **WO-01c** | P0 | `TickPipeline` 技能效果調度＋標準崗位映射 | `wiring-01a` | `.mnb/tickets/wiring-01c-tick-pipeline-skill-effects.md` | `[OPEN]` |
+| **WO-02** | P0 | K 裁定 1 & 2＋支線單次鎖、三要素、扣除預告與兩步拆分 | 無 | `.mnb/tickets/wiring-02-k-rulings-sidequest-and-skill-docs.md` | `[OPEN]` |
+| **WO-03** | P1 | Talent 系統接線（容量／互斥／`MT54001` 融合／解鎖計數） | 無 | `.mnb/tickets/wiring-03-talent-system-mcp-wireup.md` | `[OPEN]` |
+| **WO-04** | P1 | 鍛造、設施服務、補給包（`CS90001`/`CS91001`）與隨身欄自動消耗 | `wiring-01a` | `.mnb/tickets/wiring-04-forge-facility-and-pouch-wireup.md` | `[OPEN]` |
+| **WO-05** | P2 | 戰鬥光譜／平滑減傷（`4000/1000`）與裝備詞綴轉接 | `wiring-01c` | `.mnb/tickets/wiring-05-combat-spectrum-mitigation.md` | `[OPEN]` |
+| **WO-06** | P2 | 窮舉遺留 REST 寫入端點封鎖（`410 GONE`） | 無 | `.mnb/tickets/wiring-06-legacy-rest-write-lockdown.md` | `[OPEN]` |
+| **WO-07** | P2 | 可重現孤兒稽核腳本＋100% 孤兒登錄表 | `wiring-01b..06` | `.mnb/tickets/wiring-07-orphan-registry-and-cleanup.md` | `[OPEN]` |
 
 ---
 
