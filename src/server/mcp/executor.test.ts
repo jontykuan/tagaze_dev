@@ -11,6 +11,7 @@ import type { StoredCharacter } from '../db/fileDb';
 import type { McpExecutorDeps } from './executor';
 import { RateLimiter } from '../../domain/security/rateLimiter';
 import { applyToPartyHelper } from '../routes/mission';
+import { MASTER_TALENTS } from '../../data/talents/masterTalents';
 
 const KEY_1 = 'MUSE_TEST_KEY_ALPHA';
 const KEY_2 = 'MUSE_TEST_KEY_BETA';
@@ -1823,6 +1824,11 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
 
   it('Ticket 28: unlocks racial talents with capacity/duplicate guards and exposes talents in full look and snapshot', async () => {
     const { deps, museCaller: alice, store } = await setupMuse('天賦測試者');
+    const aliceInit = await store.getCharacterById(alice.characterId!);
+    aliceInit!.talentCounters = Object.fromEntries(
+      MASTER_TALENTS.flatMap((t) => Object.entries(t.unlock.counters ?? {})).map(([k, v]) => [k, Math.max(v, 99999)])
+    );
+    await store.saveCharacter(aliceInit!);
     const owner2 = await store.createUser('owner_t28@example.com', await hashPassword('pw123456', TEST_AUTH_SALT));
     const { museId: museId2 } = await claimMuseToken(store, owner2.id, KEY_2, ALL_KEYS);
     const bobCreate = await executeMcpTool(
@@ -1873,6 +1879,12 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
 
   it('PT-281/282/283: reflects talent stat bonuses in look/snapshot, supports pagination & extra skill slots, and enforces tier prerequisites & exclusive groups', async () => {
     const { deps, museCaller: alice, store } = await setupMuse('天賦驗證甲');
+    const allMaxCounters = Object.fromEntries(
+      MASTER_TALENTS.flatMap((t) => Object.entries(t.unlock.counters ?? {})).map(([k, v]) => [k, Math.max(v, 99999)])
+    );
+    const aliceInit281 = await store.getCharacterById(alice.characterId!);
+    aliceInit281!.talentCounters = allMaxCounters;
+    await store.saveCharacter(aliceInit281!);
 
     // PT-283: Tier II (TL02001 力量 II) & Tier III (TL03002 敏捷 III) blocked without prerequisite
     const skipTier2 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL02001' }, alice, deps);
@@ -1925,6 +1937,9 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
       deps
     );
     const hlCaller = { role: 'muse' as const, museId: hlMuseId, characterId: parseResult(hlCreate).character.id as string };
+    const hlChar = await store.getCharacterById(hlCaller.characterId);
+    hlChar!.talentCounters = allMaxCounters;
+    await store.saveCharacter(hlChar!);
     const ex1 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL21008' }, hlCaller, deps);
     expect(ex1.isError).toBe(false);
     const ex2 = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL21009' }, hlCaller, deps);
@@ -1934,6 +1949,11 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
 
   it('PT-287/288/289: blocks tier2 exceptions (TL02011/TL12003/TL12004) without prereqs, includes talentBonus in snapshot, and rejects invalid pagination args', async () => {
     const { deps, museCaller: alice, store } = await setupMuse('前置例外測試');
+    const alice287 = await store.getCharacterById(alice.characterId!);
+    alice287!.talentCounters = Object.fromEntries(
+      MASTER_TALENTS.flatMap((t) => Object.entries(t.unlock.counters ?? {})).map(([k, v]) => [k, Math.max(v, 99999)])
+    );
+    await store.saveCharacter(alice287!);
     // PT-287: TL02011 (點金手 II) requires TL01011 (點金手); TL12003/TL12004 require at least 1 tier-1 talent
     for (const tid of ['TL02011', 'TL12003', 'TL12004']) {
       const r = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: tid }, alice, deps);
@@ -1979,6 +1999,11 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
       deps
     );
     const bkCaller = { role: 'muse' as const, museId: bkMuseId, characterId: parseResult(bkCreate).character.id as string };
+    const bkChar297 = await store.getCharacterById(bkCaller.characterId);
+    bkChar297!.talentCounters = Object.fromEntries(
+      MASTER_TALENTS.flatMap((t) => Object.entries(t.unlock.counters ?? {})).map(([k, v]) => [k, Math.max(v, 99999)])
+    );
+    await store.saveCharacter(bkChar297!);
     expect((await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL01027' }, bkCaller, deps)).isError).toBe(false);
     const t3Blocked = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL63001' }, bkCaller, deps);
     expect(t3Blocked.isError).toBe(true);
@@ -2080,5 +2105,98 @@ describe('Slice 03: MCP Tool Executor Specification (Step 8, real operations)', 
     );
     expect(replay04.isError).toBe(true);
     expect(parseResult(replay04).error).toBe('SIDEQUEST_ALREADY_COMPLETED');
+  });
+
+  it('wiring-03: enforces talentCounters via TALENT_PREREQ_NOT_MET, toggle_talent capacity/stats, and synthesize_talent with MT54001', async () => {
+    const { store, deps, museCaller, charId } = await setupMuse('天賦融合測');
+
+    // 1. unlock_talent rejects when talentCounters do not satisfy unlock.counters
+    const blockedUnlock = await executeMcpTool('game_act', { action: 'unlock_talent', talentId: 'TL01001' }, museCaller, deps);
+    expect(blockedUnlock.isError).toBe(true);
+    expect(parseResult(blockedUnlock).error).toBe('TALENT_PREREQ_NOT_MET');
+
+    // 2. toggle_talent enforces TALENT_CAPACITY_FULL and recalculates effectiveAttributes
+    const ch = await store.getCharacterById(charId);
+    ch!.attributes.VIT = 0;
+    ch!.attributes.SPR = 0; // maxTalentSlots = 5
+    const ownedSix = ['TL01001', 'TL01002', 'TL01003', 'TL01004', 'TL01005', 'TL01006'];
+    ((ch as any).flags ??= {}).unlockedTalents = [...ownedSix];
+    (ch as any).flags.activeTalentIds = ownedSix.slice(0, 5);
+    await store.saveCharacter(ch!);
+
+    const overflowToggle = await executeMcpTool(
+      'game_act',
+      { action: 'toggle_talent', talentId: 'TL01006', enabled: true },
+      museCaller,
+      deps
+    );
+    expect(overflowToggle.isError).toBe(true);
+    expect(parseResult(overflowToggle).error).toBe('TALENT_CAPACITY_FULL');
+
+    // Deactivate TL01001 (STR +1) -> effectiveAttributes.STR drops by 1 and frees 1 slot
+    const beforeDeactivate = parseResult(await executeMcpTool('game_look', {}, museCaller, deps));
+    const strWithTalent = beforeDeactivate.character.effectiveAttributes.STR as number;
+    const offRes = await executeMcpTool(
+      'game_act',
+      { action: 'toggle_talent', talentId: 'TL01001', enabled: false },
+      museCaller,
+      deps
+    );
+    expect(offRes.isError).toBe(false);
+    expect(parseResult(offRes).usedSlots).toBe(4);
+    expect(parseResult(offRes).effectiveAttributes.STR).toBe(strWithTalent - 1);
+
+    // Now enabling TL01006 succeeds
+    const onRes = await executeMcpTool(
+      'game_act',
+      { action: 'toggle_talent', talentId: 'TL01006', enabled: true },
+      museCaller,
+      deps
+    );
+    expect(onRes.isError).toBe(false);
+    expect(parseResult(onRes).usedSlots).toBe(5);
+
+    // 3. synthesize_talent: TL04001 (行商) requires ['TL01008', 'TL01009'] + 1x MT54001
+    const chSynth = await store.getCharacterById(charId);
+    ((chSynth as any).flags ??= {}).unlockedTalents = ['TL01008', 'TL01009'];
+    (chSynth as any).flags.activeTalentIds = ['TL01008', 'TL01009'];
+    chSynth!.inventory = [{ itemId: 'MT52001', quantity: 1 }];
+    await store.saveCharacter(chSynth!);
+
+    // game_look exposes activeTalentIds, maxTalentSlots, and availableSyntheses
+    const lookSynth = parseResult(await executeMcpTool('game_look', {}, museCaller, deps));
+    expect(lookSynth.talents.activeTalentIds).toEqual(['TL01008', 'TL01009']);
+    expect(lookSynth.talents.maxTalentSlots).toBe(5);
+    expect((lookSynth.talents.availableSyntheses as Array<{ id: string }>).some((s) => s.id === 'TL04001')).toBe(true);
+
+    // Wrong tier MT52001 fails with INSUFFICIENT_CATALYST
+    const wrongTier = await executeMcpTool(
+      'game_act',
+      { action: 'synthesize_talent', targetTalentId: 'TL04001' },
+      museCaller,
+      deps
+    );
+    expect(wrongTier.isError).toBe(true);
+    expect(parseResult(wrongTier).error).toBe('INSUFFICIENT_CATALYST');
+
+    // Grant 1x MT54001 -> synthesis succeeds, consumes MT54001, removes raw ingredients, adds TL04001
+    const chGem = await store.getCharacterById(charId);
+    chGem!.inventory = [{ itemId: 'MT54001', quantity: 1 }];
+    await store.saveCharacter(chGem!);
+    const okSynth = await executeMcpTool(
+      'game_act',
+      { action: 'synthesize_talent', targetTalentId: 'TL04001' },
+      museCaller,
+      deps
+    );
+    expect(okSynth.isError).toBe(false);
+    const synthData = parseResult(okSynth);
+    expect(synthData.fusedTalentId).toBe('TL04001');
+    expect(synthData.unlockedTalents).toContain('TL04001');
+    expect(synthData.unlockedTalents).not.toContain('TL01008');
+    expect(synthData.unlockedTalents).not.toContain('TL01009');
+    const afterGem = await store.getCharacterById(charId);
+    const gemCount = (afterGem?.inventory ?? []).reduce((sum, e: any) => (e?.itemId === 'MT54001' ? sum + (e.quantity ?? 1) : sum), 0);
+    expect(gemCount).toBe(0);
   });
 });

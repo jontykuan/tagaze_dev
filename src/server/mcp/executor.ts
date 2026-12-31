@@ -49,7 +49,11 @@ import { MASTER_TALENTS, TALENTS_BY_ID, getTalentsByRace } from '../../data/tale
 import { calculateTalentCapacity, canActivateTalent, calculateLiberatedExtraSkillSlots } from '../../domain/talent/talentCapacityEngine';
 import { buildQuestProgressSummary } from '../../domain/story/questSummary';
 import { deriveCurrentStoryActId } from './spectatorFeed';
-import { calculateEffectiveCharacterStats, evaluateTalentPrerequisites, getTalentPrerequisites, getUnlockedTalentIds } from '../../domain/talent/effectiveStats';
+import { calculateEffectiveCharacterStats, evaluateTalentPrerequisites, getActiveTalentIds, getTalentPrerequisites, getUnlockedTalentIds } from '../../domain/talent/effectiveStats';
+import { toggleOwnedTalent } from '../../domain/talent/talentToggleManager';
+import { FUSION_CATALYST_ID, TalentFusionLiberator } from '../../domain/talent/talentFusionLiberator';
+import { executeSynthesis, findAvailableSyntheses } from '../../domain/talent/talentSynthesisEngine';
+import { isTalentUnlocked } from '../../domain/talent/talentUnlockEvaluator';
 
 interface UnifiedMcpMail {
   source: 'user' | 'stored';
@@ -480,14 +484,25 @@ function buildTalentSummary(
   const raceTalents = getTalentsByRace(race);
   const unlockedIds = getUnlockedTalentIds(char);
   const unlockedSet = new Set(unlockedIds);
-  const activeTalents = unlockedIds
+  const activeIds = getActiveTalentIds(char);
+  const ownedTalents = unlockedIds
+    .map((id) => TALENTS_BY_ID.get(id))
+    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+  const activeTalents = activeIds
     .map((id) => TALENTS_BY_ID.get(id))
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
   const unlockedExclusiveGroups = new Set(
-    activeTalents.map((t) => t.exclusiveGroup).filter((g): g is string => typeof g === 'string' && g.length > 0)
+    ownedTalents.map((t) => t.exclusiveGroup).filter((g): g is string => typeof g === 'string' && g.length > 0)
   );
   const capacityMax = calculateTalentCapacity(char.attributes?.VIT ?? 0, char.attributes?.SPR ?? 0);
   const capacityUsed = activeTalents.filter((t) => !t.isPassivePass).length;
+  const availableSyntheses = findAvailableSyntheses(unlockedIds, MASTER_TALENTS).map((t) => ({
+    id: t.id,
+    name: t.name,
+    description: t.description,
+    synthesizedFrom: t.synthesizedFrom ?? [],
+    catalystItemId: FUSION_CATALYST_ID
+  }));
   const extraSkillSlots = calculateLiberatedExtraSkillSlots(unlockedIds, MASTER_TALENTS);
   const maxSkillSlots = getMaxSkillSlots(char.level ?? 1, extraSkillSlots);
   const rawTier = opts?.tier !== undefined && opts.tier !== '' ? String(opts.tier) : undefined;
@@ -521,13 +536,16 @@ function buildTalentSummary(
       };
     });
   return {
-    unlocked: activeTalents.map((t) => ({
+    unlocked: ownedTalents.map((t) => ({
       id: t.id,
       name: t.name,
       description: t.description,
       ...(t.isPassivePass ? { isPassivePass: true } : {}),
       ...(t.exclusiveGroup ? { exclusiveGroup: t.exclusiveGroup } : {})
     })),
+    activeTalentIds: activeIds,
+    maxTalentSlots: capacityMax,
+    availableSyntheses,
     capacityUsed,
     capacityMax,
     capacityNote: '天賦容量依白字 VIT+SPR 計算（不含天賦加成）；isPassivePass 天賦不佔容量。',
@@ -2712,6 +2730,9 @@ export async function executeMcpTool(
           storyImpact: storyImpactForLook,
           talents: {
             unlocked: talentSummary.unlocked,
+            activeTalentIds: talentSummary.activeTalentIds,
+            maxTalentSlots: talentSummary.maxTalentSlots,
+            availableSyntheses: talentSummary.availableSyntheses,
             capacityUsed: talentSummary.capacityUsed,
             capacityMax: talentSummary.capacityMax,
             capacityNote: talentSummary.capacityNote,
@@ -3423,7 +3444,13 @@ export async function executeMcpTool(
               );
             }
           }
-          const activeTalents = unlockedIds
+          if (!isTalentUnlocked(raceTalent, target.talentCounters ?? {})) {
+            return err('TALENT_PREREQ_NOT_MET', `尚未達成天賦 "${talentDef.name}" 之歷練計數條件。`, {
+              requiredCounters: raceTalent.unlock.counters ?? {}
+            });
+          }
+          const activeIds = getActiveTalentIds(target);
+          const activeTalents = activeIds
             .map((id) => TALENTS_BY_ID.get(id))
             .filter((t): t is NonNullable<typeof t> => Boolean(t));
           const capacityMax = calculateTalentCapacity(target.attributes?.VIT ?? 0, target.attributes?.SPR ?? 0);
@@ -3436,6 +3463,7 @@ export async function executeMcpTool(
           }
           const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
           flagsObj.unlockedTalents = [...unlockedIds, talentDef.id];
+          flagsObj.activeTalentIds = [...activeIds, talentDef.id];
           const updatedEffective = calculateEffectiveCharacterStats(target, TALENTS_BY_ID);
           target.combatStats = updatedEffective.combatStats;
           await store.saveCharacter(target);
@@ -3445,6 +3473,7 @@ export async function executeMcpTool(
             action,
             talent: { id: talentDef.id, name: talentDef.name, description: talentDef.description },
             unlockedTalents: flagsObj.unlockedTalents,
+            activeTalentIds: flagsObj.activeTalentIds,
             capacityUsed: nextSummary.capacityUsed,
             capacityMax: nextSummary.capacityMax,
             talentCapacityUsed: nextSummary.capacityUsed,
@@ -3452,6 +3481,130 @@ export async function executeMcpTool(
             maxSkillSlots: nextSummary.maxSkillSlots,
             effectiveAttributes: updatedEffective.effectiveAttributes,
             combatStats: updatedEffective.combatStats
+          });
+        }
+        if (action === 'toggle_talent') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const talentId = typeof a.talentId === 'string' ? a.talentId.trim() : '';
+          if (!talentId) return err('INVALID_ARGS', 'talentId 為必填。');
+          const ownedIds = getUnlockedTalentIds(target);
+          const activeIds = getActiveTalentIds(target);
+          const toggleRes = toggleOwnedTalent({
+            ownedTalentIds: ownedIds,
+            activeTalentIds: activeIds,
+            talentId,
+            enabled: typeof a.enabled === 'boolean' ? a.enabled : undefined,
+            baseVit: target.attributes?.VIT ?? 0,
+            baseSpr: target.attributes?.SPR ?? 0,
+            talentsById: TALENTS_BY_ID,
+            autoSwap: a.autoSwap === true
+          });
+          if (!toggleRes.success) {
+            return err(
+              toggleRes.error ?? 'TALENT_TOGGLE_FAILED',
+              toggleRes.error === 'TALENT_NOT_OWNED'
+                ? `尚未解鎖天賦 "${talentId}"。`
+                : toggleRes.error === 'EXCLUSIVE_GROUP_CONFLICT'
+                  ? `天賦 "${talentId}" 與已啟用之互斥群組衝突。`
+                  : `天賦槽位已滿（${toggleRes.usedSlots}/${toggleRes.maxTalentSlots}）。`,
+              {
+                activeTalentIds: toggleRes.activeTalentIds,
+                maxTalentSlots: toggleRes.maxTalentSlots,
+                usedSlots: toggleRes.usedSlots
+              }
+            );
+          }
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
+          flagsObj.activeTalentIds = toggleRes.activeTalentIds;
+          const updatedEffective = calculateEffectiveCharacterStats(target, TALENTS_BY_ID);
+          target.combatStats = updatedEffective.combatStats;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            activeTalentIds: toggleRes.activeTalentIds,
+            maxTalentSlots: toggleRes.maxTalentSlots,
+            usedSlots: toggleRes.usedSlots,
+            effectiveAttributes: updatedEffective.effectiveAttributes,
+            combatStats: updatedEffective.combatStats
+          });
+        }
+        if (action === 'synthesize_talent') {
+          if (!target) return err('NO_CHARACTER', '找不到對應角色。');
+          const targetTalentId = typeof a.targetTalentId === 'string' ? a.targetTalentId.trim() : '';
+          if (!targetTalentId) return err('INVALID_ARGS', 'targetTalentId 為必填。');
+          const recipe = MASTER_TALENTS.find(
+            (t) => t.id === targetTalentId || t.legacyId === targetTalentId || t.canonicalId === targetTalentId
+          );
+          if (!recipe?.synthesizedFrom?.length) {
+            return err('MISSING_INGREDIENT_TALENTS', `天賦 "${targetTalentId}" 無可用的融合配方。`);
+          }
+          const ownedIds = getUnlockedTalentIds(target);
+          const synthRes = executeSynthesis(ownedIds, recipe.id, MASTER_TALENTS);
+          if (!synthRes.success) {
+            return err('MISSING_INGREDIENT_TALENTS', `缺少融合 "${recipe.name}" 所需之原料天賦。`, {
+              requiredTalents: recipe.synthesizedFrom
+            });
+          }
+          const countMap = new Map<string, number>();
+          for (const entry of target.inventory ?? []) {
+            const eid = typeof entry === 'string' ? entry : String((entry as any)?.itemId ?? (entry as any)?.id ?? '');
+            const qty = typeof entry === 'string' ? 1 : Number((entry as any)?.quantity ?? 1);
+            if (eid) countMap.set(eid, (countMap.get(eid) ?? 0) + qty);
+          }
+          const invCounts = Array.from(countMap.entries()).map(([id, count]) => ({ id, count }));
+          const fuseRes = TalentFusionLiberator.fuse({
+            targetTalentId: recipe.id,
+            rawTalentIds: synthRes.consumedIds,
+            ownedTalentIds: ownedIds,
+            inventory: invCounts
+          });
+          if (!fuseRes.success) {
+            return err('INSUFFICIENT_CATALYST', `天賦融合需要 1 份仙子寶石 (${FUSION_CATALYST_ID})。`, {
+              requiredCatalyst: FUSION_CATALYST_ID
+            });
+          }
+          let rem = 1;
+          const nextInv: unknown[] = [];
+          for (const entry of target.inventory ?? []) {
+            const eid = typeof entry === 'string' ? entry : String((entry as any)?.itemId ?? (entry as any)?.id ?? '');
+            if (rem > 0 && eid === FUSION_CATALYST_ID) {
+              if (typeof entry === 'string') {
+                rem -= 1;
+                continue;
+              }
+              const q = Number((entry as any).quantity ?? 1);
+              if (q <= rem) {
+                rem -= q;
+                continue;
+              }
+              (entry as any).quantity = q - rem;
+              rem = 0;
+            }
+            nextInv.push(entry);
+          }
+          target.inventory = nextInv as any;
+          const flagsObj = ((target as any).flags ??= {}) as Record<string, any>;
+          flagsObj.unlockedTalents = fuseRes.updatedTalentIds;
+          const prevActive = getActiveTalentIds(target).filter((id) => !synthRes.consumedIds.includes(id));
+          const capacityMax = calculateTalentCapacity(target.attributes?.VIT ?? 0, target.attributes?.SPR ?? 0);
+          const prevActiveTalents = prevActive
+            .map((id) => TALENTS_BY_ID.get(id))
+            .filter((t): t is NonNullable<typeof t> => Boolean(t));
+          flagsObj.activeTalentIds = canActivateTalent(prevActiveTalents, recipe, capacityMax).allowed
+            ? [...prevActive, recipe.id]
+            : prevActive;
+          const updatedEffective = calculateEffectiveCharacterStats(target, TALENTS_BY_ID);
+          target.combatStats = updatedEffective.combatStats;
+          await store.saveCharacter(target);
+          return ok({
+            success: true,
+            action,
+            fusedTalentId: recipe.id,
+            consumedTalentIds: synthRes.consumedIds,
+            consumedCatalyst: FUSION_CATALYST_ID,
+            unlockedTalents: flagsObj.unlockedTalents,
+            activeTalentIds: flagsObj.activeTalentIds
           });
         }
         const gateRes = checkActionAffordance(action, GAME_ACT_ALLOWED_ACTIONS);

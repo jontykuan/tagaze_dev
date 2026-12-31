@@ -1,5 +1,7 @@
 import { ItemCount } from './talentLiberator';
 
+export const FUSION_CATALYST_ID = 'MT54001';
+
 export interface FusionInput {
   targetTalentId: string;
   rawTalentIds: string[];
@@ -17,15 +19,15 @@ export interface FusionResult {
 export class TalentFusionLiberator {
   public static fuse(input: FusionInput): FusionResult {
     const hasAllRaw = input.rawTalentIds.every(id => input.ownedTalentIds.includes(id));
-    const crystal = input.inventory.find(i => i.id === 'MT52001' && i.count >= 1);
-    if (!hasAllRaw || !crystal) {
+    const gem = input.inventory.find(i => i.id === FUSION_CATALYST_ID && i.count >= 1);
+    if (!hasAllRaw || !gem) {
       return { success: false, updatedTalentIds: input.ownedTalentIds, updatedInventory: input.inventory };
     }
 
     const nextTalents = input.ownedTalentIds.filter(id => !input.rawTalentIds.includes(id));
     nextTalents.push(input.targetTalentId);
 
-    const nextInv = input.inventory.map(i => i.id === 'MT52001' ? { ...i, count: i.count - 1 } : { ...i });
+    const nextInv = input.inventory.map(i => i.id === FUSION_CATALYST_ID ? { ...i, count: i.count - 1 } : { ...i });
     return { success: true, fusedTalentId: input.targetTalentId, updatedTalentIds: nextTalents, updatedInventory: nextInv };
   }
 }

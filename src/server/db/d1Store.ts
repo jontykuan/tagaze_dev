@@ -1458,6 +1458,7 @@ export class D1Store {
         SPR: row.spr
       },
       skills: (extra.skills as Record<string, number> | undefined) ?? {},
+      talentCounters: (extra.talentCounters as Record<string, number> | undefined) ?? {},
       createdAt: row.createdAt,
       // [STEP6 設計決定 8] 快照可見旗標（預設 true）與轉生旗標
       // （次數預設 0、門檻預設 false）。欄位值優先於 extraJson。

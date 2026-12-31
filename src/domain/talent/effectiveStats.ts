@@ -11,6 +11,15 @@ export function getUnlockedTalentIds(char: Partial<Character> | undefined): stri
   return Array.isArray(top) ? top.filter((id): id is string => typeof id === 'string') : [];
 }
 
+export function getActiveTalentIds(char: Partial<Character> | undefined): string[] {
+  if (!char) return [];
+  const fromFlags = (char.flags as Record<string, unknown> | undefined)?.activeTalentIds;
+  if (Array.isArray(fromFlags)) return fromFlags.filter((id): id is string => typeof id === 'string');
+  const top = (char as Record<string, unknown>).activeTalentIds;
+  if (Array.isArray(top)) return top.filter((id): id is string => typeof id === 'string');
+  return getUnlockedTalentIds(char);
+}
+
 export interface TalentPrerequisiteCheck {
   readonly requiredIds: string[];
   readonly requiredTier?: { tier: 1 | 2; minCount: number };
@@ -104,7 +113,15 @@ export function calculateEffectiveCharacterStats(
   talentBreakdown: TalentAttributeBreakdown;
   combatStats: DerivedStats;
 } {
-  const activeTalents = getUnlockedTalentIds(char)
+  const activeSet = new Set(getActiveTalentIds(char));
+  const ownedIds = getUnlockedTalentIds(char);
+  const effectiveIds = new Set<string>(activeSet);
+  for (const id of ownedIds) {
+    if (talentsById.get(id)?.isPassivePass) {
+      effectiveIds.add(id);
+    }
+  }
+  const activeTalents = Array.from(effectiveIds)
     .map((id) => talentsById.get(id))
     .filter((t): t is MasterTalent => Boolean(t));
   const talentBreakdown = calculateTalentAttributeBreakdown(char.attributes, activeTalents);

@@ -30,6 +30,7 @@ export interface StoredCharacter extends Character {
   currentStoryActId?: string;
   currentStoryNodeIndex?: number;
   completedActs?: string[];
+  talentCounters?: Record<string, number>;
   title?: string;
   // [STEP6 設計決定 8] 快照可見旗標（預設 true）與轉生旗標
   // （次數預設 0、門檻預設 false）；D1 Character 專欄，見 d1Store。
