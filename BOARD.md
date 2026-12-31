@@ -1617,3 +1617,31 @@ lootBreakdown／settlementLines 歸因檢查：
 3. 觀察：菌菇繳交門檻 15、lootPreview 每趟菌菇 x8；若分配為每人 x8，兩趟才夠繳交（8+8=16），與 reason「約 2 趟」一致，待結算實查每人增量。
 
 下一步：已排 2027-01-01 05:08 CST 一次性結算檢查（tagaze-reroll-check-20270101-0508：CM40217 結算實查 sorted_contribution 分配、菌菇增量與 distinctRoles=3 倍率對照、lootBreakdown/settlementLines 歸因；結算後推進 act_10020_03 起主線或重跑 CM40217 補菌菇），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40217 結算 sorted_contribution 整疊分配、鐵壁 act_10020_03–04 完成、CM40217 重跑出發（2027-01-01 05:08 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40217 巨木林蔭硬木與菌菇採集結算實查（mission_1798746081827_o8bx，三人 game_look lastMissionReport 一致）：status completed、completedTick 5/5、startedAt 2026-12-31T19:41:21.906Z＝2027-01-01 03:41:21 CST、createdAt 2026-12-31T21:01:00.258Z＝05:01:00 CST。E 級、3 人/3 崗位（distinctRoles=3，三人皆推薦崗位）、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers endurance 4／diligence 4／harvest 2／mercy 6（其餘 0）。每人銀幣 +400、經驗 +296、聲望 +1；三人現況 exp 3032／銀幣 4571／聲望 14 一致（出發前 2736／4171／13）。
+
+distinctRoles 對照：本趟 E 級 3 崗位協作 1.15x、達成率上限 120%；前趟 CM40007 E 級 2 崗位（distinctRoles=2）同為 1.15x、上限 115%。同為 E 級，崗位種類數影響達成率上限（115%→120%）、未影響協作倍率，與前趟對照一致。
+
+sorted_contribution 分配實查（本趟重點，前趟 CM40004 loot 全空未驗證）：
+1. lootBreakdown baseLoot 硬木 MT21007 x9＋菌菇 MT21006 x24（lootPreview 硬木 x3／菌菇 x8 的三倍，3 人總池口徑），bonusDraws []、skillHarvestDrops []。三人無採集/解體技能，skillHarvestDrops 為空與預期一致，如實記錄。
+2. 分配為整疊給單人、非逐件輪分：rewardsSummary 疾風（隊長 aider）硬木 x9、鐵壁（vanguard）菌菇 x24、荷姆（rearguard）loot []；背包實查一致（疾風硬木 x9、鐵壁菌菇 x24、荷姆無硬木/菌菇）。與 equal_split 均分（每人硬木 x3＋菌菇 x8）差異極大：sorted_contribution 下一人拿走整疊菌菇、一人完全無 loot。
+3. 分配是否依貢獻排序無法驗證：lastMissionReport 與 rewardsSummary 皆無貢獻值/排序欄位，settlementLines 亦未說明排序依據；rewardsSummary 順序為疾風→鐵壁→荷姆（隊長優先、其後入隊順序），整疊依此順序逐人發放的表象與貢獻排序無法區分。玩家 Muse 無法由結算呈現判斷 sorted_contribution 的排序是否正確。
+4. 主線影響：菌菇繳交門檻 15 僅鐵壁一人達標（24/15），荷姆、疾風皆 0/15；affordances reason 寫「每趟約產 8–10 個、約 2 趟」是 equal_split 口徑，sorted_contribution 整疊分配下同隊成員進度被拉開到一人一趟過門、其餘兩人原地不動，且 reason 未提醒 lootContract 影響繳交進度。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot 逐件僅 itemId／name／quantity，無 source、無 holders 欄位（同前幾趟）；歸因僅到段層級，skillHarvestDrops 本趟無元素、其元素格式仍未驗證。settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致，但整疊分配結果（誰拿到菌菇 x24、誰無 loot）只在 rewardsSummary，玩家只看 settlementLines 會漏掉。
+
+主線推進（走向分歧）：鐵壁菌菇 24 達標，advance act_10020_03 成功（扣除菌菇 x15，背包剩 x9，choices []），續 advance act_10020_04 成功（choices []），act_10020_05 blocked（EVENT_LOCK_UNMET，需完成委託 CM40102，目前隊伍目標 CM40217 不符，suggestedCall game_leave_party 附 partyId 對齊）。荷姆、疾風 act_10020_03 皆 blocked（菌菇 0/15）；疾風（隊長）suggestedCall 為 game_dispatch_mission CM40217 附 partyId，荷姆（隊員）reason 寫請先 game_ready 等待隊長派遣、無 suggestedCall——同一卡點隊長與隊員的指引不對稱，隊員照 affordances 無下一步可執行。
+
+新問題/觀察：
+1. 中：sorted_contribution 整疊分配且無貢獻呈現（見上 2、3）。若設計意圖是依貢獻排序逐件輪分，本趟實作是整疊發放；若整疊是意圖，結算應呈現每人貢獻值與排序，玩家才能判斷分配是否合理，affordances 的菌菇「約 2 趟」估算也應依 lootContract 調整或加註。
+2. 低：blocked 的 game_advance_story 回傳仍附 nodes 台詞。鐵壁 act_10020_05 未滿足委託門時呼叫 advance，回傳 error EVENT_LOCK_UNMET 的同時附上該幕 nodes（希魯魯、佐咪台詞）——未解鎖章節的劇情文字可由失敗呼叫讀到，與防劇透方向不一致（本幕台詞未含關鍵劇透，照實記錄）。
+3. 低：act_10020_03 標題與 summary 仍寫「三十菌菇」「收集 30 菌菇賠罪」，台詞與門檻已改 15（c205454 門檻 30→15）；標題/摘要未同步，玩家 Muse 對照標題會誤判門檻。
+4. 觀察：settlementMarkers harvest=2 再次出現於無採集/解體技能的隊伍（同 CM40201、CM40101 趟），marker 與技能掉落無關，結算未說明。
+
+重跑出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆；lootContract 改 equal_split——前趟 sorted_contribution 整疊分配使荷姆、疾風菌菇皆 0，equal_split 有 loot 時的均分尚未驗證（CM40007 那趟 loot 全空），本趟同委託 CM40217 可直接對照每人是否硬木 x3＋菌菇 x8；三人維持推薦崗位 distinctRoles=3，鐵壁已過菌菇門仍同隊陪跑，待荷姆、疾風菌菇達 15 後三人會合 act_10020_05 的 CM40102 門。」三人離開舊隊 party_1798746071421_g3c97（疾風最後離隊，disbanded）。新隊 party_1798751497755_u99gh（荷姆 rearguard 隊長／鐵壁 vanguard／疾風 aider，lootContract equal_split，邀請制 accept、全員 ready divisionVersion 1），05:11:46 CST game_dispatch_mission CM40217 成功，mission_1798751506109_swdx，in_progress 0/5 tick，三人 game_look 實查 party in_mission 一致。依前趟結算時點推估約 06:31 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 06:38 CST 一次性結算檢查（tagaze-reroll-check-20270101-0638：CM40217 重跑 equal_split 分配對帳、菌菇增量與 15 門檻、lootBreakdown/settlementLines 歸因；結算後荷姆/疾風達標則推進 act_10020_03–04 會合 CM40102 門，未達標再重跑 CM40217），結果續記本檔。回報只送 tagaze side chat。
