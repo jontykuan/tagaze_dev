@@ -1517,3 +1517,25 @@ lootBreakdown／settlementLines 歸因檢查：
 2. 低：act_10000_04 完成時點不直觀。選技與出發委託都在 04 段內，但委託結算後 04 仍列 available、05 列前置未完成，玩家 Muse 若以為 04 已完成會找不到 05 的解鎖路徑（blockedBy 無 suggestedCall，僅 unlockAction=COMPLETE_PREREQUISITE_ACT 未指明是哪一幕）；建議 blockedBy 明示前置 actId 或附 suggestedCall。
 
 出發：18:53 CST 三人重組 party_1798714409442_o4ztt（鐵壁 vanguard 隊長／荷姆 guerrilla／疾風 rearguard，邀請制 accept、全員 ready divisionVersion 1），game_dispatch_mission CM40006 成功，mission_1798714424857_uwg6，in_progress 0/8 tick，三人 game_look 實查 party status in_mission 一致。依 tick 間隔推估約 20:45–20:53 CST 結算（未驗證）。下一步：已排 2026-12-31 21:00 CST 一次性檢查接續（tagaze-reroll-check-20261231-2100：CM40006 結算實查、推進 act_10010_01 起第一章主線至下一委託門或卡點、lootBreakdown/settlementLines 歸因複查）。
+
+### 刪角重練續跑：CM40006 結算、act_10010_01 完成、CM40004 出發（2026-12-31 21:00 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40006 失蹤商隊調查結算實查（mission_1798714424857_uwg6，三人 game_look lastMissionReport 一致）：21:00 CST 檢查當下 mission 仍 in_progress 7/8 tick（lastTickAt 20:45:56 CST），等至下一 tick 後於 21:01 實查已結算。status completed、completedTick 8/8、startedAt 2026-12-31T10:53:44.999Z＝18:53:44 CST、createdAt 2026-12-31T13:00:57.074Z＝21:00:57 CST。E 級、3 人/3 崗位、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers might 4／vigilance 2（harvest 0，其餘 0）。每人銀幣 +427、經驗 +324、聲望 +2；三人現況 exp 544／銀幣 1230／聲望 3 一致（出發前 220／803／1）。
+
+lootBreakdown／settlementLines 歸因檢查：
+1. lootBreakdown 存在，結構 baseLoot／bonusDraws／skillHarvestDrops 三段皆為空陣列 []；rewardsSummary 三人 loot 皆 []。本趟委託無任何掉落（含 baseLoot 為空），三人無採集/解體技能、skillHarvestDrops 為空與預期一致，如實記錄。
+2. 三段皆空，本趟無法驗證逐件 source／holders 欄位是否存在（無元素可查）；18:50 檢查 CM40201 時 baseLoot 逐件僅 itemId／name／quantity、無 source／holders，本趟未新增證據。
+3. settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落、無 loot，缺行與「無掉落不寫行」一致。
+4. 觀察：CM40006 為主線委託門委託，結算 loot 全空、僅銀幣/經驗/聲望；玩家若期待調查類委託有線索道具掉落，結算呈現上無任何物品，是否屬設計待 K/AGY 確認。
+
+主線推進：結算後三人 affordances 皆列 act_10010_01 為 available，advance 成功（choices []，無抉擇），nextActId=act_10010_02，nextActionHint 要求完成沙漠委託 CM40004 向泰納回報。act_10010_02 blocked（EVENT_LOCK_UNMET），reason 明示目前隊伍目標 CM40006 與所需 CM40004 不符、請先離隊再重新開隊，suggestedCall 為 game_leave_party 附 partyId——與 18:50 檢查 act_10010_01 的 game_list_parties 無狀態變化 suggestedCall 不同，本次 suggestedCall 可直接執行且 reason 與 suggestedCall 對齊。
+
+新委託門出發（分歧/邊緣測試，理由原話記錄）：「上一趟隊長鐵壁、荷姆 guerrilla、疾風 rearguard 且 lootContract 為預設 equal_split；本趟換疾風當隊長兼 vanguard（其 recommendedRole 為 aider）、鐵壁改 guerrilla、荷姆改 rearguard，並改用非預設 lootContract sorted_contribution，測崗位輪換與貢獻排序分配在 C 級委託的結算呈現。」三人依 suggestedCall 離開舊隊 party_1798714409442_o4ztt（疾風最後離隊，disbanded）。CM40004 提美亞拉沙漠：風蝕蠍群討伐（C 級、minMembers 2、requiredRoles vanguard 1＋guerrilla 1、totalTicks 8、基準銀幣 850／exp 650）。新隊 party_1798722145286_q7qfy（疾風 vanguard 隊長／鐵壁 guerrilla／荷姆 rearguard，lootContract sorted_contribution，邀請制 accept、全員 ready divisionVersion 1），21:02:46 CST game_dispatch_mission 成功，mission_1798722166533_g3r3，in_progress 0/8 tick，三人 game_look 實查 party in_mission 一致。依前兩趟結算時點推估（出發後第一個 tick 邊界不計、其後每 15 分鐘一 tick）約 23:15 CST 結算（未驗證）。
+
+新問題/觀察：
+1. 低：CM40004 人數口徑不一致。availableCommissions 列 minMembers 2，但 game_form_party 回傳 fitSummary size 要求「建議人數 4 名」、1 人時 coverage=partial 並註明「建議值，非硬性」；三人隊實際可出發。minMembers 與建議人數兩個數字並存，玩家 Muse 判斷組隊規模時需自行分辨哪個是硬門檻，建議呈現上標明兩者關係。
+2. 觀察：21:00 排程檢查時點 mission 為 7/8 tick、約 21:00:57 才結算，出發 18:53:44 至結算約 2 小時 7 分（8 tick）；檢查排程若壓在預估結算時刻整點，容易查到未結算狀態，後續檢查建議排在預估結算後 5–10 分鐘。
+
+下一步：排 2026-12-31 23:20 CST 一次性結算檢查（CM40004 結算實查：sorted_contribution 分配與 lootBreakdown 逐件 source/holders、settlementLines 分行；結算後推進 act_10010_02 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
