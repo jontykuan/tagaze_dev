@@ -1119,6 +1119,14 @@ export class D1Store {
     return this.getCompletedActs(characterId);
   }
 
+  /** GM 干預專用：清空角色全部已完成章節紀錄。 */
+  public async clearAllCompletedActs(characterId: string): Promise<void> {
+    await this.db
+      .prepare('DELETE FROM "CharacterActProgress" WHERE "characterId" = ?')
+      .bind(characterId)
+      .run();
+  }
+
   public async getLearnedSkills(characterId: string): Promise<string[]> {
     const res = await this.db
       .prepare('SELECT "skillId" FROM "CharacterSkill" WHERE "characterId" = ?')
@@ -1266,6 +1274,14 @@ export class D1Store {
     await this.db
       .prepare('UPDATE "MusePairing" SET "characterId" = ? WHERE "id" = ?')
       .bind(characterId, museId)
+      .run();
+  }
+
+  /** GM 刪角專用：解除 MusePairing 與被刪角色的綁定，讓原 Muse token 可直接重建新角。 */
+  public async clearMusePairingCharacter(characterId: string): Promise<void> {
+    await this.db
+      .prepare('UPDATE "MusePairing" SET "characterId" = NULL WHERE "characterId" = ?')
+      .bind(characterId)
       .run();
   }
 

@@ -174,5 +174,56 @@ describe('GM Admin Character Intervention Service & Worker Routes', () => {
     expect(body.success).toBe(true);
     expect(body.appliedFields).toContain('silverDelta');
     expect(body.appliedFields).toContain('fullHeal');
+
+    // 5. GM can removeChosenChoices and clearCompletedActs for branch re-testing
+    const rReset = await worker.fetch(
+      new Request(`https://tagaze.test/api/admin/gm/characters/${charId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${gmToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          setStoryChoices: { act_10030_02: 'stir_report_totoro' },
+          addCompletedActs: ['act_10030_02']
+        })
+      }),
+      gmEnv as any
+    );
+    expect(rReset.status).toBe(200);
+    const rUndo = await worker.fetch(
+      new Request(`https://tagaze.test/api/admin/gm/characters/${charId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${gmToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          removeChosenChoices: ['act_10030_02'],
+          removeCompletedActs: ['act_10030_02']
+        })
+      }),
+      gmEnv as any
+    );
+    expect(rUndo.status).toBe(200);
+    const undoBody = (await rUndo.json()) as any;
+    expect(undoBody.completedActs).not.toContain('act_10030_02');
+    expect(undoBody.character.flags?.chosen_choices?.act_10030_02).toBeUndefined();
+
+    // 6. Non-GM DELETE -> 403; GM DELETE -> 200 and removes character
+    const rDel403 = await worker.fetch(
+      new Request(`https://tagaze.test/api/admin/gm/characters/${charId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${normalToken}` }
+      }),
+      gmEnv as any
+    );
+    expect(rDel403.status).toBe(403);
+
+    const rDel200 = await worker.fetch(
+      new Request(`https://tagaze.test/api/admin/gm/characters/${charId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${gmToken}` }
+      }),
+      gmEnv as any
+    );
+    expect(rDel200.status).toBe(200);
+    const delBody = (await rDel200.json()) as any;
+    expect(delBody.deletedCharacterId).toBe(charId);
+    expect(await store.getCharacterById(charId)).toBeUndefined();
   });
 });

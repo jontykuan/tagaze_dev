@@ -39,7 +39,7 @@ Invoke-RestMethod "$base/api/admin/gm/characters/<CHAR_ID>" -Headers $hdr
 | 生命與恢復 | `hp`, `maxHp`, `mp`, `maxMp`, `sp`, `maxSp`, `stamina`, `maxStamina`, `fullHeal: true`（補滿並清負面狀態與疲勞） |
 | 七大屬性 | `stats: { str, agi, vit, int, dex, luk, spr }`（部分或全部） |
 | 位置與旗標 | `playerName`, `title`, `currentRegion`, `currentTownId`, `currentStoryActId`, `currentStoryNodeIndex`, `rebirthCount`, `rebirthQuestUnlocked`, `snapshotVisible`, `activeStatusEffects`, `fatigue`, `restUntil` |
-| 劇情與委託 | `addCompletedActs: []`, `removeCompletedActs: []`, `setStoryChoices: { key: val }`, `addCompletedMissionIds: []`, `removeCompletedMissionIds: []` |
+| 劇情與委託 | `addCompletedActs: []`, `removeCompletedActs: []`, `clearCompletedActs: true`, `setStoryChoices: { key: val }`, `removeChosenChoices: []`, `clearChosenChoices: true`, `addCompletedMissionIds: []`, `removeCompletedMissionIds: []` |
 | 背包與裝備 | `grantItems: [{ itemId, quantity, name? }]`, `removeItems: [{ itemId, quantity? }]`, `clearEquippedItems: true` |
 | 技能 | `addSkills: []`, `removeSkills: []` |
 | 脫困恢復 | `forceLeaveParty: true`（強制脫離卡住的隊伍／解散單人卡死隊伍） |
@@ -79,5 +79,25 @@ Invoke-RestMethod -Method Post "$base/api/admin/gm/characters/<CHAR_ID>/mail" `
     rewardSilver = 500
     rewardItemId = "CS11001"
     rewardItemQty = 3
+  } | ConvertTo-Json)
+```
+
+---
+
+## 5. 刪除角色並解除 Muse 綁定（`DELETE /api/admin/gm/characters/:id`）
+
+刪除角色、強制移出卡住的隊伍，並將對應 `MusePairing.characterId` 清為 `NULL`，讓原本的 Muse 金鑰立刻可以呼叫 `game_create_character` 重建新角（不需換金鑰或重新認領）：
+
+```powershell
+Invoke-RestMethod -Method Delete "$base/api/admin/gm/characters/<CHAR_ID>" -Headers $hdr
+```
+
+若只需重測特定分支（不刪角色），改用 `PATCH` 搭配 `removeCompletedActs` + `removeChosenChoices`：
+```powershell
+Invoke-RestMethod -Method Patch "$base/api/admin/gm/characters/<CHAR_ID>" `
+  -Headers $hdr -ContentType "application/json" `
+  -Body (@{
+    removeCompletedActs = @("act_10030_02", "act_10030_03a", "act_10030_03b")
+    removeChosenChoices = @("act_10030_02")
   } | ConvertTo-Json)
 ```

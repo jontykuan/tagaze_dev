@@ -59,7 +59,10 @@ export interface GmCharacterPatch {
   // Story, quests & commissions
   addCompletedActs?: string[];
   removeCompletedActs?: string[];
+  clearCompletedActs?: boolean;
   setStoryChoices?: Record<string, string>;
+  removeChosenChoices?: string[];
+  clearChosenChoices?: boolean;
   addCompletedMissionIds?: string[];
   removeCompletedMissionIds?: string[];
 
@@ -297,9 +300,29 @@ export async function patchCharacterForGm(
   }
 
   // 5. Story choices & completed commissions
+  if (patch.clearChosenChoices) {
+    char.storyChoices = {};
+    char.flags = { ...(char.flags ?? {}), chosen_choices: {} };
+    applied.push('clearChosenChoices');
+  }
+  if (Array.isArray(patch.removeChosenChoices) && patch.removeChosenChoices.length > 0) {
+    const nextStory = { ...(char.storyChoices && typeof char.storyChoices === 'object' ? char.storyChoices : {}) };
+    const nextFlagsChoices = {
+      ...((char.flags?.chosen_choices && typeof char.flags.chosen_choices === 'object') ? char.flags.chosen_choices : {})
+    };
+    for (const key of patch.removeChosenChoices) {
+      delete nextStory[key];
+      delete nextFlagsChoices[key];
+    }
+    char.storyChoices = nextStory;
+    char.flags = { ...(char.flags ?? {}), chosen_choices: nextFlagsChoices };
+    applied.push('removeChosenChoices');
+  }
   if (patch.setStoryChoices && typeof patch.setStoryChoices === 'object') {
     const prev = (char.storyChoices && typeof char.storyChoices === 'object') ? char.storyChoices : {};
+    const prevFlags = (char.flags?.chosen_choices && typeof char.flags.chosen_choices === 'object') ? char.flags.chosen_choices : {};
     char.storyChoices = { ...prev, ...patch.setStoryChoices };
+    char.flags = { ...(char.flags ?? {}), chosen_choices: { ...prevFlags, ...patch.setStoryChoices } };
     applied.push('setStoryChoices');
   }
   if (Array.isArray(patch.addCompletedMissionIds) || Array.isArray(patch.removeCompletedMissionIds)) {
@@ -365,6 +388,11 @@ export async function patchCharacterForGm(
 
   // 8. Completed acts (D1 table + character mirror)
   let completedActs = await store.getCompletedActs(char.id);
+  if (patch.clearCompletedActs) {
+    await store.clearAllCompletedActs(char.id);
+    completedActs = [];
+    applied.push('clearCompletedActs');
+  }
   if (Array.isArray(patch.addCompletedActs) && patch.addCompletedActs.length > 0) {
     for (const actId of patch.addCompletedActs) {
       if (actId) completedActs = await store.markActCompleted(char.id, actId);
@@ -452,4 +480,46 @@ export async function sendGmAidMail(
   };
   await store.sendMail(mail);
   return mail;
+}
+
+export async function deleteCharacterForGm(
+  store: D1Store,
+  characterId: string
+): Promise<{
+  deletedCharacterId: string;
+  playerName: string;
+  unboundMuseId: string | null;
+  partyAction: string | null;
+} | null> {
+  const existing = await store.getCharacterById(characterId);
+  if (!existing) return null;
+
+  let partyAction: string | null = null;
+  const activeParty = await store.findActivePartyForCharacter(characterId);
+  if (activeParty) {
+    const remaining = activeParty.members.filter((m) => m.characterId !== characterId);
+    if (remaining.length === 0) {
+      activeParty.members = [];
+      activeParty.status = 'disbanded';
+      partyAction = `disbanded:${activeParty.id}`;
+    } else {
+      activeParty.members = remaining;
+      if (activeParty.leaderId === characterId) {
+        activeParty.leaderId = remaining[0].characterId;
+      }
+      partyAction = `removed_from:${activeParty.id}`;
+    }
+    await store.saveParty(activeParty);
+  }
+
+  const pairing = await store.getMusePairingByMuseId(existing.userId);
+  await store.clearMusePairingCharacter(characterId);
+  await store.deleteCharacter(characterId);
+
+  return {
+    deletedCharacterId: characterId,
+    playerName: existing.playerName ?? existing.name ?? characterId,
+    unboundMuseId: pairing?.id ?? null,
+    partyAction
+  };
 }

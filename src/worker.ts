@@ -29,6 +29,7 @@ import {
   listCharactersForGm,
   inspectCharacterForGm,
   patchCharacterForGm,
+  deleteCharacterForGm,
   sendGmAidMail,
   type GmCharacterPatch,
   type GmAidMailInput
@@ -2180,6 +2181,17 @@ async function routeGmAdmin(
       logAudit('GM_ADMIN', verified.userId, 'PATCH_CHARACTER', {
         targetCharacterId: charId,
         appliedFields: result.appliedFields.join(','),
+        partyAction: result.partyAction ?? 'none'
+      });
+      return jsonResponse({ success: true, ...result }, 200, extraHeaders);
+    }
+    // DELETE /api/admin/gm/characters/:id
+    if (method === 'DELETE') {
+      const result = await deleteCharacterForGm(store, charId);
+      if (!result) return jsonResponse({ error: 'NOT_FOUND', message: '角色不存在。' }, 404, extraHeaders);
+      logAudit('GM_ADMIN', verified.userId, 'DELETE_CHARACTER', {
+        deletedCharacterId: result.deletedCharacterId,
+        unboundMuseId: result.unboundMuseId ?? 'none',
         partyAction: result.partyAction ?? 'none'
       });
       return jsonResponse({ success: true, ...result }, 200, extraHeaders);
