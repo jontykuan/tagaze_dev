@@ -171,7 +171,8 @@ export function buildStoryGuardContext(
     activePartyCommissionId,
     activePartyDestination,
     visitedTabs: t.visitedTabs ?? {},
-    flags: t.flags ?? {}
+    flags: t.flags ?? {},
+    chosenChoices: t.chosenChoices ?? t.flags?.chosenChoices ?? {}
   };
 }
 

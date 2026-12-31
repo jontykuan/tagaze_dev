@@ -38,6 +38,7 @@ export interface StoryGuardContext {
     activePartyDestination?: string;
     visitedTabs?: Record<string, boolean>;
     flags?: Record<string, unknown>;
+    chosenChoices?: Record<string, string>;
 }
 
 export type StoryAdvanceValidation =
@@ -210,6 +211,30 @@ export function validateStoryAdvance(
 ): StoryAdvanceValidation {
     const order = validateStoryOrderAndChoice(act, acts, completedActs, choiceIndex);
     if (!order.allowed) return order;
+    // [2026-12-31 #1] 嚴格依 act_10030_02 已選陣營鎖定 03a/03b，防止交信組誤推 03a 或喚醒組誤推 03b
+    const ch1BranchChoice = ctx.chosenChoices?.['act_10030_02'];
+    if (act.id === 'act_10030_03a' && ch1BranchChoice === 'stir_report_totoro') {
+        return {
+            allowed: false,
+            blockedBy: {
+                code: 'BRANCH_MUTUALLY_EXCLUSIVE',
+                reason: '你於 act_10030_02 已選擇向公會長多多羅通報，不可推進 act_10030_03a，請改推進 act_10030_03b。',
+                unlockAction: 'game_advance_story',
+                suggestedCall: { tool: 'game_advance_story', args: { actId: 'act_10030_03b' } }
+            }
+        };
+    }
+    if (act.id === 'act_10030_03b' && ch1BranchChoice === 'stir_answer_call') {
+        return {
+            allowed: false,
+            blockedBy: {
+                code: 'BRANCH_MUTUALLY_EXCLUSIVE',
+                reason: '你於 act_10030_02 已選擇回應斯提爾密信，不可推進 act_10030_03b，請改推進 act_10030_03a。',
+                unlockAction: 'game_advance_story',
+                suggestedCall: { tool: 'game_advance_story', args: { actId: 'act_10030_03a' } }
+            }
+        };
+    }
     for (const node of act.nodes) {
         const lock = node.eventLock;
         if (!lock) continue;
@@ -286,7 +311,9 @@ export function validateStoryAdvance(
                 if (itemId === 'MT21006') {
                     const res = suggestCommissionAction('CM40217', ctx);
                     suggestedCall = res.call;
-                    extraHint += `（可承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇）${res.hint}`;
+                    const remain = Math.max(0, reqQty - curQty);
+                    const estRuns = Math.max(1, Math.ceil(remain / 8));
+                    extraHint += `（可承接委託 CM40217「巨木林蔭硬木與菌菇採集」取得菌菇，每趟約 8–10 個、尚需約 ${estRuns} 趟）${res.hint}`;
                 } else if (itemId === 'MT21004') {
                     const res = suggestCommissionAction('CM40207', ctx);
                     suggestedCall = res.call;

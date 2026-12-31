@@ -162,7 +162,48 @@ describe('validateStoryAdvance', () => {
         if (!res20.allowed) {
             expect(res20.blockedBy.reason).toContain('扣除');
             expect(res20.blockedBy.reason).toContain('菌菇');
-            expect(res20.blockedBy.deductsItems).toEqual([{ itemId: 'MT21006', name: '菌菇', quantity: 30 }]);
+            expect(res20.blockedBy.deductsItems).toEqual([{ itemId: 'MT21006', name: '菌菇', quantity: 15 }]);
+            expect(res20.blockedBy.reason).toContain('尚需約 2 趟');
+        }
+    });
+
+    it('strictly enforces act_10030_02 branch choice on act_10030_03a and act_10030_03b', () => {
+        const act03a = SEEDED_QUEST_ACTS.find((a) => a.id === 'act_10030_03a')!;
+        const act03b = SEEDED_QUEST_ACTS.find((a) => a.id === 'act_10030_03b')!;
+        const baseCtx = {
+            currentFacilityId: 'FC00101',
+            visitedNpcs: { NP50040: true },
+            equippedItemIds: [],
+            equippedSkills: [],
+            completedMissionsCount: 0,
+        };
+
+        const blocked03a = validateStoryAdvance(act03a, SEEDED_QUEST_ACTS, ['act_10030_02'], undefined, {
+            ...baseCtx,
+            chosenChoices: { act_10030_02: 'stir_report_totoro' },
+        });
+        expect(blocked03a.allowed).toBe(false);
+        if (!blocked03a.allowed) {
+            expect(blocked03a.blockedBy.code).toBe('BRANCH_MUTUALLY_EXCLUSIVE');
+            expect(blocked03a.blockedBy.suggestedCall).toEqual({ tool: 'game_advance_story', args: { actId: 'act_10030_03b' } });
+        }
+
+        const allowed03b = validateStoryAdvance(act03b, SEEDED_QUEST_ACTS, ['act_10030_02'], undefined, {
+            ...baseCtx,
+            chosenChoices: { act_10030_02: 'stir_report_totoro' },
+        });
+        if (!allowed03b.allowed) {
+            expect(allowed03b.blockedBy.code).not.toBe('BRANCH_MUTUALLY_EXCLUSIVE');
+        }
+
+        const blocked03b = validateStoryAdvance(act03b, SEEDED_QUEST_ACTS, ['act_10030_02'], undefined, {
+            ...baseCtx,
+            chosenChoices: { act_10030_02: 'stir_answer_call' },
+        });
+        expect(blocked03b.allowed).toBe(false);
+        if (!blocked03b.allowed) {
+            expect(blocked03b.blockedBy.code).toBe('BRANCH_MUTUALLY_EXCLUSIVE');
+            expect(blocked03b.blockedBy.suggestedCall).toEqual({ tool: 'game_advance_story', args: { actId: 'act_10030_03a' } });
         }
     });
 

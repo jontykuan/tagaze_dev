@@ -516,6 +516,13 @@ export class GameRoom {
 
     let pendingLeaderLoot: { itemId: string; quantity: number }[] = [];
     let settlementMetrics: CommissionSettlementResult | undefined;
+    let lootBreakdown:
+      | {
+          baseLoot: Array<{ itemId: string; name: string; quantity: number }>;
+          bonusDraws: Array<{ itemId: string; name: string; quantity: number }>;
+          skillHarvestDrops: Array<{ itemId: string; name: string; quantity: number }>;
+        }
+      | undefined;
     const rewardsSummary: Array<{
       characterId: string;
       name: string;
@@ -553,19 +560,41 @@ export class GameRoom {
         itemId: l.itemId,
         quantity: l.minQty * partySize
       }));
+      const baseLootRecord = lootItems.map((li) => ({
+        itemId: li.itemId,
+        name: SEEDED_ITEMS.find((it) => it.id === li.itemId)?.name ?? li.itemId,
+        quantity: li.quantity
+      }));
+      const bonusDrawMap = new Map<string, number>();
       if (settlementMetrics.bonusLootDraws > 0 && baseLootTable.length > 0) {
         for (let b = 0; b < settlementMetrics.bonusLootDraws; b++) {
           const entry = baseLootTable[b % baseLootTable.length];
+          bonusDrawMap.set(entry.itemId, (bonusDrawMap.get(entry.itemId) ?? 0) + 1);
           const existing = lootItems.find((li) => li.itemId === entry.itemId);
           if (existing) existing.quantity += 1;
           else lootItems.push({ itemId: entry.itemId, quantity: 1 });
         }
       }
+      const skillHarvestDropsRecord: Array<{ itemId: string; name: string; quantity: number }> = [];
       for (const [itemId, quantity] of accumulatedHarvestDrops) {
+        skillHarvestDropsRecord.push({
+          itemId,
+          name: SEEDED_ITEMS.find((it) => it.id === itemId)?.name ?? itemId,
+          quantity
+        });
         const existing = lootItems.find((li) => li.itemId === itemId);
         if (existing) existing.quantity += quantity;
         else lootItems.push({ itemId, quantity });
       }
+      lootBreakdown = {
+        baseLoot: baseLootRecord,
+        bonusDraws: Array.from(bonusDrawMap.entries()).map(([itemId, quantity]) => ({
+          itemId,
+          name: SEEDED_ITEMS.find((it) => it.id === itemId)?.name ?? itemId,
+          quantity
+        })),
+        skillHarvestDrops: skillHarvestDropsRecord
+      };
       const lootRes = distributeCommissionLoot(
         lootContract,
         playerChars.map((c) => c.id),
@@ -575,6 +604,10 @@ export class GameRoom {
       const silverShare = settlementMetrics.perMemberSilver;
       const baseExpShare = settlementMetrics.perMemberExp;
       session.logs.push(`[結算評級] ${settlementMetrics.summaryNote}`);
+      if (skillHarvestDropsRecord.length > 0) {
+        const dropText = skillHarvestDropsRecord.map((d) => `${d.name}(${d.itemId}) x${d.quantity}`).join('、');
+        session.logs.push(`[結算][技能掉落] 解體／採集技能額外產出（匯入隊伍戰利品池分配）：${dropText}。`);
+      }
       const recLevel = commission.minLevel ?? 1;
       for (const ch of playerChars) {
         const overLevel = Math.max(0, (ch.level ?? 1) - (recLevel + 2));
@@ -661,7 +694,9 @@ export class GameRoom {
       if (pendingLeaderLoot.length > 0) Object.assign(report, { pendingLeaderLoot });
       if (rewardsSummary.length > 0) Object.assign(report, { rewardsSummary });
       if (settlementMetrics) Object.assign(report, { settlementMetrics });
+      if (lootBreakdown) Object.assign(report, { lootBreakdown });
       Object.assign(report, {
+        startedAt: row.createdAt,
         leaderId: party.leaderId,
         participantIds: [...characters.values()]
           .filter((ch) => !(ch as { isNpc?: boolean }).isNpc)

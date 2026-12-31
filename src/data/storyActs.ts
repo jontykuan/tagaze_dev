@@ -660,12 +660,12 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
       {
         nodeOrder: 2,
         speaker: '樂美',
-        text: '哼！在訓練場吵吵鬧鬧成何體統！替這傢伙去森林收集 30 個 [菌菇] 賠給多多羅，不然全體士兵的訓練都要被吵翻了！',
+        text: '哼！在訓練場吵吵鬧鬧成何體統！替這傢伙去森林收集 15 個 [菌菇] 賠給多多羅，不然全體士兵的訓練都要被吵翻了！',
         eventLock: {
           id: 'lock_forest03_gather_mushrooms',
-          condition: { type: 'HAVE_ITEM_QTY', itemId: 'MT21006', minQty: 30 },
+          condition: { type: 'HAVE_ITEM_QTY', itemId: 'MT21006', minQty: 15 },
           target: { tabLink: 'menu' },
-          promptText: '收集 30 個菌菇向 樂美 繳交。'
+          promptText: '收集 15 個菌菇向 樂美 繳交（可承接森林委託 CM40217，每趟約產 8–10 個，約 2 趟）。'
         }
       }
     ]
@@ -1268,7 +1268,7 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
 
   // =============================================================
   // CHAPTER 3: THIRD-PARTY MANIPULATION (第三章：第三方操弄 幕 5-1 至 5-3)
-  // 嚴守 docs/story-act-table-2026-12-28.md（裁定 11C：隊長僅稱「隊長」）
+  // 嚴守 docs/story-act-table-2026-12-28.md（2026-12-31 K 裁定：隊長定名為「法雷 / Farley」）
   // =============================================================
   {
     id: 'act_50000_01',
@@ -1315,19 +1315,19 @@ export const SEEDED_QUEST_ACTS: MasterQuestAct[] = [
   {
     id: 'act_50000_03',
     title: '第三章 幕 5-3：穆姆的酒',
-    summary: '合作高潮前置：穆姆是唯一未飲藥而記憶完整之人，飲酒只是不喝藥的藉口；佛卡與克門答聯手說服第三方，回收舊攻略組與隊長之死遠因。',
+    summary: '合作高潮前置：穆姆是唯一未飲藥而記憶完整之人，飲酒只是不喝藥的藉口；佛卡與克門答聯手說服第三方，回收舊攻略組與隊長法雷（Farley）之死遠因。',
     nodes: [
       {
         nodeOrder: 1,
         speaker: '劇情旁白',
-        text: '聖所內，穆姆放下酒壺平靜開口——她多年來頻頻飲酒，只為找藉口推掉配發藥劑，因此成了唯一記憶完整、未受認知干擾的見證者。早已和好的佛卡與克門答並肩站在一起，道出舊攻略組當年開道斷後、克門答不滿無名而隊長只在乎全人類存亡的遠因，以及隊長最終陷入瘋狂與封印記憶有關。'
+        text: '聖所內，穆姆放下酒壺平靜開口——她多年來頻頻飲酒，只為找藉口推掉配發藥劑，因此成了唯一記憶完整、未受認知干擾的見證者。早已和好的佛卡與克門答並肩站在一起，道出舊攻略組當年開道斷後、克門答不滿無名而隊長法雷（Farley）只在乎全人類存亡的遠因，以及法雷最終陷入瘋狂與封印記憶有關。'
       },
       {
         nodeOrder: 2,
         speaker: '劇情旁白',
         text: '為促成雙線在決戰前夕聯手，你與佛卡、克門答需要說服關鍵第三方站出來作證。你決定以哪個切入點開口？',
         choices: [
-          { label: '以隊長之死與封印記憶的真相切入', actionValue: 'ch5_m3_angle_captain' },
+          { label: '以隊長法雷（Farley）之死與封印記憶的真相切入', actionValue: 'ch5_m3_angle_captain' },
           { label: '以舊攻略組開道斷後的無名犧牲切入', actionValue: 'ch5_m3_angle_unsung' },
           { label: '以支援藥水與認知干擾的鐵證切入', actionValue: 'ch5_m3_angle_potion' }
         ]
