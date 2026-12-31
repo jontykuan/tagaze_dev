@@ -106,20 +106,30 @@ describe('Ticket 30: MCP Affordances Pagination, Story Choice Context & Suggeste
 
     const sk1 = SEEDED_SKILLS.find((s) => s.id === 'SK10101')!;
     const sk2 = SEEDED_SKILLS.find((s) => s.id === 'SK10401')!;
-    expect(parsed.choices[0].skillInfo).toEqual({
+    expect(parsed.choices[0].skillInfo).toEqual(expect.objectContaining({
       id: sk1.id,
       name: sk1.name,
       description: sk1.description,
       mpCost: sk1.mpCost ?? sk1.costs?.mpCost,
-      category: sk1.category
-    });
-    expect(parsed.choices[1].skillInfo).toEqual({
+      category: sk1.category,
+      usageSpec: expect.objectContaining({
+        allowedPositions: expect.any(Array),
+        allowedActions: expect.any(Array),
+        effectSummary: expect.any(String)
+      })
+    }));
+    expect(parsed.choices[1].skillInfo).toEqual(expect.objectContaining({
       id: sk2.id,
       name: sk2.name,
       description: sk2.description,
       mpCost: sk2.mpCost ?? sk2.costs?.mpCost,
-      category: sk2.category
-    });
+      category: sk2.category,
+      usageSpec: expect.objectContaining({
+        allowedPositions: expect.any(Array),
+        allowedActions: expect.any(Array),
+        effectSummary: expect.any(String)
+      })
+    }));
     expect(parsed.choices[0].skillInfo.description.length).toBeGreaterThan(0);
   });
 

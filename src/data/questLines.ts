@@ -254,7 +254,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     title: '常設支線：藍舌的殘影：斥侯的信條',
     category: 'SIDE',
     summary: '廢棄暗渠發現斥侯藍舌留下的暗號與毒霧機關，深入搜查死士密函，經歷對稱陣營調查並表態立場，提供人形特攻身法或刺客眼罩圖紙雙軌獎勵。',
-    actIds: ['act_10116_01', 'act_10116_02', 'act_10116_03'],
+    actIds: ['act_10116_01', 'act_10116_02', 'act_10116_03', 'act_10116_04'],
     unlockConditionText: '完成森林線（act_10020_07），拜訪公會酒館老斥侯',
     completionRewardText: '技法線：[背刺] / [危機直覺]；器物線：[刺客眼罩圖紙]'
   },
@@ -263,7 +263,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     title: '常設支線：灰燼中的魔導齒輪：斯提爾流亡工匠',
     category: 'SIDE',
     summary: '暗渠深處斯提爾流亡工匠建造的魔導水閘咬死失控，協同搶修擊碎齒輪傀儡，面臨核心火種處置立場表態，提供拆機重技或齒輪戒指圖紙雙軌獎勵。',
-    actIds: ['act_10117_01', 'act_10117_02', 'act_10117_03'],
+    actIds: ['act_10117_01', 'act_10117_02', 'act_10117_03', 'act_10117_04'],
     unlockConditionText: '完成森林線（act_10020_07），拜訪鍛造鋪工頭',
     completionRewardText: '技法線：[破壞性工程]；器物線：[斯提爾齒輪戒圖紙]'
   },
@@ -272,7 +272,7 @@ export const SEEDED_QUEST_LINES: MasterQuestLine[] = [
     title: '常設支線：魔女的餘燼：寧根海姆的禁書殘頁',
     category: 'SIDE',
     summary: '賢者海寧根手稿殘頁因沾染汙染引發魔物狂暴，各方受託調查封存回收手稿，提供逆轉暗能法術或灰燼長袍圖紙雙軌獎勵。',
-    actIds: ['act_10118_01', 'act_10118_02', 'act_10118_03'],
+    actIds: ['act_10118_01', 'act_10118_02', 'act_10118_03', 'act_10118_04'],
     unlockConditionText: '完成森林線（act_10020_07），拜訪訓練場凱德拉',
     completionRewardText: '技法線：[懲戒之光] / [魔力節流]；器物線：[怯魔法袍圖紙]'
   }

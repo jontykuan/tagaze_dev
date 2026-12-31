@@ -141,9 +141,10 @@ export async function dispatchParty(
     }
   }
   const memberSnapshots: Record<string, MemberDepartureSnapshot> = {};
-  for (const member of party.members) {
-    const ch = await store.getCharacterById(member.characterId);
-    if (!ch) continue;
+  if (typeof store.getCharacterById === 'function') {
+    for (const member of party.members) {
+      const ch = await store.getCharacterById(member.characterId);
+      if (!ch) continue;
     const rawAttrs = (ch.attributes ?? {}) as Record<string, number>;
     const attributes: Attributes = {
       STR: rawAttrs.STR ?? rawAttrs.str ?? 10,
@@ -181,6 +182,7 @@ export async function dispatchParty(
       activeTalentIds,
       ...((ch as { isNpc?: boolean }).isNpc ? { isNpc: true } : {})
     };
+    }
   }
 
   const maxTicks = commission?.phases?.reduce((s, p) => s + p.ticksCount, 0) || 8;

@@ -247,22 +247,22 @@ describe('Ticket 33: Owner Spectator Live Feed & Private Muse Monologue API', ()
     ch!.silver = 1640;
     await store.saveCharacter(ch!);
 
-    // Owner tries to overwrite with stale silver=1500 -> 403
+    // Legacy POST /api/auth/save-character is locked down to 410 GONE (wiring-06)
     const ownerSave = await apiPost(
       env,
       '/api/auth/save-character',
       { character: { ...ch, silver: 1500 } },
       ownerAToken
     );
-    expect(ownerSave.status).toBe(403);
+    expect(ownerSave.status).toBe(410);
 
-    // Unauthenticated client tries to overwrite Muse character -> 403
+    // Unauthenticated client also receives 410 GONE
     const anonSave = await apiPost(
       env,
       '/api/auth/save-character',
       { character: { ...ch, silver: 1500 } }
     );
-    expect(anonSave.status).toBe(403);
+    expect(anonSave.status).toBe(410);
 
     // Server value untouched
     const after = await store.getCharacterById(charId);

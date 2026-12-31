@@ -962,7 +962,7 @@ describe('D1Store', () => {
     const env = { DB: (store as unknown as { db: D1Database }).db } as unknown as Env;
     const nowIso = new Date().toISOString();
 
-    // 1. POST /api/parties with CM40205 (minMembers: 3) and maxMembers: 2 -> 400 INVALID_MAX_MEMBERS
+    // 1. Legacy POST /api/parties is locked down to 410 GONE (wiring-06; party creation moved to MCP game_form_party)
     const createRes = await worker.fetch(
       new Request('http://localhost/api/parties', {
         method: 'POST',
@@ -977,9 +977,9 @@ describe('D1Store', () => {
       }),
       env
     );
-    expect(createRes.status).toBe(400);
+    expect(createRes.status).toBe(410);
     const createBody = (await createRes.json()) as { error?: string };
-    expect(createBody.error).toBe('INVALID_MAX_MEMBERS');
+    expect(createBody.error).toBe('ENDPOINT_DEPRECATED');
 
     // 2. Active recruiting party for CM40205 with 2 members & maxMembers: 5 -> closeRecruitment rejected (400) & maxMembers unchanged
     await store.createParty(
@@ -1014,7 +1014,7 @@ describe('D1Store', () => {
       }),
       env
     );
-    expect(closeFailRes.status).toBe(400);
+    expect(closeFailRes.status).toBe(410);
     expect((await store.getPartyById('party_min_2'))?.rule.maxMembers).toBe(5);
     expect((await store.getPartySettings('party_min_2')).maxMembers).toBe(5);
 

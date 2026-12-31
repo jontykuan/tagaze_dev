@@ -20,16 +20,18 @@ describe('Side-Quest Groups 8 to 10 Expansion (Ticket 09)', () => {
     const ql = SEEDED_QUEST_LINES.find(q => q.id === 'QL20116');
     expect(ql).toBeDefined();
     expect(ql?.title).toContain('藍舌的殘影：斥侯的信條');
-    expect(ql?.actIds).toEqual(['act_10116_01', 'act_10116_02', 'act_10116_03']);
+    expect(ql?.actIds).toEqual(['act_10116_01', 'act_10116_02', 'act_10116_03', 'act_10116_04']);
 
     // Symmetric entry perspectives
     expect(evaluateSymmetricQuestEntry(true)).toBe('restoration_entry');
     expect(evaluateSymmetricQuestEntry(false)).toBe('kingdom_entry');
 
     const act3 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10116_03');
+    const act4 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10116_04');
     expect(act3).toBeDefined();
+    expect(act4).toBeDefined();
     const stanceNode = act3!.nodes[0];
-    const finalNode = act3!.nodes[act3!.nodes.length - 1];
+    const finalNode = act4!.nodes[act4!.nodes.length - 1];
 
     const restorationChoice = stanceNode.choices!.find(c => c.actionValue?.includes('stance_restoration'));
     const kingdomChoice = stanceNode.choices!.find(c => c.actionValue?.includes('stance_kingdom'));
@@ -46,12 +48,14 @@ describe('Side-Quest Groups 8 to 10 Expansion (Ticket 09)', () => {
     const ql = SEEDED_QUEST_LINES.find(q => q.id === 'QL20117');
     expect(ql).toBeDefined();
     expect(ql?.title).toContain('灰燼中的魔導齒輪：斯提爾流亡工匠');
-    expect(ql?.actIds).toEqual(['act_10117_01', 'act_10117_02', 'act_10117_03']);
+    expect(ql?.actIds).toEqual(['act_10117_01', 'act_10117_02', 'act_10117_03', 'act_10117_04']);
 
     const act3 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10117_03');
+    const act4 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10117_04');
     expect(act3).toBeDefined();
+    expect(act4).toBeDefined();
     const stanceNode = act3!.nodes[0];
-    const finalNode = act3!.nodes[act3!.nodes.length - 1];
+    const finalNode = act4!.nodes[act4!.nodes.length - 1];
 
     const restorationChoice = stanceNode.choices!.find(c => c.actionValue?.includes('stance_restoration'));
     const kingdomChoice = stanceNode.choices!.find(c => c.actionValue?.includes('stance_kingdom'));
@@ -68,12 +72,14 @@ describe('Side-Quest Groups 8 to 10 Expansion (Ticket 09)', () => {
     const ql = SEEDED_QUEST_LINES.find(q => q.id === 'QL20118');
     expect(ql).toBeDefined();
     expect(ql?.title).toContain('魔女的餘燼：寧根海姆的禁書殘頁');
-    expect(ql?.actIds).toEqual(['act_10118_01', 'act_10118_02', 'act_10118_03']);
+    expect(ql?.actIds).toEqual(['act_10118_01', 'act_10118_02', 'act_10118_03', 'act_10118_04']);
 
     const act3 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10118_03');
+    const act4 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10118_04');
     expect(act3).toBeDefined();
+    expect(act4).toBeDefined();
     const stanceNode = act3!.nodes[0];
-    const finalNode = act3!.nodes[act3!.nodes.length - 1];
+    const finalNode = act4!.nodes[act4!.nodes.length - 1];
 
     const restorationChoice = stanceNode.choices!.find(c => c.actionValue?.includes('stance_restoration'));
     const kingdomChoice = stanceNode.choices!.find(c => c.actionValue?.includes('stance_kingdom'));

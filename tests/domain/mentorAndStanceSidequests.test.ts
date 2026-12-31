@@ -9,31 +9,30 @@ describe('Ticket 07: Sidequests QL20116-QL20118 Stance Split & QL20108-QL20118 R
     terminalStore.character.skills = [];
   });
 
-  it('splits act_10116_03, act_10117_03, act_10118_03 into 2 nodes (node 0: stance, node 1: reward track)', () => {
-    const act16 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10116_03')!;
-    expect(act16.nodes.length).toBe(2);
-    expect(act16.nodes[0].choices?.some(c => c.actionValue === 'ql20116_stance_restoration')).toBe(true);
-    expect(act16.nodes[1].choices?.some(c => c.actionValue === 'ql20116_track_a_skill_shadow')).toBe(true);
+  it('splits act_10116..10118 stance (_03) and reward track (_04) into two sequential acts', () => {
+    const act16s = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10116_03')!;
+    const act16r = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10116_04')!;
+    expect(act16s.nodes[0].choices?.some(c => c.actionValue === 'ql20116_stance_restoration')).toBe(true);
+    expect(act16r.nodes[0].choices?.some(c => c.actionValue === 'ql20116_track_a_skill_shadow')).toBe(true);
 
-    const act17 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10117_03')!;
-    expect(act17.nodes.length).toBe(2);
-    expect(act17.nodes[0].choices?.some(c => c.actionValue === 'ql20117_stance_restoration')).toBe(true);
-    expect(act17.nodes[1].choices?.some(c => c.actionValue === 'ql20117_track_a_skill_smashmech')).toBe(true);
+    const act17s = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10117_03')!;
+    const act17r = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10117_04')!;
+    expect(act17s.nodes[0].choices?.some(c => c.actionValue === 'ql20117_stance_restoration')).toBe(true);
+    expect(act17r.nodes[0].choices?.some(c => c.actionValue === 'ql20117_track_a_skill_smashmech')).toBe(true);
 
-    const act18 = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10118_03')!;
-    expect(act18.nodes.length).toBe(2);
-    expect(act18.nodes[0].choices?.some(c => c.actionValue === 'ql20118_stance_restoration')).toBe(true);
-    expect(act18.nodes[1].choices?.some(c => c.actionValue === 'ql20118_track_a_skill_burst')).toBe(true);
+    const act18s = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10118_03')!;
+    const act18r = SEEDED_QUEST_ACTS.find(a => a.id === 'act_10118_04')!;
+    expect(act18s.nodes[0].choices?.some(c => c.actionValue === 'ql20118_stance_restoration')).toBe(true);
+    expect(act18r.nodes[0].choices?.some(c => c.actionValue === 'ql20118_track_a_skill_burst')).toBe(true);
   });
 
-  it('records stance flag and advances to node 1 when player selects stance in act_10116_03', () => {
+  it('records stance flag when player selects stance in act_10116_03', () => {
     terminalStore.currentStoryActId = 'act_10116_03';
     terminalStore.currentStoryNodeIndex = 0;
 
     terminalStore.handleStoryChoice('ql20116_stance_restoration');
 
     expect(terminalStore.character.flags.stance_ql20116).toBe('RESTORATION');
-    expect(terminalStore.currentStoryNodeIndex).toBe(1);
   });
 
   it('grants skill and deposits questline rewards when selecting skill track', () => {
