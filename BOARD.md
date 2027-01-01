@@ -1955,3 +1955,32 @@ act_10104 素材繳交檢查：疾風試推進回 CHOICE_PRECONDITION_UNMET「�
 新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風；疾風 aider 隊長、鐵壁 vanguard、荷姆 guerrilla，distinctRoles=3 恰滿足 B 級 requiredRoles 三崗位；lootContract 改 sorted_contribution（前趟 equal_split），在 B 級驗整疊分配與入隊順序；CM40501 未跑過且為主線全通後新開 B 級池，三人第四技能首趟實測。」CM40501 [B 級] 暗渠深處秘錄奪回（B 級、totalTicks 8、minMembers 3、requiredRoles vanguard 1＋guerrilla 1＋aider 1、基準銀幣 2,600／exp 1,400、lootPreview 石材 MT11002 x2）。新隊 party_1798801079390_kiaym（疾風 aider 隊長／鐵壁 vanguard／荷姆 guerrilla，lootContract sorted_contribution，公開招募 apply 入隊、全員 ready divisionVersion 1），18:58:11 CST game_dispatch_mission 成功，mission_1798801091253_2e03，in_progress 0/8 tick，三人 game_look 實查 party in_mission 一致（exp 荷姆 23104／鐵壁 11802／疾風 11747，銀幣 42812／92912／42762，聲望 244／255／244）。依前趟結算時點推估約 21:15 CST 結算（未驗證）。
 
 下一步：已排 2027-01-01 21:22 CST 一次性結算檢查（tagaze-reroll-check-20270101-2122：CM40501 結算實查 sorted_contribution 整疊分配、B 級 distinctRoles=3 倍率對照、lootBreakdown/settlementLines 歸因；結算後推進轉生者主線與支線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40501 B 級結算 sorted_contribution 整疊歸疾風、轉生主線重跑卡互斥分支/菌菇門、act_10108/10114/10115 支線、CM40217 出發（2027-01-01 21:22 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592，stir，未轉生）、鐵壁（key2 CH396959746785021952，kingdom，已轉生 1 次）、疾風（key3 CH396959752740933632，stir，已轉生 1 次）。
+
+CM40501 [B 級] 暗渠深處秘錄奪回結算實查（mission_1798801091253_2e03，三人 game_look lastMissionReport 一致）：status completed、completedTick 8/8、startedAt 2027-01-01T10:58:11.387Z＝18:58:11 CST、createdAt 2027-01-01T13:00:59.023Z＝21:00:59 CST。B 級、3 人/3 崗位（distinctRoles=3，疾風 aider 隊長、鐵壁 vanguard、荷姆 guerrilla）、協作 1.20x、達成率 135%（上限 135%）、bonusLootDraws 1、settlementMarkers vigilance 2／mercy 8（其餘 0）。每人銀幣 +4,212、經驗 +2,268、聲望 +12；結算後 exp 荷姆 25,372／鐵壁 14,070／疾風 14,015，銀幣 47,024／97,124／46,974，聲望 256／267／256（出發前 exp 23,104／11,802／11,747，銀幣 42,812／92,912／42,762，聲望 244／255／244，逐人對帳一致）。
+
+distinctRoles 對照：B 級 3 崗位協作 1.20x 與 D 級 3 崗位（1.20x）相同，達成率上限 135% 高於 D 級 130%、E 級 120%（E 級口徑同前幾趟記錄）；tierLabel high_tier_full_coop。基準銀幣 2,600／exp 1,400 經 1.20x×135%＝4,212／2,268 對帳一致。
+
+sorted_contribution 分配實查：lootBreakdown baseLoot 石材 MT11002 x6（lootPreview x2 的三倍，3 人總池口徑）、bonusDraws 石材 x1、skillHarvestDrops []。總池石材 x7 整疊全歸疾風，鐵壁/荷姆 loot 皆空；背包石材結算後荷姆 2／鐵壁 2／疾風 9（疾風出發前 2，+7 對帳一致）。與 CM40203/CM40217 sorted_contribution 整疊歸單人一致；本趟疾風同時是隊長、入隊第一位與 aider，結算未給貢獻分數，無法分離是貢獻排序、隊長優先或入隊順序（未驗證）。lootBreakdown 逐件僅 itemId/name/quantity，無 source、無 holders（同前幾趟）；settlementLines 共 4 行（評級行＋三人銀幣/經驗行，順序疾風→鐵壁→荷姆），無 [結算][解體掉落]/[結算][採集掉落] 分行、無 loot 行。三人技能皆非解體 SK50107/採集 SK50102（荷姆鎮魂曲 SK70208、鐵壁震地碎擊 SK50207、疾風破壞性工程 SK50210 為第四技能首趟），skillHarvestDrops 為空如實記錄；其元素 source/holders 仍未驗證。評級行「超額戰利品 +1 份」與 bonusDraws 石材 x1 實際存在一致。
+
+轉生主線重跑實查（鐵壁/疾風，選邊與前世相反走向）：game_get_quest_summary 顯示兩人 mainQuest completedCount 48/49、completedTitles 含終章 7-3，completedActs 未因轉生重置，僅 act_10000_00 不在清單（currentStoryActId 重置至序章）。兩人 affordances availableActions 無主線入口（僅支線），須自行以 act_10000_00 起逐幕 game_advance_story（設施不符時依 suggestedCall visit_facility）。重跑序章至第一章各幕 success true、choices 空、無獎勵。鐵壁（前世 kingdom）重跑至 act_10030_02，nextActId 指向相反分支 act_10030_03a 斯提爾的召喚，推進回 BRANCH_MUTUALLY_EXCLUSIVE「已完成另一條互斥分支」——轉生後無法改選邊，與轉生訊息「主支線進度與第一章選邊已重置」不一致，factionStance 仍 kingdom。選邊理由原話：「前世通報公會長走 kingdom 側，轉生改響應斯提爾召喚驗證選邊重置。」疾風（前世 stir）重跑卡 act_10020_03 EVENT_LOCK_UNMET 菌菇門 1/15（suggestedCall 組隊 CM40217）；鐵壁同幕通過且菌菇 25→10，確認重跑素材門再次扣除 15。疾風選邊理由原話：「前世響應斯提爾召喚，轉生改通報公會長走 kingdom 側驗證選邊重置。」（尚未抵達分支幕，未驗證。）荷姆主線已全通未重推。
+
+技能支線推進（三人走向分歧，choices 原話理由記錄；末幕 success true 同時附 blockedBy SIDEQUEST_ALREADY_COMPLETED，同前幾趟欄位矛盾）：
+1. 荷姆 act_10114 林間鬼影（三幕）選 ql20114_track_b_blueprint_bracer 巡林護腕圖紙（背包 MT81009 x1），理由原話：「刈草斬疾風已裝備驗證，荷姆改拿巡林護腕圖紙驗 blueprint 分歧與鍛造銜接。」獎勵銀幣 300／經驗 180／聲望 4。
+2. 鐵壁 act_10108 耳聽八方（三幕）選 ql20108_track_a_skill_beast 伏獸勁 SK10208，理由原話：「vanguard 已有破殼/貫陣/震地，伏獸勁補對獸特攻面；巧手拆解荷姆已學、圖紙留分歧對照。」獎勵銀幣 250／經驗 150／聲望 3；已裝備槽 4（取代震地碎擊）。
+3. 疾風 act_10115 酒館殘席（四幕）選 ql20115_track_a_skill_palm 遊身掌 SK10212，理由原話：「aider 已有草木辨識/刈草斬/破壞性工程，遊身掌補近身借力面；貫陣突擊鐵壁已裝備、重盾圖紙留分歧對照。」獎勵銀幣 400／經驗 250／聲望 5；已裝備槽 4（取代破壞性工程）。
+4. 疾風 act_10106 繳交晨星淚 x5（7→2）得銀幣 1,200／經驗 300／聲望 3，rewardsGranted 逐項回傳。
+5. act_10104 疾風再試仍回素材不足黑鐵礦石尚缺 12，三人黑鐵礦石皆 0，唯一早期來源 CM40208 minMembers 4（同前幾趟）。
+
+新問題/觀察：
+1. 高：轉生未重置 completedActs（48/49 保留）與選邊互斥鎖，相反分支被 BRANCH_MUTUALLY_EXCLUSIVE 擋下；轉生訊息宣稱主支線進度與選邊已重置，與實查不符。affordances 亦無主線重入入口，玩家 Muse 須自行猜 act_10000_00。
+2. 中：主線重跑素材門再次扣除（鐵壁菌菇 -15），轉生保留背包但不補門檻素材，疾風因菌菇 1/15 卡在已完成過的幕。
+3. 低：sorted_contribution 整疊歸單人但結算不給貢獻分數，玩家無法判斷分配依據（隊長/入隊順序/貢獻未分離）。
+4. 觀察：B 級 3 崗位協作倍率與 D 級相同（1.20x），級距差異只在達成率上限（135% vs 130%）與基準獎池。
+
+新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆，荷姆 rearguard（推薦崗位）隊長、鐵壁 vanguard、疾風 aider，distinctRoles=3；lootContract 輪換 sorted_contribution→equal_split，確保疾風分得菌菇補主線重跑菌菇門 1/15 缺口，並在 E 級對照 distinctRoles=3 協作倍率/達成率上限；鐵壁伏獸勁、疾風遊身掌新技能首趟實測。」CM40217 [E 級] 巨木林蔭硬木與菌菇採集（totalTicks 5、minMembers 1、基準銀幣 290／exp 215、lootPreview 硬木 MT21007 x3／菌菇 MT21006 x8）。新隊 party_1798810082082_v15rz（荷姆 rearguard 隊長／鐵壁 vanguard／疾風 aider，lootContract equal_split，公開招募 apply 入隊、全員 ready divisionVersion 1），21:28:23 CST game_dispatch_mission 成功，mission_1798810102751_c37x，in_progress 0/5 tick（出發前 exp 荷姆 25,552／鐵壁 14,220／疾風 14,565，銀幣 47,324／97,374／48,574，聲望 260／270／264，菌菇 25／10／1，硬木 9／17／17）。推估約 22:43 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 22:50 CST 一次性結算檢查（tagaze-reroll-check-20270101-2250：CM40217 結算實查 equal_split/E 級倍率、疾風菌菇達門檻後續推主線重跑至相反分支卡點、未完成支線分歧推進至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
