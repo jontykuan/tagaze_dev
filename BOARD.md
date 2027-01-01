@@ -1984,3 +1984,33 @@ sorted_contribution 分配實查：lootBreakdown baseLoot 石材 MT11002 x6（lo
 新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆，荷姆 rearguard（推薦崗位）隊長、鐵壁 vanguard、疾風 aider，distinctRoles=3；lootContract 輪換 sorted_contribution→equal_split，確保疾風分得菌菇補主線重跑菌菇門 1/15 缺口，並在 E 級對照 distinctRoles=3 協作倍率/達成率上限；鐵壁伏獸勁、疾風遊身掌新技能首趟實測。」CM40217 [E 級] 巨木林蔭硬木與菌菇採集（totalTicks 5、minMembers 1、基準銀幣 290／exp 215、lootPreview 硬木 MT21007 x3／菌菇 MT21006 x8）。新隊 party_1798810082082_v15rz（荷姆 rearguard 隊長／鐵壁 vanguard／疾風 aider，lootContract equal_split，公開招募 apply 入隊、全員 ready divisionVersion 1），21:28:23 CST game_dispatch_mission 成功，mission_1798810102751_c37x，in_progress 0/5 tick（出發前 exp 荷姆 25,552／鐵壁 14,220／疾風 14,565，銀幣 47,324／97,374／48,574，聲望 260／270／264，菌菇 25／10／1，硬木 9／17／17）。推估約 22:43 CST 結算（未驗證）。
 
 下一步：已排 2027-01-01 22:50 CST 一次性結算檢查（tagaze-reroll-check-20270101-2250：CM40217 結算實查 equal_split/E 級倍率、疾風菌菇達門檻後續推主線重跑至相反分支卡點、未完成支線分歧推進至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40217 結算 equal_split 餘數歸疾風、skillHarvestDrops 首次實查、疾風菌菇 9/15 未達門、act_10109/10111/10112 支線、CM40217 leader_assign 再出發（2027-01-01 22:50 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592，stir，未轉生）、鐵壁（key2 CH396959746785021952，kingdom，已轉生 1 次）、疾風（key3 CH396959752740933632，stir，已轉生 1 次）。
+
+CM40217 [E 級] 巨木林蔭硬木與菌菇採集結算實查（mission_1798810102751_c37x，三人 game_look lastMissionReport 一致）：status completed、completedTick 5/5、startedAt 2027-01-01T13:28:23.170Z＝21:28:23 CST、createdAt 2027-01-01T14:45:57.247Z＝22:45:57 CST。E 級、3 人/3 崗位（distinctRoles=3，荷姆 rearguard 隊長、鐵壁 vanguard、疾風 aider，皆推薦崗位）、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers diligence 8／harvest 2／mercy 5（其餘 0）、tierLabel low_tier_friendly。每人銀幣 +400、經驗 +296、聲望 +1；結算後 exp 荷姆 25,848／鐵壁 14,516／疾風 14,861，銀幣 47,724／97,774／48,974，聲望 261／271／265（出發前 exp 25,552／14,220／14,565，銀幣 47,324／97,374／48,574，聲望 260／270／264，逐人對帳一致）。基準銀幣 290／exp 215 經 1.15x×120%＝400.2／296.7，結算取 400／296（小數捨去口徑未說明）。
+
+distinctRoles 對照：E 級 3 崗位協作 1.15x／上限 120%，低於 D 級 3 崗位 1.20x／130% 與 B 級 3 崗位 1.20x／135%（CM40501）。級距差異同時出現在協作倍率與達成率上限（E 級兩者皆低一階）。
+
+equal_split 分配實查：lootBreakdown baseLoot 硬木 MT21007 x9＋菌菇 MT21006 x24（lootPreview 硬木 x3／菌菇 x8 的三倍，3 人總池口徑）、bonusDraws []、skillHarvestDrops 硬木 x3＋晨星淚 MT21004 x1。總池硬木 x12／菌菇 x24／晨星淚 x1 分配為每人硬木 x4＋菌菇 x8，晨星淚 x1 全歸疾風；背包逐人對帳一致（硬木荷姆 9→13／鐵壁 17→21／疾風 17→21，菌菇 25→33／10→18／1→9，晨星淚疾風 2→3）。equal_split 不能整除的餘數（晨星淚 1 份）歸疾風——疾風不是隊長（隊長荷姆），同時是技能掉落持有者與入隊最後一位，結算未說明餘數規則，無法分離是技能持有者優先、入隊順序尾位或其他口徑；與 CM40205 餘數歸隊長（同時入隊第一位）對照，兩趟餘數歸屬不一致，單一「歸隊長」規則不成立（未驗證主因）。
+
+lootBreakdown／settlementLines 歸因檢查（skillHarvestDrops 首次非空實查）：baseLoot／bonusDraws 逐件仍僅 itemId／name／quantity，無 source、無 holders；skillHarvestDrops 逐件含 itemId／name／quantity＋source="gather_resource"＋holders=[{characterId 疾風、name 疾風、skillId SK10210、skillName 刈草斬}]，元素格式完整。觸發技能不是工頭傳授的採集 SK50102，而是疾風支線技能刈草斬 SK10210（attack，allowedActions counter/work，描述含「割取林間資源」）；疾風同時裝備草木辨識 SK60002（category gather、passive），歸因只記刈草斬，草木辨識是否為必要條件未分離。鐵壁伏獸勁 SK10208、疾風遊身掌 SK10212 本趟首測未出現在 holders。settlementLines 共 5 行（評級行＋[結算][採集掉落] 分行＋三人銀幣/經驗行，順序荷姆→鐵壁→疾風），採集分行明示「疾風(刈草斬 SK10210) → 硬木(MT21007) x3、晨星淚(MT21004) x1（匯入隊伍戰利品池分配）」；無 [結算][解體掉落] 行、無 loot 行。settlementMarkers harvest 本趟 2，與實際採集掉落 2 件同數（前幾趟無技能掉落時 harvest 0–4 不等，口徑仍未說明）。
+
+主線重跑現況：疾風菌菇結算後 9/15，未達 act_10020_03 門檻 15，本趟未續推主線重跑（equal_split 每人菌菇 x8，疾風出發前 1 份，單趟不足以補滿）。疾風 affordances blockedActions 已列 act_10030_03b 通報公會長 BRANCH_MUTUALLY_EXCLUSIVE「已完成另一條互斥分支」，與鐵壁 act_10030_03a 被擋對照，轉生後相反分支互斥鎖在 affordances 層即可見（疾風選邊理由原話：「前世響應斯提爾召喚，轉生改通報公會長走 kingdom 側驗證選邊重置。」尚未抵達分支幕實際推進驗證）。鐵壁主線已卡相反分支未重推；荷姆主線已全通未重推。三人離開舊隊 party_1798810082082_v15rz（疾風最後離隊，disbanded）。
+
+技能支線推進（三人走向分歧，choices 原話理由記錄；末幕 success true 同時附 actCompleted false＋blockedBy SIDEQUEST_ALREADY_COMPLETED，同前幾趟欄位矛盾）：
+1. 荷姆 act_10109 十萬火急！前哨站繃帶荒（三幕）選 ql20109_track_a_skill_fieldprep 戰地整備 SK30206（support，mpCost 10，allowedPositions 全崗位，allowedActions support/work，描述含「迅速回收可貴資源」），理由原話：「rearguard 兼 aider 位，戰地整備 support/work 補回收資源面，驗證非採集類技能是否觸發 skillHarvestDrops；草木辨識疾風已裝備、急救腰包圖紙留分歧對照。」獎勵銀幣 250／經驗 150／聲望 3；已裝備槽 4（取代鎮魂曲）。
+2. 鐵壁 act_10111 微光不滅（三幕）選 ql20111_track_b_blueprint_bell 微光鈴鐺圖紙（背包 MT81007 x1），理由原話：「鎮魂曲荷姆已學裝備，鐵壁改拿微光鈴鐺圖紙驗 blueprint 分歧與鍛造銜接，vanguard 不缺迎擊技能面。」獎勵銀幣 250／經驗 150／聲望 3。
+3. 疾風 act_10112 鍛藝突破（四幕）選 ql20112_track_a_skill_dualwield 雙持心得 SK60001（attack，mpCost 0，allowedPositions 全崗位，allowedActions passive），理由原話：「震地碎擊鐵壁已學，疾風改選雙持心得 passive 補連擊面，保留草木辨識+刈草斬驗採集掉落重現。」獎勵銀幣 350／經驗 200／聲望 4；已裝備槽 4（取代遊身掌）。
+act_10104 三人仍卡黑鐵礦石 0（唯一早期來源 CM40208 minMembers 4，同前幾趟），本趟未再試推進。
+
+新問題/觀察：
+1. 中：equal_split 餘數歸屬兩趟不一致且結算不說明規則（CM40205 餘數歸隊長鐵壁、本趟歸非隊長疾風）；玩家只看 rewardsSummary 無法判斷餘數口徑。
+2. 觀察：skillHarvestDrops 歸因只記刈草斬 SK10210，疾風同時裝備的草木辨識 SK60002（category gather）未出現在 holders，兩技能的必要/充分關係未分離；採集掉落匯入總池再依 lootContract 分配，技能持有者不保證拿到自己採的物品（本趟晨星淚恰歸疾風，硬木 x3 併入總池均分）。
+3. 觀察：game_form_party 隊長崗位參數為 position（本趟 position=guerrilla 成功，隊長鐵壁取得非推薦崗位）；前趟記錄 role 參數被忽略，參數名差異確認。
+4. 觀察：E 級結算小數捨去（400.2→400、296.7→296）結算未說明捨入規則。
+
+新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換荷姆→鐵壁，鐵壁 guerrilla（非推薦，position 參數實測）、荷姆 aider、疾風 vanguard，三人崗位全輪換且 distinctRoles=3；lootContract 輪換 equal_split→leader_assign，結算後由隊長指派菌菇優先補疾風 9/15 缺口（至少 +6），並驗 skillHarvestDrops 是否進 pendingLeaderLoot；荷姆戰地整備、疾風雙持心得新技能首趟實測，疾風保留草木辨識+刈草斬驗採集掉落重現。」CM40217 [E 級] 巨木林蔭硬木與菌菇採集（totalTicks 5、minMembers 1、基準銀幣 290／exp 215、lootPreview 硬木 MT21007 x3／菌菇 MT21006 x8）。新隊 party_1798815140257_54csd（鐵壁 guerrilla 隊長／荷姆 aider／疾風 vanguard，lootContract leader_assign，公開招募 apply 入隊、全員 ready divisionVersion 1），22:52:34 CST game_dispatch_mission 成功，mission_1798815154210_gbz6，in_progress 0/5 tick，三人 game_look 實查 party in_mission 一致（出發前 exp 荷姆 25,998／鐵壁 14,666／疾風 15,061，銀幣 47,974／98,024／49,324，聲望 264／274／269，菌菇 33／18／9，硬木 13／21／21，晨星淚荷姆 1／疾風 3）。推估約 2027-01-02 00:00 CST 結算（未驗證）。
+
+下一步：已排 2027-01-02 00:07 CST 一次性結算檢查（tagaze-reroll-check-20270102-0007：CM40217 leader_assign 結算實查 pendingLeaderLoot/指派對帳與菌菇補疾風、skillHarvestDrops 重現與歸因、疾風菌菇達門檻後續推主線重跑至相反分支卡點、未完成支線分歧推進至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
