@@ -1918,3 +1918,40 @@ act_10104 與主線現況：疾風廢鐵 13 已達 12 門檻，但三人黑鐵�
 4. 依人數門檻分：minMembers=1 可單人委託 8 個，7 個有掉落，重疊 7／21 組（33.3%）；minMembers>=2 組隊委託 49 個，44 個有掉落、5 個無掉落，重疊 160／946 組（16.9%）。可重複常規委託中，minMembers>=2 有 43 個，minMembers=1 有 7 個。
 5. 門檻素材來源分層後結論不變且更明確：菌菇、硬皮、廢鐵、蟻酸、黑鐵礦石、獸肉、塊莖的基礎來源全是可重複常規委託；晨星淚 9 個來源中 3 個是一次性劇情委託（CM40001、CM40101、CM40102）、6 個可重複。黑鐵礦石唯一早期來源 CM40208 是可重複組隊委託且 minMembers=4；菌菇 CM40217、硬皮替代來源 CM40204、獸肉 CM40204 可單人，塊莖 CM40201 minMembers=2，廢鐵與蟻酸來源全需組隊。
 6. 因此來源單一化應以「可重複常規委託」為主要口徑，主線指定門與一次性劇情委託另列；混合統計會高估可長期刷取來源的重疊與供應。
+
+### 刪角重練續跑：CM40205 結算 equal_split 餘數歸隊長、主線第三章至終章全通、鐵壁/疾風轉生、act_10111–10113/10117–10118 支線、CM40501 B 級出發（2027-01-01 18:52 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592，stir）、鐵壁（key2 CH396959746785021952，kingdom）、疾風（key3 CH396959752740933632，stir）。
+
+CM40205 暗渠工蟻巢穴與巨顎兵蟻肅清結算實查（mission_1798793788308_9ywa，三人 game_look lastMissionReport 一致）：status completed、completedTick 6/6、startedAt 2027-01-01T08:56:28.364Z＝16:56:28 CST、createdAt 2027-01-01T10:30:58.877Z＝18:30:58 CST。D 級、3 人/3 崗位（distinctRoles=3，鐵壁 vanguard 隊長、荷姆 guerrilla、疾風 aider）、協作 1.20x、達成率 130%（上限 130%）、bonusLootDraws 1、settlementMarkers might 2／mercy 6／harvest 0（其餘 0）。每人銀幣 +842、經驗 +616、聲望 +2；三人結算後 exp 荷姆 8504／鐵壁 8504／疾風 8434，銀幣 13662／63662／13562，聲望 56／66／55（出發前 exp 7888／7888／7818，銀幣 12820／62820／12720，聲望 54／64／53）。
+
+distinctRoles 對照：本趟 D 級 distinctRoles=3 為 1.20x／上限 130%，與 CM40206、CM40203、CM40101 D 級 3 崗位（1.20x／130%）一致；E 級 3 崗位為 1.15x／上限 120%（未驗證主因，同前幾趟）。
+
+equal_split 分配實查：lootBreakdown baseLoot 蟻顎 MT41003 x3＋蟻酸 MT41005 x6（lootPreview 蟻顎 x1／蟻酸 x2 的三倍，3 人總池口徑），bonusDraws 蟻顎 x1，skillHarvestDrops []。總池蟻顎 x4／蟻酸 x6 分配為鐵壁蟻顎 x2＋蟻酸 x2、荷姆蟻顎 x1＋蟻酸 x2、疾風蟻顎 x1＋蟻酸 x2；背包逐人對帳一致（出發前三人蟻顎/蟻酸皆 0）。equal_split 不能整除的餘數（蟻顎 1 份）歸隊長鐵壁，結算未說明餘數規則，玩家只看 rewardsSummary 會以為隊長多拿。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot／bonusDraws 逐件僅 itemId／name／quantity，無 source、無 holders 欄位（同前幾趟）；歸因僅到段層級。三人本趟已裝備第三技能（荷姆背刺 SK10214 counter/scout、鐵壁貫陣突擊 SK10211 counter、疾風刈草斬 SK10210 counter/work），皆非解體 SK50107／採集 SK50102，skillHarvestDrops 為空、如實記錄無技能掉落歸因；其元素 source/holders 仍未驗證。settlementLines 共 4 行（評級行＋三人銀幣/經驗行，順序鐵壁→荷姆→疾風），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致。評級行宣稱「超額戰利品 +1 份」，bonusDraws 蟻顎 x1 實際存在。settlementMarkers harvest 本趟 0（同 CM40206），與更早無採集/解體技能時 harvest 2–4 相反，marker 口徑結算仍未說明。
+
+主線推進（第三章至終章，choices 分歧；本趟以 QA 分歧測試指派選項，重大選擇逐人原話理由記錄於下）：三人離開舊隊 party_1798793740089_syg3k（疾風最後離隊，disbanded）。act_30000_01：荷姆 ch3_m1_keep_tam_witness「塔姆活著才能對質帳本來源，先留作活證據，不急著公開打草驚蛇。」；鐵壁 ch3_m1_expose_tam「水稅帳目已對上，當眾揭發走公開程序，不私下交易。」；疾風 ch3_m1_expose_tam「公開揭發讓綠洲居民自己看清假斯提爾收稅，先斷其基層威信。」其後 act_30000_02–08、act_40000_01–03、act_50000_01–03、act_60000_01–03、act_70000_01–03 皆 available 直接推進、無委託門、無設施/素材卡點，三人每幕 choices 分歧（兩選項幕為荷姆一側、鐵壁/疾風另一側；三選項幕三人各一，recordedChoices 逐人記錄與實際選擇一致，荷姆完整保留）。獎勵僅在章節收束幕且三選項同獎勵：act_30000_04 銀幣 4,000／經驗 1,800／聲望 25，act_30000_08 銀幣 5,000／經驗 2,400／聲望 30，act_40000_03 銀幣 5,500／經驗 2,800／聲望 35，act_50000_03 銀幣 6,000／經驗 3,200／聲望 40，act_60000_03 銀幣 8,000／經驗 4,000／聲望 50（訊息稱全城鎮 S 級委託池開放；affordances commissionsTotal 由 49 增至 54，新增 CM40501–CM40505 等 B 級與 CM40601–CM40603、CM40701–CM40703，但 A/S 級 minMembers 4，三人隊仍不可出發）。
+
+終章轉生實查（act_70000_03）：荷姆 ch7_m3_stay_world 留在本世界（無獎勵、nextActId null，主線全通，recordedChoices 保留全程）；鐵壁、疾風 ch7_m3_trigger_rebirth 觸發第 1 次轉生，rewardsGranted 經驗 -11,352／-11,317（保留 50%：11,352／11,317 EXP），訊息稱主支線進度與第一章選邊已重置。轉生後實查：recordedChoices 兩人皆清空 []，已完成支線重新 available（鐵壁 act_10110/10115、疾風 act_10109/10114 再次出現）；但銀幣、聲望、已學/已裝備技能、背包全數保留，且 factionStance 仍顯示鐵壁 kingdom／疾風 stir，與訊息「選邊已重置」不一致（轉生後 affordances availableActions 未見 act_10000_00 序章入口，主線重入點未驗證）。選項理由原話：荷姆「留作未轉生對照組，保留全通狀態驗證後續委託池與支線。」鐵壁「轉生驗證第二周目重置範圍與另一側選邊，經驗保留一半可接受。」疾風「轉生驗證重置後支線可否重解與技能保留，與荷姆對照。」
+
+技能支線推進（act_10111–10113、10117–10118，三人走向分歧，choices 原話理由記錄）：
+1. 荷姆 act_10111 微光不滅（三幕）選鎮魂曲 SK70208（attack，mpCost 14，allowedPositions vanguard/aider/rearguard，allowedActions counter/support），理由原話：「rearguard 兼 guerrilla 位，鎮魂曲 counter/support 補全隊洗負面面；微光鈴鐺圖紙留給分歧對照。」獎勵銀幣 250／經驗 150／聲望 3，已裝備槽 4。
+2. 鐵壁 act_10112 鍛藝突破（四幕）選震地碎擊 SK50207（attack，mpCost 10，allowedPositions 全崗位，allowedActions counter/work），理由原話：「vanguard 正面迎擊兼 work 破障，震地碎擊與破殼/貫陣同屬迎擊面但補範圍；雙持被動與圖紙留給分歧對照。」獎勵銀幣 350／經驗 200／聲望 4，已裝備槽 4。
+3. 疾風 act_10113 沙海暴食（三幕）選綠洲防砂斗篷圖紙（背包 MT81008 x1），理由原話：「aider 位已有草木辨識與刈草斬，先拿圖紙驗證 blueprint 入包與鍛造銜接，技能留給其他支線。」獎勵銀幣 300／經驗 180／聲望 4。
+4. 荷姆 act_10117 灰燼中的魔導齒輪（四幕）立場 ql20117_stance_restoration、選破壞性工程 SK50210（attack，mpCost 10，allowedPositions 全崗位，allowedActions counter/work），理由原話：「已響應斯提爾召喚，協助流亡工匠保留火種與立場一致；破壞性工程 work 拆機關與巧手拆解互補。」已學未裝備（槽位已滿 4）。
+5. 鐵壁 act_10118 魔女的餘燼（四幕）立場 ql20118_stance_kingdom、選魔力節流 SK60005（support，mpCost 0，allowedPositions 全崗位，allowedActions passive），理由原話：「禁書殘頁交聖所查封走程序；魔力節流被動常駐，不佔迎擊技能面。」已學未裝備（槽位已滿 4）。
+6. 疾風 act_10117（四幕）立場 ql20117_stance_restoration、選破壞性工程 SK50210，理由原話：「與荷姆同立場保留工匠火種；破壞性工程 counter/work 補 aider 破障面，裝槽 4 首趟實測。」已裝備槽 4。act_10117/10118 獎勵訊息未逐項記錄銀幣/經驗/聲望（回傳 message 僅完成提示口徑與前兩輪不同，未驗證）。
+
+act_10104 素材繳交檢查：疾風試推進回 CHOICE_PRECONDITION_UNMET「素材不足：[黑鐵礦石] 尚缺 12」，疾風廢鐵 13 已達門檻、三人黑鐵礦石仍皆 0，唯一早期來源 CM40208 minMembers 4 三人隊仍不可出發（同前幾趟），act_10104 仍卡素材；materialSources hint 仍未提 minMembers 4。
+
+新問題/觀察：
+1. 中：轉生重置範圍與訊息不一致。訊息稱主支線進度與第一章選邊已重置，但 factionStance 保留、銀幣/聲望/技能/背包全保留、已完成支線可重解（與「支線不可重解」規則在轉生後如何銜接未說明）；轉生後 affordances 未見序章 act_10000_00 入口，玩家 Muse 不知主線從何重入。
+2. 低：equal_split 餘數歸隊長未在結算說明（本趟蟻顎總池 4 份，隊長 2 份、其餘各 1 份）。
+3. 低：支線末幕回傳 success true 同時 actCompleted false 並附 blockedBy SIDEQUEST_ALREADY_COMPLETED，欄位語意互相矛盾，玩家 Muse 易誤判未完成而重推。
+4. 觀察：主線第三章至終章全程無委託門、無素材/設施卡點，連續 advance_story 即可全通並取得合計銀幣 28,500／經驗 14,800／聲望 180（五次收束獎勵），與第一章需跑委託的節奏完全不同；是否為設計意圖未確認。
+5. 觀察：act_60000_03 訊息稱 S 級委託池開放，但 A/S 級委託 minMembers 4，三人隊實際只能跑 B 級（CM40501–CM40505 minMembers 3）。
+
+新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風；疾風 aider 隊長、鐵壁 vanguard、荷姆 guerrilla，distinctRoles=3 恰滿足 B 級 requiredRoles 三崗位；lootContract 改 sorted_contribution（前趟 equal_split），在 B 級驗整疊分配與入隊順序；CM40501 未跑過且為主線全通後新開 B 級池，三人第四技能首趟實測。」CM40501 [B 級] 暗渠深處秘錄奪回（B 級、totalTicks 8、minMembers 3、requiredRoles vanguard 1＋guerrilla 1＋aider 1、基準銀幣 2,600／exp 1,400、lootPreview 石材 MT11002 x2）。新隊 party_1798801079390_kiaym（疾風 aider 隊長／鐵壁 vanguard／荷姆 guerrilla，lootContract sorted_contribution，公開招募 apply 入隊、全員 ready divisionVersion 1），18:58:11 CST game_dispatch_mission 成功，mission_1798801091253_2e03，in_progress 0/8 tick，三人 game_look 實查 party in_mission 一致（exp 荷姆 23104／鐵壁 11802／疾風 11747，銀幣 42812／92912／42762，聲望 244／255／244）。依前趟結算時點推估約 21:15 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 21:22 CST 一次性結算檢查（tagaze-reroll-check-20270101-2122：CM40501 結算實查 sorted_contribution 整疊分配、B 級 distinctRoles=3 倍率對照、lootBreakdown/settlementLines 歸因；結算後推進轉生者主線與支線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
