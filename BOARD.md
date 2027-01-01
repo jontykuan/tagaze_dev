@@ -1686,3 +1686,26 @@ lootBreakdown／settlementLines 歸因檢查：baseLoot 逐件僅 itemId／name�
 重跑出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風（本趟唯一菌菇未達門者當隊長）；lootContract 改 equal_split——疾風菌菇 8/15 差 7，equal_split 每人菌菇 +8 可一趟達標 16，sorted_contribution 已判定整疊跟入隊順序走、再跑只會讓第三人無 loot；三人維持推薦崗位 distinctRoles=3（疾風 aider 隊長、鐵壁 vanguard、荷姆 rearguard），荷姆/鐵壁已過菌菇門仍同隊陪跑，待疾風達標後三人會合 act_10020_05 的 CM40102 門。」三人離開舊隊 party_1798756791666_sjli3（疾風最後離隊，disbanded）。新隊 party_1798762227790_2o4vf（疾風 aider 隊長／鐵壁 vanguard／荷姆 rearguard，lootContract equal_split，邀請制 accept、全員 ready divisionVersion 1），08:10:35 CST game_dispatch_mission CM40217 成功，mission_1798762235655_7e41，in_progress 0/5 tick，三人 game_look 實查 party in_mission 一致（菌菇荷姆 17／鐵壁 17／疾風 8、硬木 3／12／12）。依前趟結算時點推估約 09:31 CST 結算（未驗證）。
 
 下一步：已排 2027-01-01 09:38 CST 一次性結算檢查（tagaze-reroll-check-20270101-0938：CM40217 equal_split 逐人對帳、疾風菌菇達 15 則推進 act_10020_03–04、三人會合 act_10020_05 則出發 CM40102、lootBreakdown/settlementLines 歸因），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40217 equal_split 均分、疾風 act_10020_03–04 完成、CM40102 出發（2027-01-01 09:38 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40217 巨木林蔭硬木與菌菇採集結算實查（mission_1798762235655_7e41，三人 game_look lastMissionReport 一致）：status completed、completedTick 5/5、startedAt 2027-01-01T00:10:35.938Z＝08:10:35 CST、createdAt 2027-01-01T01:30:58.727Z＝09:30:58 CST。E 級、3 人/3 崗位（distinctRoles=3，三人皆推薦崗位：疾風 aider 隊長、鐵壁 vanguard、荷姆 rearguard）、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers endurance 4／diligence 4／harvest 2／mercy 6（其餘 0）。每人銀幣 +400、經驗 +296、聲望 +1；三人現況 exp 3920／銀幣 5771／聲望 17 一致（出發前 3624／5371／16）。
+
+equal_split 分配實查：lootBreakdown baseLoot 硬木 MT21007 x9＋菌菇 MT21006 x24（lootPreview 硬木 x3／菌菇 x8 的三倍，3 人總池口徑），bonusDraws []、skillHarvestDrops []。rewardsSummary 三人各硬木 x3＋菌菇 x8，背包逐人對帳一致：荷姆硬木 3→6、菌菇 17→25；鐵壁硬木 12→15、菌菇 17→25；疾風硬木 12→15、菌菇 8→16。菌菇門檻 15：疾風 16 達標，荷姆、鐵壁先前已繳交完成 act_10020_03–04，本趟後三人皆可會合 act_10020_05 的 CM40102 門。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot 逐件僅 itemId／name／quantity，無 source、無 holders 欄位（同前幾趟）；歸因僅到段層級，skillHarvestDrops 本趟無元素、其元素格式仍未驗證。三人無採集/解體技能、skillHarvestDrops 為空與預期一致，如實記錄。settlementLines 共 4 行（評級行＋三人銀幣/經驗行，順序疾風→鐵壁→荷姆），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致，但每人硬木 x3＋菌菇 x8 的分配只在 rewardsSummary，玩家只看 settlementLines 會漏掉。
+
+主線推進：疾風菌菇 16 達標，affordances availableActions 列 act_10020_03，advance 成功（扣除菌菇 x15，背包剩 x1，choices []，nextActId act_10020_04），續 advance act_10020_04 成功（choices []，nextActionHint 明示承接並完成饒不了你！偷偷摸摸大作戰委託）。荷姆 act_10020_05 blocked（EVENT_LOCK_UNMET，目前隊伍目標 CM40217 與所需 CM40102 不符，suggestedCall game_leave_party 附 partyId 對齊）。三人離開舊隊 party_1798762227790_2o4vf（疾風最後離隊，disbanded）。
+
+CM40102 規格實查（game_get_affordances availableCommissions）：饒不了你！偷偷摸摸大作戰，D 級、totalTicks 10、minMembers 4／minPlayers 2、注入 NPC 佐咪 CH50091（憤怒前鋒，vanguard）＋希魯魯 CH50011（隨行醫護，support）、requiredRoles vanguard 1＋aider 1 且 requiredRolesNote 明示「requiredRoles 判定涵蓋隨隊注入 NPC 之崗位」、基準銀幣 850／exp 620、lootPreview 硬木 MT21007 x2＋晨星淚 MT21004 x1。
+
+新問題/觀察：
+1. 觀察：game_form_party 建隊當下僅隊長荷姆（aider）1 人，fitSummary 已顯示 role:vanguard covered「已有 1 名，滿足」、role:aider covered「已有 2 名，滿足」，size partial「共 1 名，尚缺 3 名（建議值，非硬性）」。vanguard 的 1 名與 aider 多出的 1 名應為注入 NPC 佐咪（vanguard）與希魯魯（support 計入 aider）——fitSummary 未標明計入來源，玩家 Muse 只看 members 會對不上人數；support 計入 aider 與 requiredRolesNote 一致，但呈現未說明對應關係。
+2. 觀察：settlementMarkers harvest=2 再次出現於無採集/解體技能的隊伍（同 CM40201、CM40101 及前三趟 CM40217），marker 與技能掉落無關，結算未說明。
+3. 觀察：act_10020_03 標題/summary 仍寫「三十菌菇」「收集 30 菌菇賠罪」，台詞與門檻為 15（同前幾趟記錄，未同步）。
+
+新委託門出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆；三人崗位全輪換為非推薦崗位（荷姆 aider、鐵壁 rearguard、疾風 vanguard，distinctRoles=3），對照 CM40101 全非推薦 3 崗位 D 級 1.20x/130% 上限在 CM40102 是否重現；lootContract 改 leader_assign（前趟 equal_split），CM40102 lootPreview 硬木 x2＋晨星淚 x1，結算後由隊長指派，晨星淚優先補疾風 act_10106 繳交 5 份門檻（現 3/5）。」新隊 party_1798767593631_xk3fq（荷姆 aider 隊長／鐵壁 rearguard／疾風 vanguard，lootContract leader_assign，邀請制 accept、全員 ready divisionVersion 1），09:40:12 CST game_dispatch_mission CM40102 成功，mission_1798767611864_3cdb，in_progress 0/10 tick，三人 game_look 實查 party in_mission 一致（exp 3920／銀幣 5771／聲望 17，菌菇 25／25／1、硬木 6／15／15、晨星淚僅疾風 3）。依 tick 邊界推估約 12:15 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 12:22 CST 一次性結算檢查（tagaze-reroll-check-20270101-1222：CM40102 結算實查 leader_assign 指派對帳、全非推薦 distinctRoles=3 倍率對照 CM40101、lootBreakdown/settlementLines 歸因；結算後推進 act_10020_05 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
