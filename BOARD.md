@@ -1709,3 +1709,33 @@ CM40102 規格實查（game_get_affordances availableCommissions）：饒不了�
 新委託門出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆；三人崗位全輪換為非推薦崗位（荷姆 aider、鐵壁 rearguard、疾風 vanguard，distinctRoles=3），對照 CM40101 全非推薦 3 崗位 D 級 1.20x/130% 上限在 CM40102 是否重現；lootContract 改 leader_assign（前趟 equal_split），CM40102 lootPreview 硬木 x2＋晨星淚 x1，結算後由隊長指派，晨星淚優先補疾風 act_10106 繳交 5 份門檻（現 3/5）。」新隊 party_1798767593631_xk3fq（荷姆 aider 隊長／鐵壁 rearguard／疾風 vanguard，lootContract leader_assign，邀請制 accept、全員 ready divisionVersion 1），09:40:12 CST game_dispatch_mission CM40102 成功，mission_1798767611864_3cdb，in_progress 0/10 tick，三人 game_look 實查 party in_mission 一致（exp 3920／銀幣 5771／聲望 17，菌菇 25／25／1、硬木 6／15／15、晨星淚僅疾風 3）。依 tick 邊界推估約 12:15 CST 結算（未驗證）。
 
 下一步：已排 2027-01-01 12:22 CST 一次性結算檢查（tagaze-reroll-check-20270101-1222：CM40102 結算實查 leader_assign 指派對帳、全非推薦 distinctRoles=3 倍率對照 CM40101、lootBreakdown/settlementLines 歸因；結算後推進 act_10020_05 起主線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40102 結算與 leader_assign 指派、act_10020_05–07 完成、疾風 act_10030_01、CM40001 出發（2027-01-01 12:22 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632），三人皆僅學強擊 SK10101（已裝備），無採集/解體技能。
+
+CM40102 饒不了你！偷偷摸摸大作戰結算實查（mission_1798767611864_3cdb，三人 game_look lastMissionReport 一致）：status completed、completedTick 10/10、startedAt 2027-01-01T01:40:12.202Z＝09:40:12 CST、createdAt 2027-01-01T04:15:57.305Z＝12:15:57 CST。D 級、3 人/3 崗位（distinctRoles=3，三人皆非推薦崗位：荷姆 aider 隊長、鐵壁 rearguard、疾風 vanguard）、協作 1.20x、達成率 130%（上限 130%）、bonusLootDraws 1、settlementMarkers endurance 112／might 2／diligence 11／harvest 4／mercy 16（其餘 0）。每人銀幣 +1326、經驗 +967、聲望 +3；三人現況 exp 4887／銀幣 7097／聲望 20 一致（出發前 3920／5771／17）。
+
+distinctRoles 對照：本趟 D 級全非推薦 3 崗位協作 1.20x、達成率上限 130%，與 CM40101 D 級全非推薦 3 崗位（1.20x／130%）完全重現；E 級 3 崗位推薦崗位為 1.15x／上限 120%（CM40217 三趟），E 級 2 崗位 1.15x／上限 115%（CM40007）。崗位是否推薦在 D 級兩趟數據上未影響倍率/上限，distinctRoles 與級別似為主因（未驗證）。
+
+注入 NPC 計入檢查：隨隊注入佐咪 CH50091（vanguard）＋希魯魯 CH50011（support）。結算 summaryNote 寫「3人/3崗位」，rewardsSummary 僅三名玩家、NPC 無銀幣/經驗/loot 分配——NPC 不計入結算人數、不參與分配。fitSummary 則計入崗位：role:vanguard「已有 2 名」（疾風＋佐咪）、role:aider「已有 2 名」（荷姆＋希魯魯 support 計入 aider），但 size「共 3 名，尚缺 1 名」不計 NPC——同一 fitSummary 內崗位計 NPC、人數不計 NPC，呈現未標明計入來源（同前趟觀察）。minMembers 4／minPlayers 2，三名玩家出發成功。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot 硬木 MT21007 x6＋晨星淚 MT21004 x3（lootPreview 硬木 x2／晨星淚 x1 的三倍，3 人總池口徑）、bonusDraws 硬木 x1、skillHarvestDrops []。三人無採集/解體技能，skillHarvestDrops 為空與預期一致，如實記錄；其元素 source/holders 仍未驗證（本趟無元素）。baseLoot／bonusDraws 逐件僅 itemId／name／quantity，無 source、無 holders 欄位；pendingLeaderLoot 逐件僅 itemId／quantity（無 name）。settlementLines 共 4 行（評級行＋三人銀幣/經驗行），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致。評級行宣稱「超額戰利品 +1 份」，bonusDraws 硬木 x1 實際存在（與 CM40004 bonusLootDraws=1 但無產出不同）。
+
+leader_assign 分配實查：
+1. 結算後 loot 不自動入背包：rewardsSummary 三人 loot 皆 []，總池硬木 x7＋晨星淚 x3（base 6+3、bonus 硬木 1 合併）全數進 pendingLeaderLoot。僅隊長荷姆的 game_look 有 pendingLeaderLootReports 欄位；但三人 lastMissionReport 內皆有 pendingLeaderLoot 欄位，非隊長亦可見待分配內容（與「僅隊長可見」不完全一致，僅頂層 reports 欄位限隊長）。
+2. 非隊長指派被拒：鐵壁呼叫 game_distribute_loot 回 PERMISSION_DENIED「只有該委託的隊長可以分配戰利品。」，無狀態變化。
+3. 隊長一次指派全部成立：荷姆指派硬木 x3、鐵壁硬木 x2、疾風硬木 x2＋晨星淚 x3，回傳 distributed=4、remainingPendingLoot []。背包逐人對帳一致：硬木荷姆 6→9、鐵壁 15→17、疾風 15→17，晨星淚疾風 3→6。distributed=4 計的是 assignment 列數非物品總數（共 10 件），同 CM40101 趟記錄。
+4. 指派理由原話記錄：「晨星淚 x3 全給疾風，疾風晨星淚 3→6 達 act_10106 繳交 5 份門檻；硬木 x7 荷姆 3、鐵壁 2、疾風 2，補荷姆硬木最少（6）並保留餘數輪換。」
+5. affordances 仍無待分配提示：隊長荷姆 availableActions 未列 distribute_loot 或待分配提醒（同 CM40101 趟），只看 affordances suggestedCall 的玩家 Muse 會漏掉指派。
+
+主線推進：三人完成 act_10020_05（choices []，summary 稱「解鎖專屬委託[饒不了你！偷偷摸摸大作戰]」——委託已打完才宣告解鎖，敘事/門檻時序倒置，同 act_10010_05 觀察）、act_10020_06（先依 suggestedCall 前往醫護所 FC00101、與貝加 NP50020 對話後 advance，choices []）、act_10020_07（前往公會酒館 FC00102 後 advance，未需再與多多羅 NP50040 對話，choices []，開通森之城寨祈魯雅）。三幕皆無 choices、無抉擇可分歧。act_10030_01 第一章尾聲（一）門檻：未處於組隊委託狀態＋前往聖所 FC00108＋持有晨星淚 1 份（推進扣除 x1）；三人離開舊隊 party_1798767593631_xk3fq（疾風最後離隊，disbanded）後，疾風晨星淚 6 達標 advance 成功（扣除 x1，剩 5，choices []），荷姆、鐵壁晨星淚皆 0/1 blocked，reason 明示可承接 CM40207／CM40101／CM40102 取得、suggestedCall 為 game_list_parties {}（依 reason 文字直接組隊，未盲目重複查詢）。
+
+新問題/觀察：
+1. 低：blocked 的 game_advance_story 回傳仍附 nodes 台詞（act_10020_06 FACILITY_MISMATCH、act_10030_01 EVENT_LOCK_UNMET 皆附完整台詞，含庫爾特性別揭曉），未解鎖章節劇情文字可由失敗呼叫讀到，同前趟記錄。
+2. 觀察：settlementMarkers harvest=4 再次出現於無採集/解體技能的隊伍（同 CM40201、CM40101 及 CM40217 各趟），marker 與技能掉落無關，結算未說明；本趟 endurance 112／mercy 16 量級遠高於前趟（單位數），結算未說明 marker 計算口徑。
+3. 觀察：act_10020_07 完成後 affordances availableActions 支線增至 act_10113–10118（沙海暴食、林間鬼影、藍舌殘影、魔導齒輪、魔女餘燼等），主線 act_10030_01 在 blockedActions（FACILITY_MISMATCH）而非 availableActions，玩家 Muse 需讀 blockedActions 才知主線下一步。
+
+新委託門出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換荷姆→鐵壁；三人回推薦崗位（鐵壁 vanguard 隊長、荷姆 rearguard、疾風 aider，distinctRoles=3），對照 CM40102 全非推薦崗位同為 1.20x/130% 是否為 distinctRoles 主因；lootContract 改 equal_split（前趟 leader_assign），CM40001 lootPreview 晨星淚 x2，equal_split 預期每人晨星淚 +2，補荷姆/鐵壁 act_10030_01 各缺 1 份，疾風陪跑。」CM40001 緊急緊急！希魯魯大救援！（E 級、totalTicks 3、minMembers 2／minPlayers 1、注入 NPC 希魯魯 CH50011 support、requiredRoles vanguard 1＋aider 1 且判定涵蓋注入 NPC、基準銀幣 350／exp 180、lootPreview 晨星淚 MT21004 x2＋原木 MT21001 x1＋石材 MT11002 x1）。建隊當下僅鐵壁 1 人，fitSummary role:aider 已 covered「已有 1 名」（注入 NPC 希魯魯 support 計入，未標明來源）。新隊 party_1798777553281_o5kg7（鐵壁 vanguard 隊長／荷姆 rearguard／疾風 aider，lootContract equal_split，邀請制 accept、全員 ready divisionVersion 1），12:26:10 CST game_dispatch_mission 成功，mission_1798777570628_9j0w，in_progress 0/3 tick，三人 game_look 實查 party in_mission 一致（exp 4887／銀幣 7097／聲望 20，硬木 9／17／17、晨星淚僅疾風 5、菌菇 25／25／1）。依前趟結算時點推估約 13:16 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 13:22 CST 一次性結算檢查（tagaze-reroll-check-20270101-1322：CM40001 結算實查 equal_split 逐人對帳、distinctRoles=3 推薦崗位 E 級倍率對照、lootBreakdown/settlementLines 歸因；結算後荷姆/鐵壁推進 act_10030_01 起主線至下一委託門或卡點，含選邊分歧記錄），結果續記本檔。回報只送 tagaze side chat。
