@@ -1949,7 +1949,7 @@ act_10104 素材繳交檢查：疾風試推進回 CHOICE_PRECONDITION_UNMET「�
 1. 中：轉生重置範圍與訊息不一致。訊息稱主支線進度與第一章選邊已重置，但 factionStance 保留、銀幣/聲望/技能/背包全保留、已完成支線可重解（與「支線不可重解」規則在轉生後如何銜接未說明）；轉生後 affordances 未見序章 act_10000_00 入口，玩家 Muse 不知主線從何重入。
 2. 低：equal_split 餘數歸隊長未在結算說明（本趟蟻顎總池 4 份，隊長 2 份、其餘各 1 份）。
 3. 低：支線末幕回傳 success true 同時 actCompleted false 並附 blockedBy SIDEQUEST_ALREADY_COMPLETED，欄位語意互相矛盾，玩家 Muse 易誤判未完成而重推。
-4. 觀察：主線第三章至終章全程無委託門、無素材/設施卡點，連續 advance_story 即可全通並取得合計銀幣 28,500／經驗 14,800／聲望 180（五次收束獎勵），與第一章需跑委託的節奏完全不同；是否為設計意圖未確認。
+4. 觀察：主線第三章至終章全程無委託門、無素材/設施卡點，連續 advance_story 即可全通並取得合計銀幣 28,500／經驗 14,200／聲望 180（五次收束獎勵），與第一章需跑委託的節奏完全不同；是否為設計意圖未確認。
 5. 觀察：act_60000_03 訊息稱 S 級委託池開放，但 A/S 級委託 minMembers 4，三人隊實際只能跑 B 級（CM40501–CM40505 minMembers 3）。
 
 新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風；疾風 aider 隊長、鐵壁 vanguard、荷姆 guerrilla，distinctRoles=3 恰滿足 B 級 requiredRoles 三崗位；lootContract 改 sorted_contribution（前趟 equal_split），在 B 級驗整疊分配與入隊順序；CM40501 未跑過且為主線全通後新開 B 級池，三人第四技能首趟實測。」CM40501 [B 級] 暗渠深處秘錄奪回（B 級、totalTicks 8、minMembers 3、requiredRoles vanguard 1＋guerrilla 1＋aider 1、基準銀幣 2,600／exp 1,400、lootPreview 石材 MT11002 x2）。新隊 party_1798801079390_kiaym（疾風 aider 隊長／鐵壁 vanguard／荷姆 guerrilla，lootContract sorted_contribution，公開招募 apply 入隊、全員 ready divisionVersion 1），18:58:11 CST game_dispatch_mission 成功，mission_1798801091253_2e03，in_progress 0/8 tick，三人 game_look 實查 party in_mission 一致（exp 荷姆 23104／鐵壁 11802／疾風 11747，銀幣 42812／92912／42762，聲望 244／255／244）。依前趟結算時點推估約 21:15 CST 結算（未驗證）。
