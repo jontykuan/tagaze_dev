@@ -1798,3 +1798,36 @@ act_10104 素材繳交檢查：支線肌肉百鍛成鋼！需黑鐵礦石 MT1100
 新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆；荷姆改 guerrilla 隊長（非推薦，巧手拆解 scout/work 可用）、鐵壁 vanguard、疾風 aider，distinctRoles=3 滿足 requiredRoles；lootContract 改 leader_assign（前趟 sorted_contribution），廢鐵集中指派給已有 7 份的疾風湊 act_10104 門檻 12；原定 CM40208 產黑鐵礦石但 minMembers 4 三人出發被拒，改 CM40206。」CM40206 下水渠深處毒蝠與地精掃蕩（D 級、totalTicks 6、minMembers 3、requiredRoles vanguard 1＋guerrilla 1、基準銀幣 520／exp 380、lootPreview 蝙蝠牙 MT31003 x2＋廢鐵 MT11004 x2＋碎布 MT91002 x2）。三人離開 CM40208 隊 party_1798786992041_azchy（疾風最後離隊，disbanded）。新隊 party_1798787033623_5gcgs（荷姆 guerrilla 隊長／鐵壁 vanguard／疾風 aider，lootContract leader_assign，邀請制 accept、全員 ready divisionVersion 1），15:04:31 CST game_dispatch_mission 成功，mission_1798787071439_nv1s，in_progress 0/6 tick，三人 game_look 實查 party in_mission 一致（exp 7046，銀幣 11609／61609／11609，聲望 47／57／47，廢鐵僅疾風 7、鐵屑僅鐵壁 6、黏液僅荷姆 6）。依 tick 邊界推估約 16:45 CST 結算（未驗證）。
 
 下一步：已排 2027-01-01 16:52 CST 一次性結算檢查（tagaze-reroll-check-20270101-1652：CM40206 結算實查 leader_assign 指派對帳與廢鐵集中疾風、新技能下 skillHarvestDrops 有無、lootBreakdown/settlementLines 歸因；結算後推進 act_10111–10118 技能支線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40206 結算 leader_assign 指派、三人各完成一條 act_10114–10116 技能支線、CM40205 出發（2027-01-01 16:52 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592，stir）、鐵壁（key2 CH396959746785021952，kingdom）、疾風（key3 CH396959752740933632，stir）。
+
+CM40206 下水渠深處毒蝠與地精掃蕩結算實查（mission_1798787071439_nv1s，三人 game_look lastMissionReport 一致）：status completed、completedTick 6/6、startedAt 2027-01-01T07:04:31.684Z＝15:04:31 CST、createdAt 2027-01-01T08:45:58.557Z＝16:45:58 CST。D 級、3 人/3 崗位（distinctRoles=3，荷姆 guerrilla 隊長非推薦、鐵壁 vanguard、疾風 aider）、協作 1.20x、達成率 130%（上限 130%）、bonusLootDraws 1、settlementMarkers vigilance 2／diligence 2／mercy 6／harvest 0（其餘 0）。每人銀幣 +811、經驗 +592、聲望 +2；三人結算後 exp 7638 一致，銀幣荷姆 12420／鐵壁 62420／疾風 12420，聲望 49／59／49（出發前 exp 7046，銀幣 11609／61609／11609，聲望 47／57／47）。
+
+distinctRoles 對照：本趟 D 級 distinctRoles=3 為 1.20x／上限 130%，與 CM40203、CM40101、CM40102 D 級 3 崗位（1.20x／130%）一致；E 級 3 崗位 CM40001／CM40217 為 1.15x／上限 120%。隊長荷姆非推薦崗位未影響倍率/上限，與前幾趟判定一致（未驗證主因）。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot 蝙蝠牙 MT31003 x6＋廢鐵 MT11004 x6＋碎布 MT91002 x6（lootPreview 各 x2 的三倍，3 人總池口徑），bonusDraws 蝙蝠牙 x1，skillHarvestDrops []。三人本趟已裝備第二技能（荷姆巧手拆解 SK40206 recon scout/work、鐵壁破殼重擊 SK50209 attack counter、疾風草木辨識 SK60002 gather passive），皆非解體 SK50107／採集 SK50102，skillHarvestDrops 為空、如實記錄無技能掉落歸因；其元素 source/holders 仍未驗證。baseLoot／bonusDraws 逐件僅 itemId／name／quantity，無 source、無 holders 欄位；pendingLeaderLoot 逐件僅 itemId／quantity。settlementLines 共 4 行（評級行＋三人銀幣/經驗行，順序荷姆→鐵壁→疾風），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致。評級行宣稱「超額戰利品 +1 份」，bonusDraws 蝙蝠牙 x1 實際存在。settlementMarkers harvest 本趟為 0，前幾趟無採集/解體技能時反而 harvest 2–4，marker 計算口徑結算仍未說明。
+
+leader_assign 分配實查：
+1. 結算後 loot 不自動入背包：rewardsSummary 三人 loot 皆 []，總池蝙蝠牙 x7＋廢鐵 x6＋碎布 x6（base 與 bonus 合併）全數進 pendingLeaderLoot。僅隊長荷姆的 game_look 有 pendingLeaderLootReports 頂層欄位；三人 lastMissionReport 內皆有 pendingLeaderLoot，非隊長亦可見待分配內容（同 CM40102 趟）。
+2. affordances 仍無待分配提示：隊長荷姆 availableActions 無 distribute_loot 動作、suggestedCall 為 null（同 CM40101／CM40102 趟），只看 affordances 的玩家 Muse 會漏掉指派。
+3. 隊長一次指派全部成立：廢鐵 x6 全給疾風、蝙蝠牙荷姆 3／鐵壁 2／疾風 2、碎布各 2，回傳 distributed=7、remainingPendingLoot []。背包逐人對帳一致：廢鐵疾風 7→13，蝙蝠牙荷姆 0→3／鐵壁 0→2／疾風 0→2，碎布三人 0→2。distributed=7 計的是 assignment 列數非物品總數（共 19 件）。
+4. 指派理由原話記錄：「廢鐵 x6 全集中疾風，疾風廢鐵 7→13 達 act_10104 廢鐵 12 門檻；蝙蝠牙 x7 荷姆 3、鐵壁 2、疾風 2，碎布 x6 三人均分，保留餘數輪換。」
+
+技能支線推進（三人走向分歧，choices 原話理由記錄）：三人離開舊隊 party_1798787033623_5gcgs（疾風最後離隊，disbanded），各完成一條 act_10114–10116 支線並裝備第三技能（game_act equip_skill slot 3；game_equip_skill 工具不存在，回 TOOL_NOT_FOUND）。
+1. 荷姆 act_10116 藍舌的殘影：斥侯的信條（四幕）：S3 立場選 ql20116_stance_restoration「推測當年必有隱情，暫不認定背叛」，理由原話：「已響應斯提爾召喚查失憶，藍舌案同屬官方敘事可能摻假，先保留判斷不認定背叛。」S4 選背刺 SK10214（attack，mpCost 8，allowedPositions 全崗位，allowedActions counter/scout），理由原話：「guerrilla/rearguard 兼斥侯位，背刺 counter/scout 與巧手拆解 scout/work 互補，補致命一擊面；危機直覺被動與刺客眼罩圖紙留給分歧對照。」支線獎勵銀幣 400／經驗 250／聲望 5，現況 exp 7888、銀幣 12820、聲望 54。
+2. 鐵壁 act_10115 酒館殘席：蓋勒烏札的斷盾（四幕）：S4 選貫陣突擊 SK10211（attack，mpCost 10，allowedPositions vanguard/aider/rearguard，allowedActions counter），理由原話：「vanguard 正面迎擊先攻撲擊，貫陣突擊 counter 與破殼重擊同屬迎擊面但補穿透；遊身掌連擊與騎士重盾圖紙留給分歧對照。」支線獎勵銀幣 400／經驗 250／聲望 5，現況 exp 7888、銀幣 62820、聲望 64。
+3. 疾風 act_10114 林間鬼影！樹冠哨塔的狩狼令（三幕）：S3 選刈草斬 SK10210（attack，mpCost 8，allowedPositions 全崗位，allowedActions counter/work，描述含「割取林間資源」），理由原話：「aider 位已有草木辨識 passive，刈草斬 work 動作加割取資源描述，最可能觸發 skillHarvestDrops 歸因，先驗證；巡林護腕圖紙留給分歧對照。」支線獎勵銀幣 300／經驗 180／聲望 4，現況 exp 7818、銀幣 12720、聲望 53。
+三人第三技能皆非解體 SK50107／採集 SK50102，下一趟 skillHarvestDrops 有無如實記錄，不預設會觸發。
+
+act_10104 與主線現況：疾風廢鐵 13 已達 12 門檻，但三人黑鐵礦石仍皆 0，唯一來源 CM40208 minMembers 4 三人隊仍不可出發（同前趟記錄），act_10104 仍卡素材。affordances 新出現主線 act_30000_01 區域擴充 幕 3-1（choices ch3_m1_expose_tam／ch3_m1_keep_tam_witness），三人皆 available，本趟依優先序先跑技能支線、未推進第三章；act_40000_01 在 blockedActions。
+
+新問題/觀察：
+1. 觀察：game_form_party 傳入 role=guerrilla 被忽略，隊長鐵壁仍取得推薦崗位 vanguard，回傳未提示參數無效；本趟改以公開招募＋game_apply_party 指定崗位入隊（荷姆 guerrilla、疾風 aider 指定成功）。隊長非推薦崗位的前幾趟做法與本趟參數寫法對不上，參數名未驗證。
+2. 觀察：支線獎勵口徑不一：act_10115／10116（四幕）銀幣 400／經驗 250／聲望 5，act_10114（三幕）銀幣 300／經驗 180／聲望 4；前趟 act_10108–10110（三幕）每人合計經驗 +150／銀幣 +250／聲望 +3，同為三幕技能支線獎勵不同，結算未說明。
+3. 觀察：settlementMarkers harvest 本趟 0，與前幾趟無採集/解體技能時 harvest 2–4 相反，marker 與技能掉落的關係仍無說明（同前幾趟觀察）。
+
+新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換荷姆→鐵壁；鐵壁 vanguard 隊長、荷姆 guerrilla、疾風 aider，distinctRoles=3 滿足 requiredRoles vanguard＋guerrilla；lootContract 改 equal_split（前趟 leader_assign）；CM40205 暗渠工蟻未跑過，三人新裝第三技能（背刺 scout/counter、貫陣突擊 counter、刈草斬 work）首趟實測 skillHarvestDrops 有無歸因。」CM40205 暗渠工蟻巢穴與巨顎兵蟻肅清（D 級、totalTicks 6、minMembers 3、requiredRoles vanguard 1＋guerrilla 1、基準銀幣 540／exp 395、lootPreview 蟻顎 MT41003 x1＋蟻酸 MT41005 x2）。新隊 party_1798793740089_syg3k（鐵壁 vanguard 隊長／荷姆 guerrilla／疾風 aider，lootContract equal_split，公開招募 apply 入隊、全員 ready divisionVersion 1），16:56:28 CST game_dispatch_mission 成功，mission_1798793788308_9ywa，in_progress 0/6 tick，三人 game_look 實查 party in_mission 一致。依前趟結算時點推估約 18:45 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 18:52 CST 一次性結算檢查（tagaze-reroll-check-20270101-1852：CM40205 結算實查 equal_split 逐人對帳、第三技能下 skillHarvestDrops 有無、lootBreakdown/settlementLines 歸因；結算後推進 act_30000_01 第三章與 act_10111–10113／10117–10118 技能支線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
