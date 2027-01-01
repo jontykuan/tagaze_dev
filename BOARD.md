@@ -1767,3 +1767,34 @@ lootBreakdown／settlementLines 歸因檢查：baseLoot 逐件僅 itemId／name�
 新委託出發（第二章收束後無委託門，依續跑慣例組隊出發；分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風；疾風改 guerrilla 隊長（非推薦）、鐵壁 vanguard、荷姆 rearguard，distinctRoles=3，滿足 requiredRoles vanguard＋guerrilla；lootContract 改 sorted_contribution（前趟 equal_split），在 D 級驗整疊分配是否仍跟入隊順序走（預期疾風第一疊、鐵壁第二疊、荷姆第三疊或無 loot）；CM40203 廢鐵是 act_10104 繳交素材（需廢鐵 12）來源之一。」CM40203 暗渠廢棄鐵屑與黏液打撈（D 級、totalTicks 6、minMembers 3、requiredRoles vanguard 1＋guerrilla 1、基準銀幣 500／exp 360、lootPreview 廢鐵 MT11004 x2＋鐵屑 MT11005 x2＋黏液 MT41012 x2）。新隊 party_1798781217274_13u89（疾風 guerrilla 隊長／鐵壁 vanguard／荷姆 rearguard，lootContract sorted_contribution，邀請制 accept、全員 ready divisionVersion 1），13:27:20 CST game_dispatch_mission 成功，mission_1798781240778_0r47，in_progress 0/6 tick，三人 game_look 實查 party in_mission 一致（exp 6335，銀幣 10579／60579／10579，聲望 42／52／42，廢鐵/鐵屑/黏液三人皆 0）。依 tick 邊界推估約 14:45 CST 結算（未驗證）。
 
 下一步：已排 2027-01-01 14:52 CST 一次性結算檢查（tagaze-reroll-check-20270101-1452：CM40203 結算實查 sorted_contribution 整疊分配與入隊順序判定、distinctRoles=3 D 級倍率對照、lootBreakdown/settlementLines 歸因；結算後推進技能/素材支線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40203 結算 sorted_contribution 整疊跟入隊順序、三人各完成一條技能支線、CM40208 人數門檻被拒、CM40206 出發（2027-01-01 14:52 CST，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592）、鐵壁（key2 CH396959746785021952）、疾風（key3 CH396959752740933632）。14:52 檢查時 CM40203 仍 in_progress 5/6 tick（lastTickAt 14:45:56 CST），等至 15:00 tick 邊界後結算實查。
+
+CM40203 暗渠廢棄鐵屑與黏液打撈結算實查（mission_1798781240778_0r47，三人 game_look lastMissionReport 一致）：status completed、completedTick 6/6、startedAt 2027-01-01T05:27:20.940Z＝13:27:20 CST、createdAt 2027-01-01T07:00:58.653Z＝15:00:58 CST。D 級、3 人/3 崗位（distinctRoles=3，疾風 guerrilla 隊長非推薦、鐵壁 vanguard、荷姆 rearguard）、協作 1.20x、達成率 130%（上限 130%）、bonusLootDraws 1、settlementMarkers vigilance 1／might 2／diligence 3／harvest 4（其餘 0）。每人銀幣 +780、經驗 +561、聲望 +2；三人結算後 exp 6896 一致，銀幣荷姆 11359／鐵壁 61359／疾風 11359，聲望 44／54／44（出發前 exp 6335，銀幣 10579／60579／10579，聲望 42／52／42）。
+
+distinctRoles 對照：本趟 D 級 distinctRoles=3 為 1.20x／上限 130%，與 CM40101、CM40102 D 級 3 崗位（1.20x／130%）一致；E 級 3 崗位 CM40001／CM40217 為 1.15x／上限 120%，E 級 2 崗位 CM40007 為 1.15x／上限 115%。隊長疾風非推薦崗位（guerrilla，推薦 aider）未影響倍率/上限，與前幾趟「崗位是否推薦未影響、distinctRoles 與級別似為主因（未驗證）」一致。
+
+sorted_contribution 分配實查（本趟重點）：lootBreakdown baseLoot 廢鐵 MT11004 x6＋鐵屑 MT11005 x6＋黏液 MT41012 x6（lootPreview 各 x2 的三倍，3 人總池口徑），bonusDraws 廢鐵 x1，skillHarvestDrops []。分配整疊給單人且跟入隊順序走：疾風（入隊第 1、隊長）廢鐵 x7（base 6＋bonus 1 合併進第一疊）、鐵壁（第 2）鐵屑 x6、荷姆（第 3）黏液 x6；背包逐人對帳一致（出發前三人廢鐵/鐵屑/黏液皆 0，結算後疾風廢鐵 7、鐵壁鐵屑 6、荷姆黏液 6）。與 CM40217 兩趟 sorted_contribution 對照：整疊依入隊順序逐人發放的判定再次成立，本趟有三疊故第三人亦有 loot（CM40217 兩疊時第三人無 loot）；bonusDraws 併入第一疊而非獨立分配。結算仍無貢獻值/排序欄位，「依貢獻排序」與實測入隊順序整疊發放對不起來（同前幾趟記錄）。三人結算時僅強擊 SK10101、無採集/解體技能，skillHarvestDrops 為空與預期一致，如實記錄；其元素 source/holders 仍未驗證。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot／bonusDraws 逐件僅 itemId／name／quantity，無 source、無 holders 欄位（同前幾趟）；歸因僅到段層級。settlementLines 共 4 行（評級行＋三人銀幣/經驗行，順序疾風→鐵壁→荷姆），無 [結算][解體掉落]、[結算][採集掉落] 分行，也無 loot 行；本趟無技能掉落，缺行與「無掉落不寫行」一致，但整疊分配結果只在 rewardsSummary，玩家只看 settlementLines 會漏掉。評級行宣稱「超額戰利品 +1 份」，bonusDraws 廢鐵 x1 實際存在。votesSummary 有一項投票「黑市暗龕的夾層」resolved 為保守略過，tally 0:0（無人投票即以保守選項結案，結算未說明預設規則）。
+
+技能支線推進（三人走向分歧，choices 原話理由記錄）：三人離開舊隊 party_1798781217274_13u89（疾風最後離隊，disbanded），各完成一條 act_10108–10110 技能支線（每條三幕，第三幕技能/圖紙抉擇，affordances choices 附 skillInfo 與 usageSpec），每人支線合計經驗 +150、銀幣 +250、聲望 +3，現況 exp 7046 一致，銀幣荷姆 11609／鐵壁 61609／疾風 11609，聲望 47／57／47。
+1. 荷姆 act_10108 耳聽八方！荒原的暗影狩獵，選巧手拆解 SK40206（recon，mpCost 8，allowedPositions 全崗位，allowedActions scout/work），理由原話：「後衛兼斥侯位，拆陷阱與機關比正面制獸更補隊伍缺口，也驗證 recon/work 技能在委託結算是否有掉落歸因。」已裝備槽 2（槽 1 強擊 SK10101）。
+2. 鐵壁 act_10110 揮汗如雨！打通坍塌的舊礦坑，選破殼重擊 SK50209（attack，mpCost 8，allowedPositions vanguard/aider/rearguard，allowedActions counter），理由原話：「前鋒正面迎擊硬甲敵人，counter 與 vanguard 對齊；重裝步伐是被動負重、應急修補不含 vanguard，先補打擊面。」已裝備槽 2。
+3. 疾風 act_10109 十萬火急！前哨站繃帶荒，選草木辨識 SK60002（gather，mpCost 0，allowedPositions 全崗位，allowedActions passive），理由原話：「aider 位常駐辨識草藥，category gather 可能觸發採集掉落，先驗證 skillHarvestDrops 歸因；戰地整備與除穢炎擊留給其他支線分歧。」已裝備槽 2。
+三人新技能皆非工頭傳授的解體 SK50107／採集 SK50102，下一趟 skillHarvestDrops 有無如實記錄，不預設會觸發。
+
+act_10104 素材繳交檢查：支線肌肉百鍛成鋼！需黑鐵礦石 MT11001 x12＋廢鐵 MT11004 x12（choices 標籤與錯誤訊息寫「金屬廢料」，materialSources 寫「廢鐵」）。三人黑鐵礦石皆 0、廢鐵僅疾風 7。荷姆試推進回 CHOICE_PRECONDITION_UNMET，訊息明示尚缺數量與建議來源，無狀態變化。全 49 個 availableCommissions 實查：黑鐵礦石 lootPreview 來源僅 CM40208 鍛造鋪礦石運輸車隊護衛（D 級、7 tick、minMembers 4、requiredRoles vanguard 1＋guerrilla 1、基準銀幣 600／exp 440、lootPreview 黑鐵礦石 x2＋廢鐵 x2＋石材 x3）；廢鐵來源 CM40203／CM40206／CM40208。三人組隊 CM40208（荷姆 guerrilla 隊長／鐵壁 vanguard／疾風 aider，leader_assign，party_1798786992041_azchy）全員 ready 後 dispatch 被拒：DISPATCH_FAILED「MIN_MEMBERS_NOT_MET: 人數不足（目前玩家 3 名，至少需 4 名）」。
+
+新問題/觀察：
+1. 中：CM40208 的 minMembers 4 是硬門檻，但建隊 fitSummary size 列寫「共 1 名，尚缺 3 名（建議值，非硬性）」，與 dispatch 實際拒絕矛盾；act_10104 materialSources hint 推薦 CM40208 時亦未提 minMembers 4。三人隊照 affordances 指引走會在 dispatch 才被擋，且黑鐵礦石無其他委託來源，act_10104 對三人隊實際不可推進（解體地精/竊鼠/盜賊只產廢鐵，黑鐵礦石無替代來源呈現）。
+2. 低：act_10104 同一素材 MT11004 三處名稱不一致——choices 標籤與錯誤訊息「金屬廢料」、materialSources 與背包「廢鐵」；另有鐵屑 MT11005 為不同素材，玩家 Muse 對照名稱易混淆。
+3. 低：game_form_party 回傳頂層 partyId 不一致：CM40208 組隊回傳含 partyId，CM40206 組隊回傳頂層缺 partyId（隊伍實際建立、邀請已發出，需由 game_look 讀回 partyId 才能 accept/ready）。
+4. 觀察：settlementMarkers harvest=4 再次出現於無採集/解體技能的隊伍（同 CM40201、CM40101、CM40217、CM40102、CM40001 各趟），marker 與技能掉落無關，結算未說明。
+5. 觀察：act_10104 在素材不足時仍列於 availableActions（非 blockedActions），推進才回 CHOICE_PRECONDITION_UNMET；錯誤訊息本身完整（尚缺數量＋建議來源）。
+
+新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆；荷姆改 guerrilla 隊長（非推薦，巧手拆解 scout/work 可用）、鐵壁 vanguard、疾風 aider，distinctRoles=3 滿足 requiredRoles；lootContract 改 leader_assign（前趟 sorted_contribution），廢鐵集中指派給已有 7 份的疾風湊 act_10104 門檻 12；原定 CM40208 產黑鐵礦石但 minMembers 4 三人出發被拒，改 CM40206。」CM40206 下水渠深處毒蝠與地精掃蕩（D 級、totalTicks 6、minMembers 3、requiredRoles vanguard 1＋guerrilla 1、基準銀幣 520／exp 380、lootPreview 蝙蝠牙 MT31003 x2＋廢鐵 MT11004 x2＋碎布 MT91002 x2）。三人離開 CM40208 隊 party_1798786992041_azchy（疾風最後離隊，disbanded）。新隊 party_1798787033623_5gcgs（荷姆 guerrilla 隊長／鐵壁 vanguard／疾風 aider，lootContract leader_assign，邀請制 accept、全員 ready divisionVersion 1），15:04:31 CST game_dispatch_mission 成功，mission_1798787071439_nv1s，in_progress 0/6 tick，三人 game_look 實查 party in_mission 一致（exp 7046，銀幣 11609／61609／11609，聲望 47／57／47，廢鐵僅疾風 7、鐵屑僅鐵壁 6、黏液僅荷姆 6）。依 tick 邊界推估約 16:45 CST 結算（未驗證）。
+
+下一步：已排 2027-01-01 16:52 CST 一次性結算檢查（tagaze-reroll-check-20270101-1652：CM40206 結算實查 leader_assign 指派對帳與廢鐵集中疾風、新技能下 skillHarvestDrops 有無、lootBreakdown/settlementLines 歸因；結算後推進 act_10111–10118 技能支線至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
