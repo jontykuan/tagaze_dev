@@ -2271,3 +2271,26 @@ lootBreakdown／settlementLines 歸因檢查：baseLoot／bonusDraws 逐件仍�
 新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換鐵壁→疾風，疾風 vanguard（非推薦）隊長、荷姆 guerrilla（非推薦）、鐵壁 aider（非推薦），三人全非推薦崗位且 distinctRoles=3，滿足 CM40215 requiredRoles vanguard+guerrilla；lootContract 輪換 leader_assign→sorted_contribution，驗整疊分配與入隊順序對照；荷姆懲戒之光、鐵壁穿鱗刺第六趟續測 holders，疾風保留草木辨識+刈草斬+鎮魂曲；act_10108–10118 技能支線三人 affordances 皆無剩餘，CM40214 minMembers4 三人無法出發、CM40215 未跑過。」CM40215 [E 級] 綠洲捕魚工夜間作業護衛（totalTicks 5、minMembers 3、requiredRoles vanguard 1＋guerrilla 1、基準銀幣 300／exp 225、lootPreview 蟹肉 MT31002 x2／泉水 MT21009 x1）。新隊 party_1798868409827_h5al2（疾風 vanguard 隊長／荷姆 guerrilla／鐵壁 aider，lootContract sorted_contribution，公開招募 apply 入隊、全員 ready divisionVersion 1），13:40:19 CST game_dispatch_mission 成功，mission_1798868419296_06e3，in_progress 0/5 tick，三人 game_look 實查 party in_mission 一致（出發前 exp 荷姆 30,916／鐵壁 19,564／疾風 19,899，銀幣 54,935／104,935／56,135，聲望 300／310／303，蟹肉 3/3/3，泉水 2/3/2，毒液囊 2/3/2，蛇蛻 2/2/2，沙晶 14/5/6）。推估約 15:00 CST 結算（未驗證）。
 
 下一步：已排 2027-01-02 15:07 CST 一次性結算檢查（tagaze-reroll-check-20270102-1507：CM40215 結算實查 sorted_contribution 整疊/入隊順序對帳、荷姆懲戒之光/鐵壁穿鱗刺/疾風刈草斬 holders 與 source、技能支線複查至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
+
+### 刪角重練續跑：CM40215 結算 sorted_contribution 整疊輪轉、技能支線無剩餘、CM40218 出發（2027-01-02 15:07 CST 檢查，荷姆，QA 實測）
+
+對象：荷姆（key1 CH396959743786094592，stir，未轉生）、鐵壁（key2 CH396959746785021952，kingdom，已轉生 1 次）、疾風（key3 CH396959752740933632，stir，已轉生 1 次）。
+
+CM40215 [E 級] 綠洲捕魚工夜間作業護衛結算實查（mission_1798868419296_06e3，三人 game_look lastMissionReport 一致）：status completed、completedTick 5/5、startedAt 2027-01-02T05:40:19.545Z＝13:40:19 CST、createdAt 2027-01-02T07:00:58.570Z＝15:00:58 CST。E 級、3 人/3 崗位（distinctRoles=3，疾風 vanguard 隊長、荷姆 guerrilla、鐵壁 aider，三人全非推薦崗位）、協作 1.15x、達成率 120%（上限 120%）、bonusLootDraws 0、settlementMarkers diligence 6／harvest 2／mercy 5（其餘 0）、tierLabel low_tier_friendly。每人銀幣 +414、經驗 +310、聲望 +2；結算後 exp 荷姆 31,226／鐵壁 19,874／疾風 20,209，銀幣 55,349／105,349／56,549，聲望 302／312／305（出發前 exp 30,916／19,564／19,899，銀幣 54,935／104,935／56,135，聲望 300／310／303，逐人對帳一致）。基準銀幣 300／exp 225 經 1.15x×120%＝414.0／310.5，結算取 414／310。
+
+distinctRoles 對照：E 級全非推薦崗位 distinctRoles=3 為協作 1.15x／上限 120%，與前趟 E 級 CM40209、CM40212（1.15x／120%）完全相同，推薦與否不影響倍率/上限（同前幾趟結論）。
+
+sorted_contribution 分配實查：lootBreakdown baseLoot 蟹肉 MT31002 x6＋泉水 MT21009 x3（lootPreview x2／x1 的三倍，3 人總池口徑）、bonusDraws []、skillHarvestDrops 沙晶 MT11003 x2＋晨星淚 MT21004 x1，總池 4 疊。整疊分配：疾風（入隊第 1 位、隊長）蟹肉 x6＋晨星淚 x1、荷姆（入隊第 2 位）泉水 x3、鐵壁（入隊第 3 位）沙晶 x2；背包逐人對帳一致（蟹肉荷姆 3 不變／鐵壁 3 不變／疾風 3→9，泉水荷姆 2→5／鐵壁 3 不變／疾風 2 不變，沙晶荷姆 14 不變／鐵壁 5→7／疾風 6 不變，晨星淚疾風 2→3）。4 疊依池序（蟹肉→泉水→沙晶→晨星淚）對入隊順序輪轉（疾風→荷姆→鐵壁→疾風）完全吻合；與 CM40204 三疊時第 3 位空手對照，整疊輪轉口徑本趟得到第二個數據點，貢獻值本身仍無欄位可對（rewardsSummary 無 contribution）。
+
+lootBreakdown／settlementLines 歸因檢查：baseLoot／bonusDraws 逐件仍僅 itemId／name／quantity，無 source、無 holders；skillHarvestDrops 沙晶 x2、晨星淚 x1 皆含 source="gather_resource"＋holders 僅疾風（刈草斬 SK10210）。荷姆懲戒之光 SK70209、鐵壁穿鱗刺 SK10209 第六趟仍未列 holders；疾風鎮魂曲 SK70208 與草木辨識 SK60002（category gather、passive）亦未列。settlementLines 共 5 行（評級行＋[結算][採集掉落] 分行＋三人銀幣/經驗行，順序疾風→荷姆→鐵壁＝入隊順序），採集分行明示「疾風(刈草斬 SK10210) → 沙晶(MT11003) x2、晨星淚(MT21004) x1（匯入隊伍戰利品池分配）」；無 [結算][解體掉落] 行。settlementMarkers harvest 本趟 2，與採集掉落 2 疊（共 3 件）疊數相同、件數不同，marker 口徑結算仍未說明（前趟 harvest 0 仍有掉落 1 疊）。
+
+技能支線盤點：三人離開舊隊 party_1798868409827_h5al2（疾風最後離隊，disbanded）後 game_get_affordances 複查，act_10108–10118 技能支線三人皆無剩餘 availableActions，本趟無新技能支線可推進、無 choices。剩餘 advance_story 僅 act_10101_01–act_10107_01（疾風無 act_10106_01）；act_10104 三人仍卡黑鐵礦石 0（唯一早期來源 CM40208 minMembers 4，同前幾趟）。荷姆主線已全通、鐵壁/疾風主線已卡相反分支（blockedActions 分別為 act_10030_03b／act_10030_03a／act_10030_03b，皆 BRANCH_MUTUALLY_EXCLUSIVE），皆未重推。
+
+新問題/觀察：
+1. 觀察：懲戒之光 SK70209、穿鱗刺 SK10209 第六趟仍未列採集 holders，鎮魂曲 SK70208、草木辨識 SK60002 持續未列，刈草斬 SK10210 仍為唯一 holders 技能；觸發技能集合結算未說明（同前幾趟觀察）。
+2. 觀察：sorted_contribution 本趟 4 疊分配與「池序×入隊順序輪轉」完全吻合，隊長/第 1 位拿到 2 疊（含 holders 產出的晨星淚疊，holders 本人疾風恰為第 1 位，兩種歸因未分離）；結算仍無 contribution 欄位說明排序依據。
+3. 觀察：settlementMarkers harvest=2 對採集掉落 2 疊/3 件，疊數吻合但前趟 harvest=0 仍掉落，marker 口徑仍不一致/未說明。
+
+新委託出發（分歧/邊緣測試，理由原話記錄）：「隊長輪換疾風→荷姆，荷姆 vanguard（非推薦）隊長、鐵壁 guerrilla（非推薦）、疾風 rearguard（非推薦），三人全非推薦崗位且 distinctRoles=3，滿足 CM40218 requiredRoles vanguard+guerrilla；lootContract 輪換 sorted_contribution→equal_split，驗均分與餘數歸屬對照前趟 equal_split；荷姆懲戒之光、鐵壁穿鱗刺第七趟續測 holders，疾風保留草木辨識+刈草斬+鎮魂曲；act_10108–10118 技能支線三人 affordances 皆無剩餘，CM40216 minMembers4 三人無法出發、CM40218 三人未跑過。」CM40218 [D 級] 發光樹皮與古木魔晶採集（totalTicks 6、minMembers 3、requiredRoles vanguard 1＋guerrilla 1、基準銀幣 580／exp 425、lootPreview 發光樹皮 MT22002 x2／硬木 MT21007 x2）。新隊 party_1798873736483_h26c4（荷姆 vanguard 隊長／鐵壁 guerrilla／疾風 rearguard，lootContract equal_split，公開招募 apply 入隊、全員 ready divisionVersion 1），15:09:15 CST game_dispatch_mission 成功，mission_1798873755864_agcq，in_progress 0/6 tick，三人 game_look 實查 party in_mission 一致（出發前 exp 荷姆 31,226／鐵壁 19,874／疾風 20,209，銀幣 55,349／105,349／56,549，聲望 302／312／305，發光樹皮 0/0/0，硬木 17/25/25，蟹肉 3/3/9，泉水 5/3/2，沙晶 14/7/6，晨星淚 7/2/3）。推估約 16:45 CST 結算（未驗證）。
+
+下一步：已排 2027-01-02 16:52 CST 一次性結算檢查（tagaze-reroll-check-20270102-1652：CM40218 結算實查 equal_split 均分/餘數對帳、荷姆懲戒之光/鐵壁穿鱗刺/疾風刈草斬 holders 與 source、技能支線複查至下一委託門或卡點），結果續記本檔。回報只送 tagaze side chat。
